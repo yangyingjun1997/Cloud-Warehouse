@@ -118,8 +118,25 @@
         <div class="form-field"><label for="designated_approver">指定审批人</label><select id="designated_approver" name="designated_approver"><option value="">由审批任务池处理（通知所有审批人）</option>{% for approver in approver_choices %}<option value="{{ approver.id }}" {% if form_values.designated_approver == approver.id|stringformat:'s' %}selected{% endif %}>{{ approver|person_label }}</option>{% endfor %}</select>{% if not has_other_approver %}<small class="field-help">当前没有其他具备审批权限的账号，您的申请可能需要由本人审批，并会记录自批痕迹。</small>{% endif %}</div>
         <div class="form-field full"><label for="reason"><span data-reason-label>申请原因</span> <span class="required">*</span></label><div class="reason-quick-picks">{% for preset in reason_presets %}<button type="button" class="reason-quick" data-reason="{{ preset }}">{{ preset }}</button>{% endfor %}</div><textarea id="reason" name="reason" placeholder="选择上方快捷原因，或直接填写">{{ form_values.reason }}</textarea></div>
       </div>
-      <div class="template-save-row"><input name="template_name" maxlength="80" placeholder="模板名称"><button class="button button-secondary" name="action" value="save_template" type="submit" formnovalidate>保存为常用模板</button></div>
-      <div class="form-actions"><a class="button button-secondary" href="{% url 'request_list' %}">取消</a><button class="button button-secondary" name="action" value="save_draft" type="submit" formnovalidate>保存草稿</button><button class="button button-primary" name="action" value="submit" type="submit">提交并预占</button></div>
+      <div class="form-actions">
+        <a class="button button-secondary" href="{% url 'request_list' %}">取消</a>
+        <button class="button button-secondary" name="action" value="save_draft" type="submit" formnovalidate>保存草稿</button>
+        <button class="button button-primary" name="action" value="submit" type="submit">提交并预占</button>
+      </div>
+
+      {% comment %}
+  模板保存移出主提交区（2026-12-01）。
+  此前「保存为常用模板」与「保存草稿 / 提交并预占」并排，
+  用户提交时容易误点，而保存模板是低频操作。
+{% endcomment %}
+      <details class="template-save-collapse">
+        <summary>保存为常用模板</summary>
+        <div class="template-save-row">
+          <input name="template_name" maxlength="80" placeholder="给这套物品和字段起个名字">
+          <button class="button button-secondary" name="action" value="save_template" type="submit" formnovalidate>保存模板</button>
+        </div>
+        <p class="field-help">保存后可在「新建申请」顶部「套用常用模板」里直接选用。</p>
+      </details>
     </form>
   </div>
 

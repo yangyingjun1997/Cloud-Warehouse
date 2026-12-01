@@ -89,3 +89,61 @@
     node.setAttribute('aria-valuenow', String(clamped));
   });
 })();
+
+
+/* 折叠展开与 tab 切换（2026-12-01）
+ *
+ * 用于成品设备的「+ 新建」区域：
+ * - data-collapse-toggle 切换 data-collapse-body 的显示
+ * - data-collapse-close 强制收起
+ * - data-create-tab 在「手工创建 / BOM 导入」间切换
+ */
+(() => {
+  document.querySelectorAll('[data-collapse-toggle]').forEach((btn) => {
+    const id = btn.getAttribute('aria-controls');
+    const body = id ? document.getElementById(id) : null;
+    if (!body) return;
+
+    const setOpen = (open) => {
+      body.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) {
+        const first = body.querySelector('input, select, textarea');
+        if (first) first.focus({preventScroll: true});
+      }
+    };
+
+    btn.addEventListener('click', () => {
+      setOpen(btn.getAttribute('aria-expanded') !== 'true');
+    });
+
+    // 取消按钮
+    body.querySelectorAll('[data-collapse-close]').forEach((closeBtn) => {
+      closeBtn.addEventListener('click', () => setOpen(false));
+    });
+
+    // Esc 收起
+    body.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !body.hidden) {
+        setOpen(false);
+        btn.focus();
+      }
+    });
+  });
+
+  // tab 切换
+  document.querySelectorAll('[data-create-tab]').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const name = tab.dataset.createTab;
+      const root = tab.closest('#unit-create-body') || document;
+      root.querySelectorAll('[data-create-tab]').forEach((t) => {
+        const active = t === tab;
+        t.classList.toggle('is-active', active);
+        t.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      root.querySelectorAll('[data-create-panel]').forEach((panel) => {
+        panel.hidden = panel.dataset.createPanel !== name;
+      });
+    });
+  });
+})();

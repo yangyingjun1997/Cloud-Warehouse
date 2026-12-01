@@ -814,11 +814,6 @@
     .form-section + .form-section { margin-top: 25px; padding-top: 21px; border-top: 1px solid #edf2f2; }
     .form-section h2 { margin-bottom: 14px; font-size: 14px; }
     .field-error { margin-top: 3px; color: var(--coral); font-size: 11px; }
-    .danger-zone { margin-top: 18px; border: 1px solid #efc2ba; border-radius: 6px; }
-    .danger-zone summary { padding: 12px 14px; color: #a34e42; cursor: pointer; font-size: 12px; font-weight: 650; }
-    .danger-zone > div { padding: 0 14px 15px; border-top: 1px solid #f4ddd8; }
-    .danger-zone h2 { margin-top: 14px; color: #873b32; font-size: 14px; }
-    .danger-zone p { color: #7e5b55; font-size: 12px; line-height: 1.7; }
     .danger-form { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(160px, 1fr) auto; gap: 8px; }
     .danger-form input { min-width: 0; min-height: 36px; padding: 8px 9px; border: 1px solid #e4bbb3; border-radius: 5px; font: inherit; font-size: 12px; }
     .purge-confirmation { margin-top: 12px; padding: 13px; background: #fff8f6; border: 1px solid #e4bbb3; border-radius: 6px; }
@@ -1217,7 +1212,6 @@ input:focus, select:focus, textarea:focus {
   .skeleton { animation: none; background: #eef3f3; }
 }
 
-
 /* ══ 筛选栏统一组件（2026-12-01 重做）════════════════════════════════
 
    改造前的问题（实测 13 个页面）：
@@ -1420,7 +1414,6 @@ html:not(.js-enabled) .filter-toggle-row { display: none; }
   }
 }
 
-
 /* ══ 样式工具类（2026-12-01）════════════════════════════════════════
 
    为什么需要：
@@ -1448,7 +1441,6 @@ html:not(.js-enabled) .filter-toggle-row { display: none; }
 .text-coral { color: var(--coral); }
 .break-all { word-break: break-all; }
 .cursor-pointer { cursor: pointer; }
-
 
 /* ── 补充工具类（2026-12-01）─────────────────────────────────────
    与内联样式替换配套使用。只放「单属性小工具」，
@@ -1504,7 +1496,6 @@ html:not(.js-enabled) .filter-toggle-row { display: none; }
   border: 1px solid #cbd5d6; background: #fff; cursor: pointer;
 }
 
-
 /* 设备诊断面板（web_base 内联 JS 动态创建）
    2026-12-01：原用 Object.assign(panel.style, {...}) 设置，
    CSP 的 style-src 不覆盖 style 属性，会被拦掉，改为 class。 */
@@ -1524,7 +1515,151 @@ html:not(.js-enabled) .filter-toggle-row { display: none; }
   color: #1c2d34;
 }
 
-
 /* 质保到期页的时间窗口切换：当前选中项加粗
    （原用条件内联 style，CSP 会拦，改为类名） */
 .text-action.is-current { font-weight: 700; }
+
+/* ══ 成品设备页：新建折叠 + 危险操作分区（2026-12-01）════════════════
+
+   原因：新建成品与 BOM 导入常驻首屏占约 7 行，而这两件事不是高频操作；
+   拆散/删除/强制删除此前与「装入组件」混排，缺少视觉分隔。
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* 新建区 tab（手工创建 / BOM 导入） */
+.unit-create-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 8px 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.unit-create-tab {
+  padding: 7px 14px;
+  font-size: 13px;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+.unit-create-tab:hover { color: var(--teal); }
+.unit-create-tab.is-active {
+  color: var(--teal);
+  border-bottom-color: var(--teal);
+  font-weight: 600;
+}
+#unit-create-body > [data-create-panel] { padding: 12px 14px 4px; }
+#unit-create-body > [data-create-panel][hidden] { display: none; }
+
+/* 危险操作区：红色边框 + 明确标题，与正常操作视觉隔离 */
+.danger-zone-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--coral-soft);
+  border-bottom: 1px solid rgba(178, 59, 46, .2);
+}
+.danger-zone-head strong {
+  font-size: 13px;
+  color: var(--coral);
+}
+.danger-zone-head span {
+  font-size: 11px;
+  color: #8a5a54;
+}
+.danger-zone-body { padding: 12px 14px; }
+.danger-zone-body .inline-filter-form { margin: 0; }
+
+/* ══ 模板保存折叠区（2026-12-01）════════════════════════════════════
+   原「保存为常用模板」按钮与「保存草稿 / 提交并预占」并排，
+   提交时容易误点。移到折叠块，视觉权重低于主操作。 */
+.template-save-collapse {
+  margin-top: 12px;
+  border-top: 1px dashed var(--line);
+  padding-top: 10px;
+}
+.template-save-collapse > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+  transition: color 140ms ease;
+}
+.template-save-collapse > summary::-webkit-details-marker { display: none; }
+.template-save-collapse > summary::before {
+  content: "+";
+  font-weight: 700;
+  color: var(--teal);
+}
+.template-save-collapse[open] > summary::before { content: "−"; }
+.template-save-collapse > summary:hover { color: var(--teal); }
+.template-save-collapse .template-save-row { margin-top: 8px; }
+
+/* ══ 移动端：处理信息前置 ═══════════════════════════════════════════
+   快速出入库与新建申请在桌面端是「候选物品 | 表单」左右分栏。
+   手机上会上下堆叠，表单位于很下方，选完物品要滑很久才能填字段。
+
+   改法：760px 以下用 flex order 把表单提到候选物品之前。
+   这样用户先看到「选了什么类型、要填什么」，再去左侧（上方）挑物品。
+
+   注意：不改 DOM 顺序，只改视觉顺序 —— 键盘 Tab 顺序仍是
+   「候选物品 → 表单」，与桌面端一致，不影响读屏。 */
+@media (max-width: 760px) {
+  .request-workspace {
+    display: flex;
+    flex-direction: column;
+  }
+  .request-workspace .request-form { order: 1; }
+  .request-workspace .request-candidates { order: 2; }
+
+  /* 表单在手机上一屏放不下时，给主体留出滚动余量 */
+  .request-form .selected-items { max-height: 40vh; overflow-y: auto; }
+
+  /* 提交区吸底：手机上填完字段不用滑到最底才能提交 */
+  .request-form .form-actions {
+    position: sticky;
+    bottom: 0;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    padding: 10px 0;
+    z-index: 5;
+  }
+}
+
+/* ══ 成品设备页专属样式（2026-12-01 从模板内联 <style> 移出）════════
+
+   原本这些规则写在 composite_unit.html 的 <style> 里，每次访问都内联传输。
+   移到这里后可由浏览器缓存。同时解决了一个隐蔽问题：
+   模板内联的 .danger-zone 定义会覆盖 app.css 里的新版规则
+   （内联 style 位置更靠后，同优先级后者胜出）。 */
+
+.unit-row.selected { background: var(--teal-soft, #e6f5f3); box-shadow: inset 3px 0 0 var(--teal, #1f7a70); }
+  .unit-row.selected td { font-weight: 600; }
+  .unit-row:hover { background: #f4f8f8; }
+  .unit-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 960px) { .unit-layout { grid-template-columns: 1fr; } }
+  /* 左列只在自然高度内粘住顶部，避免短面板拉出大段空白 */
+  .unit-sticky { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+  /* 右列：筛选在上、列表在下，纵向紧密排列，避免网格自动换行错位 */
+  .unit-right { display: grid; gap: 14px; align-content: start; min-width: 0; }
+  /* 页面级紧凑化：压缩面板、表格、表单的留白，让一屏内容更满 */
+  .unit-page .panel { padding: 14px 16px; }
+  .unit-page .panel-head { margin-bottom: 10px; }
+  .unit-page .form-grid { gap: 10px; margin-top: 10px; }
+  .unit-page .form-field { gap: 4px; }
+  .unit-page .data-table th, .unit-page .data-table td { padding: 7px 6px; }
+  .unit-page .management-form .form-actions, .unit-page .form-actions { margin-top: 10px; }
+  .history-toggle { cursor: pointer; user-select: none; color: var(--teal, #1f7a70); font-weight: 600; }
+  .history-toggle:hover { text-decoration: underline; }
+  .danger-zone { margin-top: 14px; padding: 12px 14px; border: 1px dashed #d98a8a; border-radius: 8px; background: #fdf6f6; }
+  .unit-filter-form { grid-template-columns: minmax(220px, 1fr) minmax(160px, .6fr) auto; gap: 15px; }
+  .unit-filter-form .form-field input,
+  .unit-filter-form .form-field select { min-height: 38px; padding: 9px 10px; }
+  .inline-filter-form { display: flex; align-items: end; gap: 10px; }
+  .inline-filter-form .form-field { flex: 1; }
+  .inline-filter-form .form-field input { min-height: 38px; padding: 9px 10px; }
