@@ -4,7 +4,7 @@
 {% block crumb %}仓库管理 / 资产生命周期{% endblock %}
 {% block content %}
   <section class="page-heading lifecycle-head">
-    <div><p class="eyebrow">资产全生命周期</p><h1>{{ asset.name }}</h1><p class="page-copy">{% if asset.asset_code %}资产编码 {{ asset.asset_code }}{% else %}<span class="tag pending">暂未赋码</span>{% endif %}{% if asset.serial_number %} · 生产厂家 SN {{ asset.serial_number }}{% endif %}<span style="opacity:.5; font-size:11px"> · 系统编号 {{ asset.system_asset_no }}</span></p></div>
+    <div><p class="eyebrow">资产全生命周期</p><h1>{{ asset.name }}</h1><p class="page-copy">{% if asset.asset_code %}资产编码 {{ asset.asset_code }}{% else %}<span class="tag pending">暂未赋码</span>{% endif %}{% if asset.serial_number %} · 生产厂家 SN {{ asset.serial_number }}{% endif %}<span class="opacity-5 text-11"> · 系统编号 {{ asset.system_asset_no }}</span></p></div>
     <div class="page-actions">{% if can_manage_lifecycle %}<a class="button button-secondary" href="{% url 'warehouse_asset_edit' asset.id %}">编辑基础信息</a>{% endif %}<a class="button button-secondary" href="{% url 'warehouse_management' %}?tab=assets&amp;q={{ asset.system_asset_no|urlencode }}">返回资产台账</a></div>
   </section>
 
@@ -71,7 +71,7 @@
         </dl>
         {% if can_manage_lifecycle and asset.status != 'scrapped' and asset.status != 'sold' and asset.status != 'returned_to_vendor' %}
           {% if asset.status == 'borrowed' or asset.status == 'issued' %}
-          <details class="scrap-request-box"><summary>发起报损审批</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="request_damage"><label for="{{ damage_form.reason.id_for_label }}">{{ damage_form.reason.label }} <b>*</b></label>{{ damage_form.reason }}{% for error in damage_form.reason.errors %}<div class="field-error">{{ error }}</div>{% endfor %}<button class="button button-danger" type="submit">提交审批</button></form><p class="field-help" style="margin-top:6px">归还验收差异中确认无法收回的物品，可在此直接转报损。</p></details>
+          <details class="scrap-request-box"><summary>发起报损审批</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="request_damage"><label for="{{ damage_form.reason.id_for_label }}">{{ damage_form.reason.label }} <b>*</b></label>{{ damage_form.reason }}{% for error in damage_form.reason.errors %}<div class="field-error">{{ error }}</div>{% endfor %}<button class="button button-danger" type="submit">提交审批</button></form><p class="field-help mt-6">归还验收差异中确认无法收回的物品，可在此直接转报损。</p></details>
           {% endif %}
           <details class="scrap-request-box"><summary>发起报废审批</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="request_scrap"><label for="{{ scrap_form.reason.id_for_label }}">{{ scrap_form.reason.label }} <b>*</b></label>{{ scrap_form.reason }}{% for error in scrap_form.reason.errors %}<div class="field-error">{{ error }}</div>{% endfor %}<button class="button button-danger" type="submit">提交审批</button></form></details>
         {% endif %}

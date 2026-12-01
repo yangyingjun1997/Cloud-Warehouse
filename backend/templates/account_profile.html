@@ -6,7 +6,7 @@
   <div><p class="eyebrow">账号设置</p><h1>个人资料</h1><p class="page-copy">维护系统中显示的中文姓名，方便仓库单据识别操作人。</p></div>
 </div>
 
-<section class="panel" style="max-width:720px;margin-top:20px">
+<section class="panel max-720 mt-20">
   <div class="panel-head"><div><h2>账号信息</h2><span>由管理员维护</span></div><span class="avatar">{{ display_name|default:request.user.username|slice:':1' }}</span></div>
   <dl class="detail-list">
     <div><dt>登录账号</dt><dd>{{ request.user.username }}</dd></div>
@@ -16,7 +16,7 @@
   </dl>
 </section>
 
-<section class="panel" style="max-width:720px;margin-top:14px">
+<section class="panel max-720 mt-14">
   <div class="panel-head"><h2>显示姓名</h2></div>
   <form method="post" class="form-grid">
     {% csrf_token %}

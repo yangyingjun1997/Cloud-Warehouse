@@ -9,16 +9,14 @@
 </section>
 
 <section class="panel management-filter">
-  <form method="get" class="management-filter-form">
+  <section class="filter-bar filter-collapsible" data-filter-bar><div class="filter-toggle-row"><button type="button" class="filter-toggle" data-filter-toggle aria-expanded="false" aria-controls="filter-body-audit_log_list">筛选<span class="filter-badge" data-filter-badge hidden></span></button></div><div class="filter-body" id="filter-body-audit_log_list" data-filter-body hidden><form method="get" class="management-filter-form">
     <div class="form-field"><label for="audit-query">关键词</label><input id="audit-query" name="q" value="{{ query }}" placeholder="摘要、动作、对象或操作人"></div>
     <div class="form-field"><label for="audit-actor">操作人</label><select id="audit-actor" name="actor"><option value="">全部操作人</option>{% for actor in actors %}<option value="{{ actor.username }}" {% if selected_actor == actor.username %}selected{% endif %}>{{ actor.username }}</option>{% endfor %}</select></div>
     <div class="form-field"><label for="audit-action">操作动作</label><select id="audit-action" name="action"><option value="">全部动作</option>{% for value in actions %}<option value="{{ value }}" {% if selected_action == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></div>
     <div class="form-field"><label for="audit-target-model">业务对象</label><select id="audit-target-model" name="target_model"><option value="">全部对象</option>{% for value in target_models %}<option value="{{ value }}" {% if selected_target_model == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></div>
     <div class="form-field"><label for="audit-target-id">对象编号</label><input id="audit-target-id" name="target_id" value="{{ target_id }}" placeholder="UUID"></div>
     <div class="form-field"><label for="audit-start-date">开始日期</label><input id="audit-start-date" type="date" name="start_date" value="{{ start_date }}"></div>
-    <div class="form-field"><label for="audit-end-date">结束日期</label><input id="audit-end-date" type="date" name="end_date" value="{{ end_date }}"></div>
-    <button class="button button-secondary" type="submit">筛选</button>
-  </form>
+    <div class="form-field"><label for="audit-end-date">结束日期</label><input id="audit-end-date" type="date" name="end_date" value="{{ end_date }}"></div><div class="filter-actions"><a class="button button-secondary filter-reset" href="?" title="清空全部筛选条件">重置</a><button class="button button-secondary" type="submit">筛选</button></div></form></div></section>
 </section>
 
 <section class="panel table-panel">

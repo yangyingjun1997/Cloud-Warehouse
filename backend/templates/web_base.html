@@ -19,7 +19,7 @@
   原内联 98KB，现已抽到 static/warehouse/app.css。
   改动 CSS 后请更新下面的 v 版本号。
 {% endcomment %}
-  <link rel="stylesheet" href="{% static 'warehouse/app.css' %}?v=20261201-1">
+  <link rel="stylesheet" href="{% static 'warehouse/app.css' %}?v=20261201-2">
 
   <!-- build: 2026-11-05 scanner-status -->
 </head>
@@ -54,7 +54,7 @@
       <div class="sidebar-foot"><strong>内网部署</strong>资产动作与审批记录以服务端账本为准。</div>
     </aside>
     <main class="main">
-      <header class="topbar"><a class="mobile-brand" href="/">{% if global_site_settings.logo %}<img class="brand-mark" src="{{ global_site_settings.logo.url }}" alt="">{% else %}<span class="brand-mark">仓</span>{% endif %}<strong>{{ global_site_settings.site_name|default:'售后仓库' }}</strong></a><div class="crumb"><strong>售后部门</strong> / {% block crumb %}工作台{% endblock %}</div><form class="quick-search" action="{% url 'asset_lookup' %}" method="get" role="search"><input name="q" placeholder="全局搜索：资产/成品/单号/人员/备注" aria-label="全局搜索"><button type="submit">查询</button></form><button id="scanner-status" class="network-status scanner-status" type="button" aria-label="打开设备与扫码状态" title="打开设备与扫码状态">设备状态</button>{% if global_can_execute_inventory %}<a href="{% url 'offline_operation_list' %}" data-offline-queue-count class="offline-queue-count" hidden>已同步</a>{% else %}<span data-offline-queue-count class="offline-queue-count" hidden>已同步</span>{% endif %}<button id="pwa-install" class="pwa-install" type="button" hidden>安装到手机</button><a id="notification-bell" class="notification-bell {% if global_unread_notification_count %}has-unread{% endif %}" href="{% url 'notification_center' %}" aria-label="通知中心">&#128276;</a><details class="user-menu"><summary><span><strong class="user-name">{{ global_user_display_name }}</strong><small class="user-role">{{ user_role_label }}</small></span><span class="avatar">{{ global_user_avatar }}</span></summary><div class="menu-popover"><a href="{% url 'account_profile' %}">个人资料</a><a href="{% url 'password_change' %}">修改密码</a><a href="{% url 'account_session_list' %}">登录设备</a>{% if global_user_is_system_admin %}<a href="{% url 'warehouse_setup' section='manufacturers' %}">基础资料</a><a href="{% url 'permission_management' %}">账号与权限</a><a href="{% url 'system_settings' %}">系统设置</a><a href="{% url 'audit_log_list' %}">审计日志</a><a href="{% url 'consistency_check' %}">数据一致性</a><a href="/admin/">高级配置</a>{% endif %}<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">退出登录</button></form></div></details></header>
+      <header class="topbar"><a class="mobile-brand" href="/">{% if global_site_settings.logo %}<img class="brand-mark" src="{{ global_site_settings.logo.url }}" alt="">{% else %}<span class="brand-mark">仓</span>{% endif %}<strong>{{ global_site_settings.site_name|default:'售后仓库' }}</strong></a><div class="crumb"><strong>售后部门</strong> / {% block crumb %}工作台{% endblock %}</div><form class="quick-search" action="{% url 'asset_lookup' %}" method="get" role="search"><input name="q" placeholder="全局搜索：资产/成品/单号/人员/备注" aria-label="全局搜索"><button type="submit">查询</button></form><button id="scanner-status" class="network-status scanner-status" type="button" aria-label="打开设备与扫码状态" title="打开设备与扫码状态">设备状态</button>{% if global_can_execute_inventory %}<a href="{% url 'offline_operation_list' %}" data-offline-queue-count class="offline-queue-count" hidden>已同步</a>{% else %}<span data-offline-queue-count class="offline-queue-count" hidden>已同步</span>{% endif %}<button id="pwa-install" class="pwa-install" type="button" hidden>安装到手机</button><a id="notification-bell" class="notification-bell {% if global_unread_notification_count %}has-unread{% endif %}" href="{% url 'notification_center' %}" aria-label="通知中心">&#128276;</a><details class="user-menu"><summary><span><strong class="user-name">{{ global_user_display_name }}</strong><small class="user-role">{{ user_role_label }}</small></span><span class="avatar">{{ global_user_avatar }}</span></summary><div class="menu-popover"><a href="{% url 'account_profile' %}">个人资料</a><a href="{% url 'password_change' %}">修改密码</a><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">退出登录</button></form></div></details></header>
       {% comment %}
   二级 tab 按「仓库员的工作环节」分组（2026-12-01 重组）。
   原先 4 组分类维度混乱：对象、动作、单据、报表混在一起。
@@ -171,6 +171,7 @@
       });
     })();
   </script>
+  <script src="{% static 'warehouse/filter-bar.js' %}"></script>
   <script src="{% static 'warehouse/ui-actions.js' %}"></script>
 <script src="{% static 'warehouse/offline.js' %}"></script>
   {# 全局扫码：页面空闲时捕获扫码枪；业务输入框由各页面自行累加处理 #}
@@ -205,19 +206,16 @@
 
       const panel = document.createElement('div');
       panel.hidden = true;
-      Object.assign(panel.style, {
-        position: 'fixed', top: '46px', right: '16px', zIndex: 9999, width: '330px',
-        background: '#fff', border: '1px solid #d9e3e4', borderRadius: '8px',
-        boxShadow: '0 8px 24px rgba(0,0,0,.12)', padding: '12px',
-        fontSize: '12px', lineHeight: '1.7', color: '#1c2d34',
-      });
+      // 2026-12-01：改用 class 而非 Object.assign(style)，
+      // 因为 CSP 的 style-src 不覆盖元素 style 属性，会被浏览器拦掉。
+      panel.className = 'scan-diag-panel';
       panel.innerHTML = '<strong>设备与扫码状态</strong>'
-        + '<div id="scan-diag-body" style="margin-top:6px;"></div>'
-        + '<div style="margin-top:8px;display:flex;gap:8px;">'
-        + '<button id="diag-toggle" type="button" style="padding:4px 10px;border-radius:6px;border:1px solid #176e68;background:#e6f4f1;color:#176e68;cursor:pointer;">切换监听</button>'
-        + '<button id="diag-close" type="button" style="padding:4px 10px;border-radius:6px;border:1px solid #cbd5d6;background:#fff;cursor:pointer;">关闭</button>'
+        + '<div class="mt-6" id="scan-diag-body"></div>'
+        + '<div class="mt-8 d-flex gap-8">'
+        + '<button class="diag-btn-toggle" id="diag-toggle" type="button">切换监听</button>'
+        + '<button class="diag-btn-close" id="diag-close" type="button">关闭</button>'
         + '</div>'
-        + '<div style="margin-top:8px;color:#6e8086;">扫码一次后，可在这里确认当前页面是否收到扫码数据。</div>';
+        + '<div class="mt-8 text-muted">扫码一次后，可在这里确认当前页面是否收到扫码数据。</div>';
       document.body.appendChild(panel);
 
       let lastGap = 0;
@@ -235,13 +233,13 @@
         ];
         if (lastScan) {
           const raw = lastScan.replace(/[<>&]/g, '');
-          rows.push('<div>最近扫码原文：<code style="word-break:break-all">' + raw + '</code></div>');
-          rows.push('<div>归一化结果：<code style="word-break:break-all">' + normalize(lastScan) + '</code></div>');
+          rows.push('<div>最近扫码原文：<code class="break-all">' + raw + '</code></div>');
+          rows.push('<div>归一化结果：<code class="break-all">' + normalize(lastScan) + '</code></div>');
           rows.push('<div>最大字符间隔：<b>' + lastGap + ' ms</b></div>');
         } else {
           rows.push('<div>最近扫码：尚未捕获</div>');
         }
-        rows.push('<div style="margin-top:6px;color:#6e8086;">扫码枪应插在当前打开仓库页面的电脑上，并配置为 HID 键盘模式、以 Enter 或 Tab 结尾。</div>');
+        rows.push('<div class="mt-6 text-muted">扫码枪应插在当前打开仓库页面的电脑上，并配置为 HID 键盘模式、以 Enter 或 Tab 结尾。</div>');
         body.innerHTML = rows.join('');
         status.title = '打开设备与扫码状态';
       }

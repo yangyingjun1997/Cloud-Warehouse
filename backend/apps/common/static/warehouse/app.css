@@ -1216,3 +1216,315 @@ input:focus, select:focus, textarea:focus {
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; background: #eef3f3; }
 }
+
+
+/* ══ 筛选栏统一组件（2026-12-01 重做）════════════════════════════════
+
+   改造前的问题（实测 13 个页面）：
+   1. 筛选按钮作为一个普通 grid 项参与布局，落在第二行第一列，
+      视觉上像"塞在输入框里"，实际是与日期框混排
+   2. 固定 6 列（repeat(6, 1fr)）在 1280px 屏上每列仅 200px，
+      日期框、下拉框都显得拥挤
+   3. 11 个页面完全没用 filter-compact，筛选框各占一整行，
+      报表中心（9 项）、出入库记录（8 项）、库存占用（7 项）
+      直接把关键数据挤出首屏
+   4. 没有重置按钮，用户想清空筛选只能逐个删除
+
+   本组件方案：
+   - 默认折叠，有筛选条件时自动展开并显示"已筛选 N 项"
+   - auto-fit 自适应列数，从 6 列降到按可用宽度自动排
+   - 操作按钮独占最后一行，右对齐
+   - 提供重置按钮
+   - 无 JavaScript 时降级为展开（渐进增强，数据优先）
+
+   用法：
+     <section class="filter-bar filter-collapsible" data-filter-bar>
+       <div class="filter-toggle-row">
+         <button type="button" class="filter-toggle" data-filter-toggle
+                 aria-expanded="false" aria-controls="my-filters">
+           筛选 <span class="filter-badge" data-filter-badge hidden></span>
+         </button>
+       </div>
+       <div class="filter-body" id="my-filters" data-filter-body>
+         <form method="get" class="management-filter-form">...</form>
+       </div>
+     </section>
+   ═══════════════════════════════════════════════════════════════════ */
+
+.filter-bar {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+/* 折叠开关行 */
+.filter-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--teal);
+  background: var(--teal-soft);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.filter-toggle:hover { border-color: var(--teal); }
+.filter-toggle::after {
+  content: "";
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid currentColor;
+  transition: transform 160ms ease;
+}
+.filter-toggle[aria-expanded="true"]::after { transform: rotate(180deg); }
+
+/* 折叠时隐藏主体；无 JS 时由 .no-js 降级为显示 */
+.filter-body { margin-top: 10px; }
+.filter-body[hidden] { display: none; }
+html:not(.js-enabled) .filter-body[hidden] { display: block; }
+html:not(.js-enabled) .filter-toggle-row { display: none; }
+
+/* 已筛选徽标 */
+.filter-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--teal);
+  border-radius: 9px;
+}
+
+/* ── 筛选表单本体：auto-fit 自适应 ── */
+.filter-bar .management-filter-form,
+.filter-compact .management-filter-form {
+  display: grid;
+  /* auto-fit：宽度够就多列，不够就自动减少。
+     160px 是"标签 + 32px 控件"能容纳一个日期框的最小宽度。 */
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px 10px;
+  align-items: end;
+}
+
+.filter-bar .management-filter-form .form-field,
+.filter-compact .management-filter-form .form-field {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: 16px 32px;
+  gap: 4px;
+  align-content: end;
+}
+
+.filter-bar .management-filter-form label,
+.filter-compact .management-filter-form label {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 16px;
+  height: 16px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.filter-bar .management-filter-form input,
+.filter-bar .management-filter-form select,
+.filter-compact .management-filter-form input,
+.filter-compact .management-filter-form select {
+  width: 100%;
+  box-sizing: border-box;
+  height: 32px;
+  min-height: 32px;
+  max-height: 32px;
+  margin: 0;
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 24px;
+  vertical-align: middle;
+}
+
+/* 日期控件（Safari/iOS 原生控件更高，需锁死高度） */
+.filter-bar .management-filter-form input[type="date"],
+.filter-bar .management-filter-form input[type="month"],
+.filter-compact .management-filter-form input[type="date"],
+.filter-compact .management-filter-form input[type="month"] {
+  display: block;
+  height: 32px;
+  padding: 0 8px;
+  line-height: 30px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* ── 操作区：独占一行，右对齐 ──
+   这是修复"筛选按钮塞在输入框里"的关键：
+   用 grid-column: 1 / -1 让它跨满整行，不再占单个格子。 */
+.filter-bar .management-filter-form > .filter-actions,
+.filter-compact .management-filter-form > .filter-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+
+/* 兼容：旧页面把按钮直接放在 form 里（没有 .filter-actions 包裹）。
+   用 :last-child 兜底，让末尾的裸按钮也跨整行右对齐。 */
+.filter-bar .management-filter-form > button[type="submit"]:last-child,
+.filter-compact .management-filter-form > button[type="submit"]:last-child {
+  grid-column: 1 / -1;
+  justify-self: end;
+  margin-top: 2px;
+}
+
+/* 「更多筛选」折叠区：超过 6 项时，把低频项收进来 */
+.filter-more[hidden] { display: none; }
+.filter-more-toggle {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-top: 4px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--teal);
+  background: transparent;
+  border: 1px dashed var(--teal);
+  border-radius: 5px;
+  cursor: pointer;
+}
+.filter-more-toggle:hover { background: var(--teal-soft); }
+
+/* 窄屏：auto-fit 会自动降到 2 列，不需要额外媒体查询 */
+@media (max-width: 480px) {
+  .filter-bar .management-filter-form,
+  .filter-compact .management-filter-form {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  }
+}
+
+
+/* ══ 样式工具类（2026-12-01）════════════════════════════════════════
+
+   为什么需要：
+   CSP 的 style-src 不覆盖 style="..." 属性（nonce 只对 <style> 标签有效），
+   全站 78 处内联样式全部被浏览器拦掉，表现为布局错乱与控制台刷警告。
+   把高频内联样式收敛成工具类，既消除 CSP 违规，也便于统一调整。
+
+   命名参考 Bootstrap：mt-14 = margin-top 14px，mb-10 = margin-bottom 10px。
+   这类工具类只用于「一次性微调间距」，不要用于组件主样式。 */
+
+.mt-6 { margin-top: 6px; }
+.mt-10 { margin-top: 10px; }
+.mt-12 { margin-top: 12px; }
+.mt-14 { margin-top: 14px; }
+.mt-16 { margin-top: 16px; }
+.mt-20 { margin-top: 20px; }
+.mt-22 { margin-top: 22px; }
+.mb-6 { margin-bottom: 6px; }
+.mb-8 { margin-bottom: 8px; }
+.mb-14 { margin-bottom: 14px; }
+.pb-9 { padding-bottom: 9px; }
+.w-72 { width: 72px; }
+.p-10-14 { padding: 10px 14px; }
+.d-inline { display: inline; }
+.text-coral { color: var(--coral); }
+.break-all { word-break: break-all; }
+.cursor-pointer { cursor: pointer; }
+
+
+/* ── 补充工具类（2026-12-01）─────────────────────────────────────
+   与内联样式替换配套使用。只放「单属性小工具」，
+   组件主样式仍在各组件区块定义。 */
+.d-inline { display: inline; }
+.d-block { display: block; }
+.d-none { display: none; }
+.d-flex { display: flex; }
+.d-grid { display: grid; }
+.gap-7 { gap: 7px; }
+.gap-8 { gap: 8px; }
+.gap-14 { gap: 14px; }
+.ml-12 { margin-left: 12px; }
+.text-11 { font-size: 11px; }
+.text-12 { font-size: 12px; }
+.text-13 { font-size: 13px; }
+.text-coral { color: var(--coral); }
+.text-muted { color: var(--muted); }
+.text-danger { color: #a33; }
+.break-all { word-break: break-all; }
+.cursor-pointer { cursor: pointer; }
+.max-720 { max-width: 720px; }
+.w-72 { width: 72px; }
+.w-fit { width: fit-content; }
+.opacity-5 { opacity: .5; }
+.link-reset { text-decoration: none; color: inherit; }
+.my-8 { margin: 8px 0; }
+.my-10 { margin: 10px 0; }
+.my-12 { margin: 12px 0; }
+.pb-9 { padding-bottom: 9px; }
+.p-10-14 { padding: 10px 14px; }
+.mt-6 { margin-top: 6px; }
+.mt-8 { margin-top: 8px; }
+.mt-10 { margin-top: 10px; }
+.mt-12 { margin-top: 12px; }
+.mt-14 { margin-top: 14px; }
+.mt-16 { margin-top: 16px; }
+.mt-20 { margin-top: 20px; }
+.mt-22 { margin-top: 22px; }
+.mb-6 { margin-bottom: 6px; }
+.mb-8 { margin-bottom: 8px; }
+.mb-10 { margin-bottom: 10px; }
+.mb-14 { margin-bottom: 14px; }
+
+/* 设备诊断面板按钮（web_base 内联 JS 动态创建，改用类名避免内联样式） */
+.diag-btn-toggle {
+  padding: 4px 10px; border-radius: 6px;
+  border: 1px solid #176e68; background: #e6f4f1;
+  color: #176e68; cursor: pointer;
+}
+.diag-btn-close {
+  padding: 4px 10px; border-radius: 6px;
+  border: 1px solid #cbd5d6; background: #fff; cursor: pointer;
+}
+
+
+/* 设备诊断面板（web_base 内联 JS 动态创建）
+   2026-12-01：原用 Object.assign(panel.style, {...}) 设置，
+   CSP 的 style-src 不覆盖 style 属性，会被拦掉，改为 class。 */
+.scan-diag-panel {
+  position: fixed;
+  top: 46px;
+  right: 16px;
+  z-index: 9999;
+  width: 330px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #d9e3e4;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
+  font-size: 12px;
+  line-height: 1.7;
+  color: #1c2d34;
+}
+
+
+/* 质保到期页的时间窗口切换：当前选中项加粗
+   （原用条件内联 style，CSP 会拦，改为类名） */
+.text-action.is-current { font-weight: 700; }

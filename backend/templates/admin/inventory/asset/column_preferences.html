@@ -13,7 +13,7 @@
             <input id="id_{{ key }}" type="checkbox" name="columns" value="{{ key }}" {% if key in selected_columns %}checked{% endif %} {% if key == 'system_asset_no' %}disabled{% endif %}>
             {{ label }}
           </label>
-          <input type="number" min="1" name="order_{{ key }}" value="{% if key in selected_columns %}{{ forloop.counter }}{% else %}999{% endif %}" style="width: 72px" aria-label="{{ label }}排序号">
+          <input class="w-72" type="number" min="1" name="order_{{ key }}" value="{% if key in selected_columns %}{{ forloop.counter }}{% else %}999{% endif %}" aria-label="{{ label }}排序号">
         </div>
       {% endfor %}
     </fieldset>

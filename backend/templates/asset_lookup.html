@@ -9,12 +9,12 @@
   <section class="lookup-card">
     <h2>输入关键词</h2>
     <form class="lookup-form" method="get"><input id="asset-query" name="q" value="{{ query }}" autofocus placeholder="资产名称、编号、SN，或人员姓名 / 工号" aria-label="资产或人员关键词"><button id="mobile-scan-button" class="button button-secondary mobile-scan-button" type="button">扫码</button><button class="button button-primary" type="submit">开始检索</button><span id="asset-scan-message" class="scan-message" role="status"></span></form>
-    {% if query and not assets and not person_results and not unit_results and not request_results %}<p class="page-copy" style="color:var(--coral); margin-top:14px">未找到匹配记录，请换一个资产关键词、姓名或工号。</p>{% endif %}
+    {% if query and not assets and not person_results and not unit_results and not request_results %}<p class="page-copy text-coral mt-14">未找到匹配记录，请换一个资产关键词、姓名或工号。</p>{% endif %}
     {% if unit_results %}
       <div class="lookup-section-head"><h2>成品设备</h2><span>{{ unit_results|length }} 台匹配成品</span></div>
       <div class="lookup-results">
         {% for unit in unit_results %}
-          <a class="lookup-result" href="{% url 'composite_unit_management' %}?unit={{ unit.id }}" style="text-decoration:none;color:inherit">
+          <a class="lookup-result link-reset" href="{% url 'composite_unit_management' %}?unit={{ unit.id }}">
             <div>
               <div class="code">{{ unit.unit_code|default:'未赋码' }}</div>
               <div class="result-name">{{ unit.name }}</div>
@@ -29,7 +29,7 @@
       <div class="lookup-section-head"><h2>申请单据</h2><span>{{ request_results|length }} 条匹配单据</span></div>
       <div class="lookup-results">
         {% for workflow_request in request_results %}
-          <a class="lookup-result" href="{% url 'workflow_detail' workflow_request.id %}" style="text-decoration:none;color:inherit">
+          <a class="lookup-result link-reset" href="{% url 'workflow_detail' workflow_request.id %}">
             <div>
               <div class="code">{{ workflow_request.request_no }}</div>
               <div class="result-name">{{ workflow_request.get_request_type_display }} · {{ workflow_request.applicant|person_label }}</div>

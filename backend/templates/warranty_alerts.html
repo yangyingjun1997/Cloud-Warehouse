@@ -35,9 +35,9 @@
     <h2>提醒范围</h2>
     <span>提前 {{ days }} 天</span>
   </div>
-  <div class="page-actions" style="padding:10px 14px">
+  <div class="page-actions p-10-14">
     {% for choice in day_choices %}
-      <a class="text-action" {% if choice == days %}style="font-weight:700"{% endif %}
+      <a class="text-action{% if choice == days %} is-current{% endif %}"
          href="?days={{ choice }}">提前 {{ choice }} 天</a>
     {% endfor %}
   </div>
