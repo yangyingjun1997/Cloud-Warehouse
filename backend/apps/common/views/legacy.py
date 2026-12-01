@@ -15,6 +15,22 @@
 必须同步更新 URL 配置，否则会 404。
 """
 
+def form_context(request_type, mode):
+    """为模板准备字段渲染上下文。
+
+    与 apps.common.form_schema 配合：字段定义只写一份，
+    两个入口（新建申请 / 快速出入库）共用，避免漂移。
+    """
+    from apps.common import form_schema
+
+    return {
+        'form_fields': form_schema.fields_for(request_type, mode),
+        'form_mode': mode,
+        'form_required': form_schema.required_keys(request_type, mode),
+    }
+
+
+
 def _period_suffix(get_params, skip=('period', 'page')):
     """把当前查询参数拼成 &amp; 前缀的查询串，供报表时间标签使用。
 
@@ -74,12 +90,14 @@ from apps.common.settings_forms import SiteSettingsForm
 from apps.common.version import release_info
 from apps.common.middleware import CACHE_RESET_COOKIE, CACHE_RESET_VERSION
 from apps.common.permissions import (
+
     PERMISSION_GROUPS, ROLE_GROUPS, can_approve_workflow, can_change_asset_domain, can_execute_inventory,
     can_import_inventory, can_manage_admin_code, can_manage_code_master, can_manage_inventory,
     can_print_asset_labels, can_correct_asset_state, can_view_financials,
     can_review_accounts,
     can_view_reports,
     is_system_administrator, is_warehouse_operator,
+    employee_request_types, operator_process_types,
 )
 from apps.common.security_audit import record_login_event
 from apps.common.utils import generate_temporary_password as _generate_temporary_password
@@ -4590,7 +4608,10 @@ def quick_inventory_process(request):
         'selected_request_type': request.POST.get('request_type') or request.GET.get('request_type') or WorkflowRequest.RequestType.BORROW,
         'default_transaction_date': request.POST.get('transaction_date') or timezone.localdate().isoformat(),
         'default_expected_return_date': request.POST.get('expected_return_date') or timezone.localdate().isoformat(),
-        'request_types': [choice for choice in WorkflowRequest.RequestType.choices if choice[0] != WorkflowRequest.RequestType.PURCHASE_RECEIPT],
+        # 仓管可直办全部 9 类（2026-12-01）。
+        # 采购入库走采购流程，不在本入口。
+        'request_types': operator_process_types(
+            WorkflowRequest.RequestType.choices),
         'warehouses': Warehouse.objects.filter(is_active=True).order_by('name'),
         'locations': Location.objects.filter(is_active=True).select_related('warehouse').order_by('warehouse__name', 'code'),
         'customers': Customer.objects.filter(is_active=True).order_by('name'),
@@ -5270,12 +5291,19 @@ def request_create(request, request_id=None):
         'selected_request_type': selected_request_type,
         'default_application_date': request.POST.get('application_date') or initial_application_date.isoformat(),
         'default_expected_return_date': request.POST.get('expected_return_date') or initial_expected_return_date.isoformat(),
-        'request_types': [
-            (WorkflowRequest.RequestType.BORROW, '借用'),
-            (WorkflowRequest.RequestType.RETURN, '归还'),
-            (WorkflowRequest.RequestType.ISSUE, '领用'),
-            (WorkflowRequest.RequestType.REPAIR, '报修'),
-        ],
+        # 类型按角色过滤（2026-12-01）。
+        # 普通员工只能申请 5 类（借用/归还/领用/维修/报损）；
+        # 仓管从本入口进入时可用全部 9 类。
+        # 调拨不对员工开放：员工不应知道仓库/库位等存储信息。
+        # 规则见 apps.common.permissions.EMPLOYEE_REQUEST_TYPES。
+        'request_types': (
+            operator_process_types(WorkflowRequest.RequestType.choices)
+            if is_warehouse_operator(request.user)
+            else employee_request_types(WorkflowRequest.RequestType.choices)
+        ),
+    # 表单字段由 apps.common.form_schema 统一提供（2026-12-01）。
+    # 两个入口共用同一份定义，避免字段与必填规则漂移。
+    **form_context(selected_request_type, 'request'),
         # 审批人候选只列真正具备审批权限的账号，并排除申请人自己：
         # 自己审批自己等于审批环节失效，除非系统里没有其他审批人（下方单独处理）。
         # 审批人候选只列真正具备审批权限的账号，并排除申请人自己与系统维护账号。

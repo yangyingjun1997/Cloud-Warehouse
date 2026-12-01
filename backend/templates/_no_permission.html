@@ -1,0 +1,15 @@
+{% comment %}
+无权限提示（2026-12-01）。
+此前非管理员打开管理页看到的是空白页面，不知道是没权限还是系统出错。
+统一用这个片段说明原因并给出下一步。
+{% endcomment %}
+<div class="no-permission">
+  <div class="no-permission-mark">🔒</div>
+  <h2>这个页面需要额外权限</h2>
+  <p>{{ no_permission_message|default:"你当前的账号没有访问这个页面的权限。" }}</p>
+  <p class="no-permission-hint">如果工作需要，请联系系统管理员为你开通。</p>
+  <div class="form-actions justify-center">
+    <a class="button button-primary" href="{% url 'home' %}">返回工作台</a>
+    <a class="button button-secondary" href="{% url 'request_list' %}">我的申请</a>
+  </div>
+</div>

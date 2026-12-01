@@ -600,14 +600,32 @@ class DashboardAndAdminTests(TestCase):
         self.assertNotContains(response, '>任务中心<')
         self.assertNotContains(response, '>库存中心<')
 
-    def test_operator_primary_navigation_is_consolidated_to_six_modules(self):
+    def test_operator_primary_navigation_hides_system_module(self):
+        """仓管（非系统管理员）看不到「系统」入口。
+
+        2026-12-01 变更：此前「系统」对所有人可见，但非管理员点进去是
+        空白页。现改为仅 is_system_administrator 可见，避免死胡同。
+        """
         self.client.force_login(self.operator)
 
         response = self.client.get('/')
 
-        self.assertEqual(response.content.count(b'data-primary-link'), 6)
+        self.assertEqual(response.content.count(b'data-primary-link'), 5)
         for label in ('工作台', '业务办理', '任务中心', '库存中心', '采购与报表'):
             self.assertContains(response, f'>{label}<')
+        # 「系统」入口只对系统管理员显示
+        self.assertNotContains(response, '>系统</a>')
+
+    def test_admin_primary_navigation_includes_system_module(self):
+        """系统管理员能看到「系统」入口。"""
+        admin = User.objects.create_superuser(
+            username='nav-admin', password='TestPass#2026', email='')
+        self.client.force_login(admin)
+
+        response = self.client.get('/')
+
+        self.assertEqual(response.content.count(b'data-primary-link'), 6)
+        self.assertContains(response, '>系统</a>')
 
     def test_operator_asset_lookup_searches_person_requests_and_current_assets(self):
         self.employee.first_name = '测试员工'

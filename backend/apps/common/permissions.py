@@ -230,3 +230,62 @@ class IsReportViewer(BasePermission):
 class IsSystemAdministrator(BasePermission):
     message = '只有仓库管理员或超级管理员可以维护系统设置。'
     def has_permission(self, request, view): return is_system_administrator(request.user)
+
+# ── 出入库类型权限（2026-12-01）────────────────────────────────────
+#
+# 为什么按「申报 vs 决策」划分，而不是按"表单性质"：
+# 员工是信息的产生者（我要借、这个坏了），仓管是操作的执行者
+# （卖出、报废、调拨）。用这一条规则判断，以后新增类型也能直接套：
+#   "这件东西发生了什么" → 员工可申报
+#   "这件东西该怎么处置" → 只有仓管可决策
+#
+# 特别注意「调拨」：即使它看起来像"申报需求"，
+# 员工也不应看到仓库存储信息（哪些仓、哪个库位），
+# 所以调拨只对仓管开放。
+#
+# 注意区分「报损」与「报废」：
+#   报损 = 员工申报"东西坏了"（需要审批确认）
+#   报废 = 核销资产（经营决策，只有仓管能做）
+#
+# 采购入库不在这两个入口，走采购流程。
+
+# 普通员工可在「新建申请」发起的类型
+EMPLOYEE_REQUEST_TYPES = frozenset({
+    'borrow',       # 借用
+    'return',       # 归还
+    'issue',        # 领用
+    'repair',       # 维修（申报故障）
+    'damage',       # 报损（申报损坏，不是核销）
+})
+
+# 仓管可在「快速出入库」直接办理的类型（全部）
+OPERATOR_PROCESS_TYPES = frozenset({
+    'borrow', 'return', 'issue', 'transfer', 'repair',
+    'damage', 'sale', 'return_to_vendor', 'scrap',
+})
+
+
+def employee_request_types(choices):
+    """过滤出普通员工可申请的类型，保持原有顺序。"""
+    return [(value, label) for value, label in choices
+            if value in EMPLOYEE_REQUEST_TYPES]
+
+
+def operator_process_types(choices):
+    """过滤出仓管可直办的类型，保持原有顺序。"""
+    return [(value, label) for value, label in choices
+            if value in OPERATOR_PROCESS_TYPES]
+
+
+def can_request_type(user, request_type) -> bool:
+    """判断当前用户能否为该类型发起申请。
+
+    仓管（is_warehouse_operator）走「快速出入库」，但若他也用
+    「新建申请」入口，则允许其发起全部可直办类型；
+    普通员工只允许 EMPLOYEE_REQUEST_TYPES。
+    """
+    if request_type not in OPERATOR_PROCESS_TYPES:
+        return False
+    if _has_group(user, *ROLE_GROUP_CAPABILITIES.keys(), LEGACY_GROUP):
+        return True
+    return request_type in EMPLOYEE_REQUEST_TYPES

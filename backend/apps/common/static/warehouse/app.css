@@ -1842,3 +1842,108 @@ html:not(.js-enabled) .filter-toggle-row { display: none; }
   border-color: var(--teal);
   font-weight: 600;
 }
+
+
+/* ══ 申请页一屏布局（2026-12-01）════════════════════════════════════
+
+   实测（1366x768）：
+     固定区域（顶栏+tab+面包屑+标题+提交区+边距）= 266px
+     新建申请表单 = 342px
+     快速出入库表单 = 528px
+   可用高度 502px —— 新建申请刚好够，快速出入库差 26px。
+
+   但页面上「候选物品」列表无高度限制，物品多时会把表单推下去。
+   本段给它限高并允许滚动，让表单始终在首屏。
+
+   同时压缩标题区与表单行距，为 1366 宽屏留出余量。 */
+
+/* 1. 页面标题区压缩：说明文字限制为一行，超出省略 */
+.request-create-head .page-copy,
+.quick-process-head .page-copy,
+.request-page-head .page-copy {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 720px;
+}
+
+/* 2. 候选物品列表限高：物品再多也不把表单推下去 */
+.request-candidates .candidate-list,
+.request-candidates .compact-choice-list {
+  max-height: 200px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* 已选物品列表也不限高但不超过 3 行 */
+.request-form .selected-items,
+.request-form .selected-item-list {
+  max-height: 132px;
+  overflow-y: auto;
+}
+
+/* 3. 表单紧凑化：行距从 10px 减到 8px，label 与控件间距 4px -> 3px */
+.request-form .form-grid,
+.quick-process-form .form-grid {
+  gap: 8px 10px;
+}
+.request-form .form-field,
+.quick-process-form .form-field {
+  gap: 3px;
+}
+.request-form .form-field label,
+.quick-process-form .form-field label {
+  line-height: 15px;
+}
+
+/* 4. 提交区吸底：即使内容略高，按钮也始终可见 */
+.request-form .form-actions,
+.quick-process-form .form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  margin-top: 8px;
+  padding: 8px 0;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+/* 5. 窄屏（<=1200px）进一步压缩：左右分栏改上下堆叠时减少留白 */
+@media (max-width: 1200px) {
+  .request-workspace { gap: 12px; }
+  .request-candidates .candidate-list,
+  .request-candidates .compact-choice-list { max-height: 160px; }
+}
+
+/* 6. 低高度屏幕（<=800px 高）：优先保证表单可见 */
+@media (max-height: 800px) {
+  .request-candidates .candidate-list,
+  .request-candidates .compact-choice-list { max-height: 140px; }
+  .request-form .form-grid,
+  .quick-process-form .form-grid { gap: 6px 8px; }
+}
+
+
+/* 无权限提示（2026-12-01）
+   此前普通员工打开管理页看到空白，不知道是没权限还是系统坏了。 */
+.no-permission {
+  max-width: 480px;
+  margin: 60px auto;
+  padding: 32px 24px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.no-permission-mark {
+  font-size: 34px;
+  line-height: 1;
+  margin-bottom: 14px;
+  opacity: .55;
+}
+.no-permission h2 { margin: 0 0 10px; font-size: 17px; color: var(--ink); }
+.no-permission p { margin: 0 0 8px; font-size: 13px; line-height: 1.7; color: var(--muted); }
+.no-permission .no-permission-hint { margin-bottom: 18px; }

@@ -51,7 +51,7 @@
             {% if global_can_manage_inventory %}<a data-primary-link class="nav-link {% if module_purchase %}active{% endif %}" href="{% url 'purchase_order_list' %}">采购与报表</a>{% elif global_can_execute_inventory %}<a data-primary-link class="nav-link {% if module_purchase %}active{% endif %}" href="{% url 'purchase_order_list' %}">采购与报表</a>{% else %}<a data-primary-link class="nav-link {% if module_purchase %}active{% endif %}" href="{% url 'report_dashboard' %}">采购与报表</a>{% endif %}
           {% endif %}
           {# 系统入口：此后这些页面没有归属，导航完全不高亮 #}
-          <a data-primary-link class="nav-link {% if module_system %}active{% endif %}" href="{% url 'system_settings' %}">系统</a>
+          {% if global_user_is_system_admin %}<a data-primary-link class="nav-link {% if module_system %}active{% endif %}" href="{% url 'system_settings' %}">系统</a>{% endif %}
         {% endif %}
       </nav>
       <div class="sidebar-foot"><strong>内网部署</strong>资产动作与审批记录以服务端账本为准。</div>
@@ -81,7 +81,7 @@
     <a class="mobile-nav-link {% if module_business %}active{% endif %}" href="{% url 'request_list' %}"><span class="mobile-nav-symbol">＋</span><span>业务</span></a>
     {% if global_user_is_operator %}<a class="mobile-nav-link {% if module_tasks %}active{% endif %}" href="{% if global_can_approve_workflow or global_can_execute_inventory %}{% url 'approval_queue' %}{% else %}{% url 'inventory_check_list' %}{% endif %}"><span class="mobile-nav-symbol">✓</span><span>任务</span></a><a class="mobile-nav-link {% if module_inventory %}active{% endif %}" href="{% url 'warehouse_management' %}"><span class="mobile-nav-symbol">▦</span><span>库存</span></a>{% endif %}
     {% if global_can_manage_inventory or global_can_execute_inventory or global_can_view_reports %}<a class="mobile-nav-link {% if module_purchase %}active{% endif %}" href="{% if global_can_manage_inventory %}{% url 'purchase_order_list' %}{% elif global_can_execute_inventory %}{% url 'purchase_order_list' %}{% else %}{% url 'report_dashboard' %}{% endif %}"><span class="mobile-nav-symbol">表</span><span>采购报表</span></a>{% endif %}
-    <a class="mobile-nav-link {% if module_system %}active{% endif %}" href="{% url 'system_settings' %}"><span class="mobile-nav-symbol">⚙</span><span>系统</span></a>
+    {% if global_user_is_system_admin %}<a class="mobile-nav-link {% if module_system %}active{% endif %}" href="{% url 'system_settings' %}"><span class="mobile-nav-symbol">⚙</span><span>系统</span></a>{% endif %}
   </nav>
   <script nonce="{{ csp_nonce }}">
     (() => {
