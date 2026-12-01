@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>快速出入库 · 扫码优先原型</title>
+<style>
+  :root {
+    --ink: #1c2d34; --muted: #6e8086; --line: #d9e3e4;
+    --teal: #18736e; --teal-soft: #e3f1f0; --canvas: #eef3f3;
+    --surface: #fff; --amber: #b7791f; --amber-soft: #fdf6e7;
+    --coral: #b23b2e; --coral-soft: #fbeaea; --blue: #1d5fa8;
+    --blue-soft: #e8f0fa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--canvas); color: var(--ink);
+    font: 14px/1.6 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 860px) { .compare { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; overflow: hidden;
+  }
+  .panel-head {
+    padding: 12px 16px; border-bottom: 1px solid var(--line);
+    display: flex; justify-content: space-between; align-items: center;
+    background: #fafcfc;
+  }
+  .panel-head h2 { margin: 0; font-size: 15px; }
+  .badge {
+    font-size: 11px; padding: 2px 8px; border-radius: 20px;
+    background: var(--coral-soft); color: var(--coral); font-weight: 600;
+  }
+  .badge.good { background: var(--teal-soft); color: var(--teal); }
+  .panel-body { padding: 16px; }
+
+  /* ── 旧版：一屏 20 个字段 ── */
+  .old-field { margin-bottom: 10px; }
+  .old-field label {
+    display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px;
+  }
+  .old-field .req { color: var(--coral); }
+  .old-field input, .old-field select, .old-field textarea {
+    width: 100%; padding: 7px 9px; border: 1px solid var(--line);
+    border-radius: 6px; font-size: 13px; background: #fff;
+  }
+  .multi-hint {
+    background: var(--amber-soft); color: var(--amber);
+    padding: 8px 10px; border-radius: 6px; font-size: 12px; margin-bottom: 14px;
+  }
+
+  /* ── 新版：扫码优先 4 步 ── */
+  .step {
+    border: 1px solid var(--line); border-radius: 8px;
+    margin-bottom: 12px; overflow: hidden;
+  }
+  .step-head {
+    padding: 10px 14px; background: #fafcfc; display: flex;
+    align-items: center; gap: 10px; border-bottom: 1px solid var(--line);
+  }
+  .step-no {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--teal); color: #fff; font-size: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; flex-shrink: 0;
+  }
+  .step.done .step-no { background: var(--teal); }
+  .step.active .step-no { background: var(--blue); }
+  .step.pending .step-no { background: #c8d4d6; }
+  .step-title { font-weight: 600; font-size: 13px; }
+  .step-hint { color: var(--muted); font-size: 12px; margin-left: auto; }
+  .step-body { padding: 14px; }
+  .step.pending .step-body { display: none; }
+
+  .scan-box {
+    display: flex; gap: 8px; align-items: center;
+    background: var(--teal-soft); border: 2px dashed var(--teal);
+    border-radius: 8px; padding: 14px;
+  }
+  .scan-box input {
+    flex: 1; border: none; background: transparent; font-size: 17px;
+    font-family: ui-monospace, Consolas, monospace; outline: none;
+    letter-spacing: 1px;
+  }
+  .scan-box .icon { font-size: 22px; }
+  .scan-tip {
+    font-size: 12px; color: var(--muted); margin-top: 8px;
+  }
+  .scan-tip kbd {
+    background: #eef3f3; border: 1px solid var(--line);
+    border-radius: 4px; padding: 1px 5px; font-size: 11px;
+  }
+
+  /* 识别到的资产卡片 */
+  .asset-card {
+    border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px; margin-top: 10px; background: #fafcfc;
+    display: flex; gap: 12px; align-items: center;
+  }
+  .asset-card .thumb {
+    width: 42px; height: 42px; border-radius: 6px;
+    background: var(--teal-soft); display: flex;
+    align-items: center; justify-content: center; font-size: 18px;
+  }
+  .asset-card .info { flex: 1; }
+  .asset-card .name { font-weight: 600; font-size: 14px; }
+  .asset-card .meta {
+    font-size: 12px; color: var(--muted);
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  .tag {
+    font-size: 11px; padding: 2px 7px; border-radius: 4px;
+    background: var(--teal-soft); color: var(--teal);
+  }
+
+  /* 场景按钮 */
+  .action-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+  }
+  .action-btn {
+    border: 2px solid var(--line); border-radius: 8px;
+    padding: 14px; background: #fff; cursor: pointer;
+    text-align: left; transition: all .15s; font-size: 14px;
+  }
+  .action-btn:hover { border-color: var(--teal); background: var(--teal-soft); }
+  .action-btn.selected {
+    border-color: var(--teal); background: var(--teal-soft);
+    box-shadow: 0 0 0 3px rgba(24,115,110,.1);
+  }
+  .action-btn .t { font-weight: 600; display: block; margin-bottom: 2px; }
+  .action-btn .d { font-size: 12px; color: var(--muted); }
+
+  /* 动态字段 */
+  .dyn-field { margin-bottom: 10px; }
+  .dyn-field label {
+    display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px;
+  }
+  .dyn-field input, .dyn-field select {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--line);
+    border-radius: 6px; font-size: 13px;
+  }
+  .dyn-field .req { color: var(--coral); }
+  .quick-chips { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .chip {
+    font-size: 12px; padding: 4px 10px; border-radius: 20px;
+    border: 1px solid var(--line); background: #fff; cursor: pointer;
+  }
+  .chip:hover { border-color: var(--teal); color: var(--teal); }
+
+  .submit-bar {
+    display: flex; gap: 10px; margin-top: 16px;
+    padding-top: 14px; border-top: 1px solid var(--line);
+  }
+  .btn {
+    padding: 10px 20px; border-radius: 7px; border: 1px solid var(--line);
+    background: #fff; cursor: pointer; font-size: 14px;
+  }
+  .btn.primary {
+    background: var(--teal); color: #fff; border-color: var(--teal);
+    font-weight: 600;
+  }
+  .btn.primary:hover { background: #145d59; }
+
+  .stat-row {
+    display: flex; gap: 16px; padding: 10px 16px;
+    background: #fafcfc; border-bottom: 1px solid var(--line);
+    font-size: 12px; color: var(--muted);
+  }
+  .stat-row b { color: var(--ink); font-size: 15px; }
+
+  .note {
+    margin-top: 20px; padding: 14px 16px; background: var(--blue-soft);
+    border-radius: 8px; font-size: 13px; color: #1c4a7e;
+  }
+  .note b { color: #123a63; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>快速出入库 · 扫码优先改造原型</h1>
+  <p class="sub">左侧是现状（20 个字段平铺），右侧是扫码优先方案。可直接点击试用。</p>
+
+  <div class="compare">
+    <!-- ══ 旧版 ══ -->
+    <div class="panel">
+      <div class="panel-head">
+        <h2>现状</h2>
+        <span class="badge">20 字段 · 22 下拉项</span>
+      </div>
+      <div class="stat-row">
+        一屏要看清 <b>20</b> 个字段 ·
+        借用场景可见 <b>17</b> 个 ·
+        扫码入口藏在按钮里
+      </div>
+      <div class="panel-body">
+        <div class="multi-hint">
+          实际使用中，仓库员 90% 只做 4 种操作，但每次都要面对完整表单
+        </div>
+        <div class="old-field">
+          <label>业务类型 <span class="req">*</span></label>
+          <select>
+            <option>请选择</option>
+            <option>借用</option><option>归还</option><option>领用</option>
+            <option>调拨</option><option>维修</option><option>报废</option>
+            <option>入库</option><option>内部借用</option><option>出售</option>
+            <option>保养</option><option>退供应商</option>
+            <option>…… 共 22 项</option>
+          </select>
+        </div>
+        <div class="old-field">
+          <label>使用范围 <span class="req">*</span></label>
+          <select><option>项目</option><option>内部</option><option>外部</option></select>
+        </div>
+        <div class="old-field">
+          <label>接收人 <span class="req">*</span></label>
+          <select><option>请选择接收人</option></select>
+        </div>
+        <div class="old-field">
+          <label>外部接收人</label>
+          <input type="checkbox" style="width:auto">
+        </div>
+        <div class="old-field">
+          <label>接收人姓名 <span class="req">*</span></label>
+          <input placeholder="请输入">
+        </div>
+        <div class="old-field">
+          <label>联系电话 <span class="req">*</span></label>
+          <input placeholder="请输入">
+        </div>
+        <div class="old-field">
+          <label>使用地点 <span class="req">*</span></label>
+          <input placeholder="请输入">
+        </div>
+        <div class="old-field">
+          <label>预计归还日期 <span class="req">*</span></label>
+          <input type="date">
+        </div>
+        <div class="old-field">
+          <label>目标仓库 <span class="req">*</span></label>
+          <select><option>请选择</option></select>
+        </div>
+        <div class="old-field">
+          <label>目标库位 <span class="req">*</span></label>
+          <select><option>请选择</option></select>
+        </div>
+        <p style="color:var(--muted);font-size:12px;text-align:center;margin:14px 0 6px">
+          ↓ 还有 10 个字段（供应商、客户、项目、工单、日期、来源、备注…）
+        </p>
+      </div>
+    </div>
+
+    <!-- ══ 新版 ══ -->
+    <div class="panel">
+      <div class="panel-head">
+        <h2>扫码优先方案</h2>
+        <span class="badge good">4 步 · 只显示当前需要的</span>
+      </div>
+      <div class="stat-row">
+        常态操作 <b>3</b> 步完成 ·
+        借用场景只需 <b>5</b> 个字段 ·
+        扫码框常驻
+      </div>
+      <div class="panel-body">
+
+        <!-- 步骤 1 -->
+        <div class="step done">
+          <div class="step-head">
+            <span class="step-no">1</span>
+            <span class="step-title">扫码 / 输入资产编号</span>
+            <span class="step-hint">已识别 1 件</span>
+          </div>
+          <div class="step-body">
+            <div class="scan-box">
+              <span class="icon">▣</span>
+              <input id="scanInput" value="AST-00000123" placeholder="扫描或输入 AST 编号">
+            </div>
+            <div class="scan-tip">
+              扫码枪扫描后自动识别 · 也可手输 · 按 <kbd>Enter</kbd> 确认
+            </div>
+            <div class="asset-card">
+              <div class="thumb">▣</div>
+              <div class="info">
+                <div class="name">协作机器人 UR5e</div>
+                <div class="meta">AST-00000123 · SN: H2-1219</div>
+              </div>
+              <span class="tag">在库 · 可用</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 步骤 2 -->
+        <div class="step active">
+          <div class="step-head">
+            <span class="step-no">2</span>
+            <span class="step-title">选择操作</span>
+            <span class="step-hint">只显示 4 个高频动作</span>
+          </div>
+          <div class="step-body">
+            <div class="action-grid">
+              <button class="action-btn selected" data-act="borrow">
+                <span class="t">借用</span>
+                <span class="d">需要归还，可设归还日期</span>
+              </button>
+              <button class="action-btn" data-act="return">
+                <span class="t">归还</span>
+                <span class="d">收回资产，选择入库位置</span>
+              </button>
+              <button class="action-btn" data-act="issue">
+                <span class="t">领用</span>
+                <span class="d">长期使用，不归还</span>
+              </button>
+              <button class="action-btn" data-act="dispose">
+                <span class="t">处置</span>
+                <span class="d">报废 / 出售 / 退供应商</span>
+              </button>
+            </div>
+            <p style="font-size:12px;color:var(--muted);margin:10px 0 0">
+              调拨、维修、保养等低频操作在「更多操作」里
+            </p>
+          </div>
+        </div>
+
+        <!-- 步骤 3 -->
+        <div class="step active">
+          <div class="step-head">
+            <span class="step-no">3</span>
+            <span class="step-title">补充必要信息</span>
+            <span class="step-hint">借用需 4 项</span>
+          </div>
+          <div class="step-body">
+            <div class="dyn-field">
+              <label>借用人 <span class="req">*</span></label>
+              <select>
+                <option>张伟（研发部）</option>
+                <option>李娜（测试部）</option>
+                <option>+ 外部人员</option>
+              </select>
+            </div>
+            <div class="dyn-field">
+              <label>预计归还日期 <span class="req">*</span></label>
+              <input type="date" value="2026-12-08">
+              <div class="quick-chips">
+                <span class="chip">+7 天</span>
+                <span class="chip">+15 天</span>
+                <span class="chip">+30 天</span>
+              </div>
+            </div>
+            <div class="dyn-field">
+              <label>用途 <span class="req">*</span></label>
+              <input list="reasons" placeholder="客户现场紧急更换">
+              <datalist id="reasons">
+                <option>客户现场紧急更换</option>
+                <option>现场故障排查</option>
+                <option>项目交付</option>
+                <option>测试验证</option>
+              </datalist>
+            </div>
+            <div class="dyn-field">
+              <label>使用地点</label>
+              <input placeholder="选填 · 默认跟随借用人部门">
+            </div>
+            <p style="font-size:12px;color:var(--muted);margin:8px 0 0">
+              联系电话、接收人单位等 11 个字段已隐藏 —— 借用场景不需要
+            </p>
+          </div>
+        </div>
+
+        <!-- 步骤 4 -->
+        <div class="step active">
+          <div class="step-head">
+            <span class="step-no">4</span>
+            <span class="step-title">确认提交</span>
+            <span class="step-hint">提交后可直接扫下一件</span>
+          </div>
+          <div class="step-body">
+            <div class="submit-bar" style="margin-top:0;padding-top:0;border:none">
+              <button class="btn primary">确认借用</button>
+              <button class="btn">取消</button>
+            </div>
+            <p style="font-size:12px;color:var(--muted);margin:10px 0 0">
+              提交后自动清空并聚焦扫码框，可连续处理
+            </p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>这个原型要验证什么：</b><br>
+    1. <b>扫码常驻</b>——不用先点"扫码"按钮，打开页面就能扫<br>
+    2. <b>动作四选一</b>——22 项下拉变 4 个大按钮，覆盖 90% 场景<br>
+    3. <b>字段按动作显示</b>——借用只出 4 个字段，不再有 17 个<br>
+    4. <b>连续作业</b>——提交后自动聚焦扫码框，适合批量处理<br>
+    5. <b>快速日期</b>——+7/+15/+30 天芯片，省去开日历
+  </div>
+</div>
+
+<script nonce="prototype">
+  // 动作切换：高亮 + 动态提示
+  document.querySelectorAll('.action-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.action-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      const act = btn.dataset.act;
+      const hint = document.querySelector('.step.active .step-hint');
+      const map = { borrow: '借用需 4 项', return: '归还需 2 项',
+                    issue: '领用需 3 项', dispose: '处置需 3 项' };
+      if (hint) hint.textContent = map[act] || '';
+    });
+  });
+
+  // 快速日期芯片
+  document.querySelectorAll('.chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const days = parseInt(chip.textContent.replace(/\D/g, ''), 10);
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      const input = chip.closest('.dyn-field').querySelector('input[type=date]');
+      if (input) input.value = d.toISOString().slice(0, 10);
+    });
+  });
+
+  // 扫码框聚焦
+  document.getElementById('scanInput').focus();
+</script>
+</body>
+</html>

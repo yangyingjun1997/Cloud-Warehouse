@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二级导航 · 三个方案对比</title>
+<style>
+  :root {
+    --ink:#1c2d34; --muted:#6e8086; --line:#d9e3e4; --teal:#18736e;
+    --teal-soft:#e3f1f0; --canvas:#eef3f3; --surface:#fff;
+    --amber:#b7791f; --amber-soft:#fdf6e7; --coral:#b23b2e;
+    --coral-soft:#fbeaea; --blue:#1d5fa8; --blue-soft:#e8f0fa;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--canvas);color:var(--ink);
+       font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1240px;margin:0 auto;padding:24px}
+  h1{font-size:21px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:24px}
+
+  .plan{background:var(--surface);border:1px solid var(--line);
+        border-radius:12px;margin-bottom:22px;overflow:hidden}
+  .plan-head{padding:16px 20px;border-bottom:1px solid var(--line);
+             display:flex;align-items:center;gap:12px;background:#fafcfc}
+  .plan-head h2{margin:0;font-size:16px}
+  .plan-tag{font-size:11px;padding:3px 10px;border-radius:20px;font-weight:600}
+  .tag-a{background:var(--teal-soft);color:var(--teal)}
+  .tag-b{background:var(--blue-soft);color:var(--blue)}
+  .tag-c{background:var(--amber-soft);color:var(--amber)}
+  .plan-body{padding:20px}
+  .plan-why{font-size:13px;color:var(--muted);margin:0 0 16px;
+            padding-left:12px;border-left:3px solid var(--line)}
+
+  /* 模拟屏幕 */
+  .screen{border:1px solid var(--line);border-radius:8px;overflow:hidden;
+          background:#fff;margin-bottom:14px}
+  .topbar{background:#173239;color:#fff;padding:10px 16px;
+          display:flex;gap:20px;align-items:center;font-size:13px}
+  .topbar .brand{font-weight:700;margin-right:8px}
+  .topbar a{color:rgba(255,255,255,.72);text-decoration:none;padding:4px 0;
+            border-bottom:2px solid transparent}
+  .topbar a.on{color:#fff;border-bottom-color:#fff;font-weight:600}
+  .tabs{background:#f7fafa;border-bottom:1px solid var(--line);
+        padding:0 16px;display:flex;gap:2px;overflow-x:auto}
+  .tabs a{padding:9px 14px;font-size:13px;color:var(--muted);
+          text-decoration:none;border-bottom:2px solid transparent;white-space:nowrap}
+  .tabs a.on{color:var(--teal);border-bottom-color:var(--teal);font-weight:600;
+             background:#fff}
+  .tabs a.sub{color:#94a3a7;font-size:12px}
+
+  /* 分组式导航 */
+  .nav-group{padding:12px 16px;border-bottom:1px solid #eef3f3}
+  .nav-group h4{margin:0 0 8px;font-size:12px;color:var(--muted);
+                font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+  .nav-items{display:flex;flex-wrap:wrap;gap:8px}
+  .nav-item{padding:6px 12px;border:1px solid var(--line);border-radius:6px;
+            font-size:13px;background:#fff;color:var(--ink);text-decoration:none}
+  .nav-item.on{border-color:var(--teal);background:var(--teal-soft);
+               color:var(--teal);font-weight:600}
+
+  /* 侧边栏式 */
+  .layout{display:flex;min-height:220px}
+  .sidebar{width:190px;background:#fafcfc;border-right:1px solid var(--line);
+           padding:12px 0}
+  .sidebar h5{margin:0;padding:6px 18px;font-size:11px;color:var(--muted);
+              font-weight:600;letter-spacing:.5px}
+  .sidebar a{display:block;padding:8px 18px;font-size:13px;
+             color:var(--ink);text-decoration:none;border-left:3px solid transparent}
+  .sidebar a.on{background:var(--teal-soft);border-left-color:var(--teal);
+                color:var(--teal);font-weight:600}
+  .sidebar a.child{padding-left:34px;font-size:12.5px;color:#4a5c61}
+  .main-pane{flex:1;padding:20px;color:var(--muted);font-size:13px}
+
+  .pros-cons{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
+  @media(max-width:760px){.pros-cons{grid-template-columns:1fr}}
+  .pc{border-radius:8px;padding:12px 14px;font-size:13px}
+  .pros{background:var(--teal-soft);color:#0f4a46}
+  .cons{background:var(--coral-soft);color:#7d2a20}
+  .pc b{display:block;margin-bottom:6px}
+  .pc ul{margin:0;padding-left:18px}
+  .pc li{margin-bottom:3px}
+
+  .compare-table{width:100%;border-collapse:collapse;margin-top:20px;font-size:13px}
+  .compare-table th,.compare-table td{border:1px solid var(--line);
+    padding:9px 12px;text-align:left}
+  .compare-table th{background:#fafcfc;font-weight:600}
+  .compare-table td.best{background:var(--teal-soft);font-weight:600;color:var(--teal)}
+
+  .note{margin-top:22px;padding:16px 18px;background:var(--blue-soft);
+        border-radius:10px;font-size:13px;color:#1c4a7e}
+  .note b{color:#123a63}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>二级导航 · 三个方案对比</h1>
+  <p class="sub">现状 4 组 tab 分类逻辑不一致，"快速出入库"同时出现在两组里。以下是三种重组方案。</p>
+
+  <!-- ══════ 方案 A ══════ -->
+  <div class="plan">
+    <div class="plan-head">
+      <h2>方案 A：按「业务动作」重组</h2>
+      <span class="plan-tag tag-a">改动最小 · 推荐先试</span>
+    </div>
+    <div class="plan-body">
+      <p class="plan-why">
+        保留现有 5 个一级导航，把二级 tab 从「对象+动作混排」改为纯动作分类。
+        每个 tab 对应仓库员的一个工作环节。
+      </p>
+
+      <div class="screen">
+        <div class="topbar">
+          <span class="brand">售后仓库</span>
+          <a class="on">工作台</a><a>业务办理</a><a>任务中心</a>
+          <a>库存中心</a><a>采购与报表</a>
+        </div>
+        <div class="tabs">
+          <a class="on">收发货</a>
+          <a>建档维护</a>
+          <a>盘查核对</a>
+          <a>单据处理</a>
+          <a>数据分析</a>
+          <a class="sub">系统</a>
+        </div>
+      </div>
+
+      <div class="nav-group">
+        <h4>收发货（当前）</h4>
+        <div class="nav-items">
+          <a class="nav-item on">快速出入库</a>
+          <a class="nav-item">新建申请</a>
+          <a class="nav-item">标签打印</a>
+          <a class="nav-item">离线待复核</a>
+        </div>
+      </div>
+      <div class="nav-group">
+        <h4>建档维护</h4>
+        <div class="nav-items">
+          <a class="nav-item">资产与耗材</a>
+          <a class="nav-item">成品设备</a>
+          <a class="nav-item">受控转换</a>
+          <a class="nav-item">导入导出</a>
+        </div>
+      </div>
+      <div class="nav-group">
+        <h4>盘查核对</h4>
+        <div class="nav-items">
+          <a class="nav-item">盘点任务</a>
+          <a class="nav-item">一致性检查</a>
+          <a class="nav-item">库存预警</a>
+        </div>
+      </div>
+      <div class="nav-group">
+        <h4>单据处理</h4>
+        <div class="nav-items">
+          <a class="nav-item">审批队列</a>
+          <a class="nav-item">库存占用</a>
+          <a class="nav-item">出入库记录</a>
+          <a class="nav-item">采购订单</a>
+        </div>
+      </div>
+      <div class="nav-group">
+        <h4>数据分析</h4>
+        <div class="nav-items">
+          <a class="nav-item">报表中心</a>
+          <a class="nav-item">呆滞库存</a>
+          <a class="nav-item">价格历史</a>
+          <a class="nav-item">采购到货</a>
+        </div>
+      </div>
+
+      <div class="pros-cons">
+        <div class="pc pros">
+          <b>优点</b>
+          <ul>
+            <li>「快速出入库」只出现在「收发货」一处，消除二义性</li>
+            <li>分类维度统一为动作，不再对象/动作混排</li>
+            <li>改动只在导航配置，约 1 天完成</li>
+            <li>保留现有 5 个一级导航，用户不用重新学</li>
+          </ul>
+        </div>
+        <div class="pc cons">
+          <b>缺点</b>
+          <ul>
+            <li>「系统」类页面（设置/审计/权限）仍无处安放</li>
+            <li>6 个 tab 在 760px 手机上需要横向滚动</li>
+            <li>没有解决"我在哪个模块"的归属问题</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ 方案 B ══════ -->
+  <div class="plan">
+    <div class="plan-head">
+      <h2>方案 B：左侧边栏 + 分组（推荐）</h2>
+      <span class="plan-tag tag-b">信息架构最清晰</span>
+    </div>
+    <div class="plan-body">
+      <p class="plan-why">
+        借鉴 Odoo / ERPNext 的做法，把导航从"顶部横向"改为"左侧纵向 + 分组"。
+        分区标题让用户始终知道自己在哪一类里。
+      </p>
+
+      <div class="screen">
+        <div class="topbar">
+          <span class="brand">售后仓库</span>
+          <a class="on">工作台</a><a>业务办理</a><a>库存中心</a>
+          <a>采购与报表</a><a>系统</a>
+        </div>
+        <div class="layout">
+          <div class="sidebar">
+            <h5>日常作业</h5>
+            <a class="on">快速出入库</a>
+            <a>新建申请</a>
+            <a>我的申请</a>
+            <a>我的借用</a>
+            <h5>我的待办</h5>
+            <a>审批队列 <span style="color:var(--coral);font-size:11px">3</span></a>
+            <a>库存占用</a>
+            <a>离线待复核</a>
+            <h5>档案维护</h5>
+            <a class="child">资产台账</a>
+            <a class="child">物品类型</a>
+            <a class="child">成品设备</a>
+            <a class="child">受控转换</a>
+            <h5>盘查与预警</h5>
+            <a>盘点任务</a>
+            <a>库存预警</a>
+            <a>质保到期</a>
+            <a>一致性检查</a>
+            <h5>数据与单据</h5>
+            <a>报表中心</a>
+            <a>呆滞库存</a>
+            <a>供应商价格</a>
+            <a>采购订单</a>
+            <h5>系统管理</h5>
+            <a>账权管理</a>
+            <a>系统设置</a>
+            <a>审计日志</a>
+          </div>
+          <div class="main-pane">
+            ← 所有 30+ 个页面在这里都能找到归属<br>
+            分区标题让"我在哪"一目了然
+          </div>
+        </div>
+      </div>
+
+      <div class="pros-cons">
+        <div class="pc pros">
+          <b>优点</b>
+          <ul>
+            <li>每个页面都有明确归属，9 个"无高亮"页面全部解决</li>
+            <li>分组标题表达业务语义，新用户按"我要做什么"找</li>
+            <li>可容纳全部页面，不会再出现二义性</li>
+            <li>垂直空间利用率高，适合桌面端主力场景</li>
+            <li>与 Odoo/ERPNext 一致，符合 ERP 用户习惯</li>
+          </ul>
+        </div>
+        <div class="pc cons">
+          <b>缺点</b>
+          <ul>
+            <li>改动较大：web_base.html 导航区要重写</li>
+            <li>手机上侧边栏要改成抽屉，需要额外适配</li>
+            <li>约 3-4 天工作量</li>
+            <li>现有 CSS 体系需要扩充约 200 行</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ 方案 C ══════ -->
+  <div class="plan">
+    <div class="plan-head">
+      <h2>方案 C：任务导向（按"我要干什么"）</h2>
+      <span class="plan-tag tag-c">最贴近用户语言 · 改动最大</span>
+    </div>
+    <div class="plan-body">
+      <p class="plan-why">
+        彻底放弃"模块"思维，改为按仓库员的口语化任务组织。
+        用户进来先问"我要做什么"，而不是"去哪个模块"。
+      </p>
+
+      <div class="screen">
+        <div class="topbar">
+          <span class="brand">售后仓库</span>
+          <a class="on">我要…</a><a>待办</a><a>查东西</a><a>看数据</a><a>管系统</a>
+        </div>
+        <div class="nav-group">
+          <h4>我要…（当前）</h4>
+          <div class="nav-items">
+            <a class="nav-item on">发东西出去</a>
+            <a class="nav-item">收东西回来</a>
+            <a class="nav-item">建个新资产</a>
+            <a class="nav-item">打个标签</a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <h4>待办</h4>
+          <div class="nav-items">
+            <a class="nav-item">待我审批</a>
+            <a class="nav-item">库存占用</a>
+            <a class="nav-item">离线待复核</a>
+            <a class="nav-item">盘点任务</a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <h4>查东西</h4>
+          <div class="nav-items">
+            <a class="nav-item">按编号查资产</a>
+            <a class="nav-item">看谁借了什么</a>
+            <a class="nav-item">找库存预警</a>
+            <a class="nav-item">找质保到期</a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <h4>看数据</h4>
+          <div class="nav-items">
+            <a class="nav-item">报表中心</a>
+            <a class="nav-item">呆滞库存</a>
+            <a class="nav-item">供应商价格</a>
+            <a class="nav-item">采购到货</a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <h4>管系统</h4>
+          <div class="nav-items">
+            <a class="nav-item">账权管理</a>
+            <a class="nav-item">系统设置</a>
+            <a class="nav-item">审计日志</a>
+            <a class="nav-item">一致性检查</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="pros-cons">
+        <div class="pc pros">
+          <b>优点</b>
+          <ul>
+            <li>完全用用户语言："发东西出去" vs "快速出入库"</li>
+            <li>新用户零学习成本，不需要理解"模块"概念</li>
+            <li>任务导向符合真实心智模型</li>
+          </ul>
+        </div>
+        <div class="pc cons">
+          <b>缺点</b>
+          <ul>
+            <li>与现有 5 个一级导航完全断开，用户要重新学</li>
+            <li>"发东西出去"这种口语名不适合正式系统</li>
+            <li>后端 URL 结构不变，前后语义映射复杂</li>
+            <li>改动最大，约 5-7 天</li>
+            <li>对熟练用户反而降低效率（找不到熟悉入口）</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ 对比表 ══════ -->
+  <table class="compare-table">
+    <tr>
+      <th style="width:180px">对比项</th>
+      <th>方案 A 按动作</th>
+      <th>方案 B 侧边栏</th>
+      <th>方案 C 任务导向</th>
+    </tr>
+    <tr>
+      <td>解决"快速出入库"二义性</td>
+      <td class="best">✓</td><td class="best">✓</td><td class="best">✓</td>
+    </tr>
+    <tr>
+      <td>解决 9 个页面无高亮</td>
+      <td>部分</td><td class="best">✓ 全部</td><td class="best">✓ 全部</td>
+    </tr>
+    <tr>
+      <td>分类维度一致性</td>
+      <td class="best">✓ 纯动作</td><td class="best">✓ 分区+子项</td><td class="best">✓ 纯任务</td>
+    </tr>
+    <tr>
+      <td>用户重新学习成本</td>
+      <td class="best">低</td><td>中</td><td>高</td>
+    </tr>
+    <tr>
+      <td>桌面端体验</td>
+      <td>好</td><td class="best">最好</td><td>好</td>
+    </tr>
+    <tr>
+      <td>移动端适配</td>
+      <td class="best">易（横向滚动）</td><td>中（需抽屉）</td><td class="best">易</td>
+    </tr>
+    <tr>
+      <td>工作量</td>
+      <td class="best">1 天</td><td>3-4 天</td><td>5-7 天</td>
+    </tr>
+    <tr>
+      <td>与 ERP 惯例一致</td>
+      <td>中</td><td class="best">高（Odoo 同款）</td><td>低</td>
+    </tr>
+  </table>
+
+  <div class="note">
+    <b>我的建议：方案 B，但分两步走。</b><br><br>
+    <b>第一步（1 天）</b>：先做方案 A 的 tab 重组，立刻消除二义性，风险低。<br>
+    <b>第二步（2-3 天）</b>：在 A 的基础上把导航移到左侧边栏，变成方案 B。<br><br>
+    理由：A 是 B 的子集。先做 A 能让用户马上用上改进版，
+    而 B 的侧边栏结构可以直接复用 A 已经整理好的分组。
+    一次性做 B 风险太高（要同时改结构 + 改布局）。
+  </div>
+</div>
+</body>
+</html>
