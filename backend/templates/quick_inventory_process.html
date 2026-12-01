@@ -80,7 +80,7 @@
   </div>
   <div class="request-workspace">
     <section class="panel request-candidates">
-      <div class="panel-head"><h2>候选物品</h2><span>显示仓位、状态和库存</span></div>
+      <div class="panel-head"><h2>选择物品</h2><span>显示仓位、状态和库存</span></div>
       <form id="candidate-search-form" class="request-search quick-candidate-search unified-item-search" method="get" role="search">
         <input id="item-query" name="q" value="{{ query }}" autocomplete="off" placeholder="输入名称、编码、SN，或使用扫码枪" aria-label="搜索或扫描物品">
         <input id="search-request-type" type="hidden" name="request_type" value="{{ selected_request_type }}">
@@ -110,13 +110,13 @@
           {% empty %}
             {% if not assets and not stock_items %}<div class="empty-state">未找到匹配物品</div>{% endif %}
           {% endfor %}
-        {% else %}<div class="empty-state">输入编码、SN 或名称后显示候选物品</div>{% endif %}
+        {% else %}<div class="empty-state">输入编码、SN 或名称后显示选择物品</div>{% endif %}
       </div>
     </section>
 
     <form id="request-form" method="post" class="panel request-form" data-offline-mode="quick_inventory" data-offline-actions="queue_quick_process" data-offline-title="离线快速出入库" data-offline-auto-sync="true" data-offline-sync-url="{% url 'offline_operation_sync' %}">
       {% csrf_token %}<input type="hidden" name="item_query" value="{{ query }}">
-      <div class="panel-head"><h2>处理信息</h2><span>带 * 为必填</span></div>
+      <div class="panel-head"><h2>填写办理信息</h2><span>带 * 为必填</span></div>
       <div class="form-grid request-form-grid request-type-row">
         {% comment %}
   出入库类型：22 项下拉改为场景大按钮（2026-12-01）。

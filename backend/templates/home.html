@@ -13,6 +13,52 @@
     {% if user_is_operator %}<a class="mobile-action" href="{% url 'quick_inventory_process' %}"><span class="mobile-action-mark">出</span><span><strong>快速出入库</strong><small>现场或电话代办</small></span></a><a class="mobile-action" href="{% url 'approval_queue' %}"><span class="mobile-action-mark">审</span><span><strong>审批与执行</strong><small>处理待办申请</small></span></a><a class="mobile-action" href="{% url 'inventory_check_list' %}"><span class="mobile-action-mark">盘</span><span><strong>盘点任务</strong><small>扫码核对库存</small></span></a><a class="mobile-action" href="{% url 'warehouse_management' %}?tab=assets"><span class="mobile-action-mark">查</span><span><strong>资产台账</strong><small>定位资产与库位</small></span></a>
     {% else %}<a class="mobile-action" href="{% url 'request_create' %}"><span class="mobile-action-mark">借</span><span><strong>新建申请</strong><small>借用或领用物品</small></span></a><a class="mobile-action" href="{% url 'asset_lookup' %}"><span class="mobile-action-mark">查</span><span><strong>检索资产</strong><small>编码或序列号查询</small></span></a><a class="mobile-action" href="{% url 'request_list' %}"><span class="mobile-action-mark">单</span><span><strong>我的申请</strong><small>查看处理进度</small></span></a><a class="mobile-action" href="{% url 'notification_center' %}"><span class="mobile-action-mark">铃</span><span><strong>通知中心</strong><small>查看流程消息</small></span></a>{% endif %}
   </section>
+  {% comment %}
+  「资产管住了」指标（2026-12-01）。甲方视角：一屏回答"系统有没有用"。
+  口径：有资产编码 + 有库位 + 有序列号 = 管住了；缺一项算待完善。
+{% endcomment %}
+  {% if user_is_operator %}
+  <section class="panel managed-panel">
+    <div class="panel-head">
+      <h2>资产管住了</h2>
+      <span>{{ managed_count }} / {{ managed_total }} 件</span>
+    </div>
+    <div class="managed-body">
+      <div class="managed-meter">
+        <div class="managed-figure">
+          <strong>{{ managed_rate }}%</strong>
+          <span>{% if managed_pending == 0 %}全部资产信息完整{% else %}{{ managed_pending }} 件待完善{% endif %}</span>
+        </div>
+        <div class="managed-track" role="img"
+             aria-label="资产信息完整度 {{ managed_rate }}%">
+          <div class="managed-fill{% if managed_rate >= 90 %} is-good{% elif managed_rate >= 60 %} is-fair{% else %} is-poor{% endif %}"
+               data-value="{{ managed_rate }}"></div>
+        </div>
+        <p class="managed-hint">
+          {% if managed_pending == 0 %}
+            每件资产都有编码、库位和序列号，可以精确追溯到具体位置和实物。
+          {% else %}
+            还差编码、库位或序列号的资产无法精确定位。<a href="{% url 'warehouse_management' %}?missing=1">去补全 {{ managed_pending }} 件</a>
+          {% endif %}
+        </p>
+      </div>
+      {% if managed_pending_assets %}
+      <ul class="managed-list">
+        {% for asset in managed_pending_assets %}
+        <li>
+          <a href="{% url 'warehouse_asset_edit' asset.id %}">{{ asset.name }}</a>
+          <small>{{ asset.system_asset_no }}{% if not asset.asset_code %} · 缺编码{% endif %}{% if not asset.location_id %} · 缺库位{% endif %}{% if not asset.serial_number %} · 缺序列号{% endif %}</small>
+        </li>
+        {% endfor %}
+        {% if managed_pending > 5 %}
+        <li class="managed-more"><a href="{% url 'warehouse_management' %}?missing=1">还有 {{ managed_pending|add:"-5" }} 件，全部查看 →</a></li>
+        {% endif %}
+      </ul>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
   {% if user_is_operator %}
   {% if borrow_orphan_count %}<div class="notice warning mb-14"><strong>借用台账存在 {{ borrow_orphan_count }} 件盲区资产</strong>：这些资产状态为已借出/已领用，但没有任何持有人信息，因此无法催办与追责。多为导入时只填状态、未填持有人所致。<a class="text-action" href="{% url 'warehouse_management' %}?tab=assets&amp;status=borrowed,issued,internal_borrow">去台账补录持有人</a></div>{% endif %}
     <section class="metric-grid task-summary" aria-label="仓库概览"><a class="metric metric-link task-metric" href="{% url 'approval_queue' %}"><span class="metric-label">待我处理</span><span class="metric-value">{{ pending_request_count }}</span><span class="metric-note">审批任务 · 出入库执行</span></a><a class="metric metric-link task-metric" href="{% url 'low_stock_alerts' %}"><span class="metric-label">库存提醒</span><span class="metric-value">{{ low_stock_count }}</span><span class="metric-note">需要补货的物品</span></a><a class="metric metric-link task-metric" href="{% url 'warranty_alerts' %}"><span class="metric-label">质保到期</span><span class="metric-value">{{ warranty_expiring_count }}</span><span class="metric-note">已过保 {{ warranty_expired_count }} 件</span></a><a class="metric metric-link task-metric" href="{% url 'warehouse_management' %}?tab=assets&amp;status=in_stock&amp;availability=available"><span class="metric-label">在库可用资产</span><span class="metric-value">{{ in_stock_count }}</span><span class="metric-note">资产总数 {{ asset_count }} 件</span></a><a class="metric metric-link task-metric" href="{% url 'notification_center' %}"><span class="metric-label">未读通知</span><span class="metric-value">{{ unread_notification_count }}</span><span class="metric-note">共 {{ notification_count }} 条通知</span></a><a class="metric metric-link task-metric" href="{% url 'warehouse_management' %}?tab=assets&amp;status=borrowed,issued"><span class="metric-label">借出 / 领用</span><span class="metric-value">{{ borrowed_count }}</span><span class="metric-note">当前不在仓资产</span></a></section>

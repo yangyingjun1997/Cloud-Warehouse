@@ -27,7 +27,10 @@
         <td>{{ log.created_at|date:'Y-m-d H:i:s' }}</td><td>{{ log.actor|person_label|default:'系统' }}</td><td><span class="tag neutral">{{ log.action }}</span></td><td>{{ log.target_model }}</td><td class="code">{{ log.target_id|default:'-' }}</td><td>{{ log.summary|default:'-' }}</td>
         <td><details><summary>查看变更</summary><div class="audit-detail"><strong>变更前</strong><pre>{{ log.before_json }}</pre><strong>变更后</strong><pre>{{ log.after_json }}</pre></div></details></td>
       </tr>
-    {% empty %}<tr><td colspan="7"><div class="empty-state">没有匹配的审计记录。</div></td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="7"><div class="empty-state">
+          <p>没有匹配的审计记录。</p>
+          <p class="text-muted text-12">所有业务动作都会记录在这里。如果刚操作过却看不到，试着清空筛选条件。</p>
+        </div></td></tr>{% endfor %}
   </tbody></table></div>
   {% if audit_logs.paginator.num_pages > 1 %}
     <div class="form-actions"><a class="button button-secondary" {% if audit_logs.has_previous %}href="?q={{ query|urlencode }}&actor={{ selected_actor|urlencode }}&action={{ selected_action|urlencode }}&target_model={{ selected_target_model|urlencode }}&target_id={{ target_id|urlencode }}&start_date={{ start_date }}&end_date={{ end_date }}&page={{ audit_logs.previous_page_number }}"{% else %}aria-disabled="true"{% endif %}>上一页</a><span>第 {{ audit_logs.number }} / {{ audit_logs.paginator.num_pages }} 页</span><a class="button button-secondary" {% if audit_logs.has_next %}href="?q={{ query|urlencode }}&actor={{ selected_actor|urlencode }}&action={{ selected_action|urlencode }}&target_model={{ selected_target_model|urlencode }}&target_id={{ target_id|urlencode }}&start_date={{ start_date }}&end_date={{ end_date }}&page={{ audit_logs.next_page_number }}"{% else %}aria-disabled="true"{% endif %}>下一页</a></div>

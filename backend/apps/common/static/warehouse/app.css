@@ -1663,3 +1663,145 @@ html:not(.js-enabled) .filter-toggle-row { display: none; }
   .inline-filter-form { display: flex; align-items: end; gap: 10px; }
   .inline-filter-form .form-field { flex: 1; }
   .inline-filter-form .form-field input { min-height: 38px; padding: 9px 10px; }
+
+
+/* ══ 「资产管住了」指标卡（2026-12-01）══════════════════════════════
+
+   甲方视角的核心指标：一屏回答"系统有没有用"。
+   口径：有编码 + 有库位 + 有序列号 = 管住了。
+   视觉上用一个进度条 + 待完善清单，比一堆指标卡更直击问题。
+   ═══════════════════════════════════════════════════════════════════ */
+
+.managed-panel { margin-bottom: 14px; }
+.managed-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  padding: 14px 16px;
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .managed-body { grid-template-columns: 1fr; gap: 12px; }
+}
+
+.managed-meter { display: flex; flex-direction: column; gap: 8px; }
+.managed-figure {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.managed-figure strong {
+  font-size: 34px;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--teal);
+  font-variant-numeric: tabular-nums;
+}
+.managed-figure span { font-size: 12px; color: var(--muted); }
+
+.managed-track {
+  height: 10px;
+  overflow: hidden;
+  background: #edf2f2;
+  border-radius: 6px;
+}
+.managed-fill {
+  height: 100%;
+  min-width: 3px;
+  border-radius: inherit;
+  /* 宽度由 filter-bar.js 读取 data-value 设置（避免内联 style 被 CSP 拦） */
+  background: var(--teal);
+  transition: width 400ms ease;
+}
+.managed-fill.is-good { background: var(--teal); }
+.managed-fill.is-fair { background: var(--amber); }
+.managed-fill.is-poor { background: var(--coral); }
+
+.managed-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.managed-hint a { color: var(--teal); }
+
+.managed-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.managed-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 10px;
+  background: #fafcfc;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+}
+.managed-list li a { color: var(--ink); font-weight: 600; }
+.managed-list li small {
+  color: var(--coral);
+  font-size: 11px;
+  font-family: ui-monospace, Consolas, monospace;
+}
+.managed-list .managed-more {
+  background: transparent;
+  border: none;
+  padding: 2px 10px;
+}
+.managed-list .managed-more a { color: var(--teal); font-weight: 500; }
+
+.justify-center { justify-content: center; }
+
+
+/* ══ 库存中心工具入口（2026-12-01）══════════════════════════════════
+   12 个入口平铺 → 4 个主入口 + 「更多工具」折叠。
+   甲方看不懂「改管理方式」「补货建议」，主入口只说人话。 */
+.tool-more {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  border-top: 1px dashed var(--line);
+  padding-top: 8px;
+}
+.tool-more > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+}
+.tool-more > summary::-webkit-details-marker { display: none; }
+.tool-more > summary::before {
+  content: "+";
+  font-weight: 700;
+  color: var(--teal);
+}
+.tool-more[open] > summary::before { content: "−"; }
+.tool-more-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.tool-more-body > a {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+  background: #fafcfc;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.tool-more-body > a:hover {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+.tool-more-body strong { display: block; font-size: 13px; }
+.tool-more-body span { color: var(--muted); font-size: 11px; }

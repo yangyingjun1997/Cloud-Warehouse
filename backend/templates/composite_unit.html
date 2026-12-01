@@ -72,7 +72,13 @@
           <td class="code">{{ unit.unit_code|default:'未赋码' }}</td><td>{{ unit.name }}</td><td>{{ unit.model|default:'—' }}</td>
           <td><span class="tag {% if unit.status == 'assembled' %}success{% elif unit.status == 'disassembled' %}neutral{% else %}warning{% endif %}">{{ unit.get_status_display }}</span></td>
           <td>{{ unit.active_component_count }}</td><td>{{ unit.customer.name|default:'—' }}</td><td>{{ unit.created_at|date:'Y-m-d H:i' }}</td>
-        </tr>{% empty %}<tr><td colspan="7"><div class="empty-state">暂无成品设备，先在左侧创建</div></td></tr>{% endfor %}
+        </tr>{% empty %}<tr><td colspan="7"><div class="empty-state">
+          <p>还没有成品设备。</p>
+          <p class="text-muted text-12">成品设备由多个在库组件组装而成，先创建空壳再装入组件。</p>
+          <div class="form-actions justify-center">
+            <button type="button" class="button button-primary" data-collapse-open="unit-create-body">+ 新建第一台成品</button>
+          </div>
+        </div></td></tr>{% endfor %}
       </tbody></table></div>
     </section>
   </div>

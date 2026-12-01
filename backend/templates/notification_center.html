@@ -15,7 +15,10 @@
         <span class="tag {{ notice.level }}">{% if notice.is_read %}已读{% else %}未读{% endif %}</span>
       </a>
     {% empty %}
-      <div class="empty-state">暂无通知</div>
+      <div class="empty-state">
+          <p>暂无通知。</p>
+          <p class="text-muted text-12">审批结果、借用到期、库存预警都会在这里提醒你。</p>
+        </div>
     {% endfor %}
   </section>
 {% endblock %}

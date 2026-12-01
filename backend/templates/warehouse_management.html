@@ -13,14 +13,32 @@
   <details class="management-more">
     <summary>工具入口与概览</summary>
     <nav class="management-toolbar" aria-label="仓库管理工具">
-      <a class="primary-tool" href="{% url 'warehouse_item_create' %}"><strong>新增物品</strong><span>录入资产或耗材配件</span></a>
-      <a href="{% url 'quick_inventory_process' %}"><strong>直接办理出入库</strong><span>仓库代办并立即记账</span></a>
-      <a href="{% url 'inventory_check_list' %}"><strong>库存盘点</strong><span>扫码核对和差异修正</span></a>
-      <a href="{% url 'inventory_conversion' %}"><strong>管理方式转换</strong><span>资产与耗材配件受控转换</span></a>
-      {% if user_is_system_admin %}<a href="{% url 'inventory_import' %}"><strong>Excel 导入</strong><span>增量或全量基准导入</span></a>{% endif %}
-      {% if user_is_system_admin %}{% if global_can_print_asset_labels %}<a href="{% url 'warehouse_management' %}"><strong>资产标签打印</strong><span>勾选资产后使用打印预览</span></a>{% endif %}<a href="{% url 'warehouse_setup' 'warehouses' %}"><strong>仓库与库位</strong><span>维护存放位置</span></a><a href="{% url 'warehouse_setup' 'item-types' %}"><strong>物品类型</strong><span>维护类型和库存提醒值</span></a>{% endif %}
-      {% if user_is_system_admin %}<a href="{% url 'warehouse_setup' 'projects' %}"><strong>业务基础资料</strong><span>项目、工单、客户和供应商</span></a>{% endif %}
-      {% if user_can_manage_inventory %}<a href="{% url 'replenishment_suggestions' %}"><strong>补货建议</strong><span>按安全库存生成清单</span></a><a href="{% url 'purchase_draft_list' %}"><strong>采购草稿</strong><span>核对需要采购的物品</span></a>{% endif %}
+      {% comment %}
+  主入口只留 4 个（2026-12-01）。原先 12 个平铺，
+  甲方看不懂「改管理方式」「补货建议」「采购草稿」。
+{% endcomment %}
+      <a class="primary-tool" href="{% url 'warehouse_management' %}?tab=assets"><strong>找东西</strong><span>按编码、SN、名称或位置查资产</span></a>
+      <a class="primary-tool" href="{% url 'quick_inventory_process' %}"><strong>办出入库</strong><span>借用、归还、领用、报废</span></a>
+      <a class="primary-tool" href="{% url 'inventory_check_list' %}"><strong>盘点</strong><span>扫码核对账面与实物</span></a>
+      {% if user_is_system_admin %}<a class="primary-tool" href="{% url 'inventory_import' %}"><strong>导入导出</strong><span>Excel 批量导入或导出</span></a>{% endif %}
+
+      <details class="tool-more">
+        <summary>更多工具</summary>
+        <div class="tool-more-body">
+          <a href="{% url 'warehouse_item_create' %}"><strong>新增物品</strong><span>录入新的资产或耗材</span></a>
+          <a href="{% url 'inventory_conversion' %}"><strong>改管理方式</strong><span>资产与耗材互转</span></a>
+          {% if user_is_system_admin %}
+            {% if global_can_print_asset_labels %}<a href="{% url 'warehouse_management' %}"><strong>打印资产标签</strong><span>勾选资产后打印二维码</span></a>{% endif %}
+            <a href="{% url 'warehouse_setup' 'warehouses' %}"><strong>仓库与库位</strong><span>维护存放位置</span></a>
+            <a href="{% url 'warehouse_setup' 'item-types' %}"><strong>物品类型</strong><span>维护类型和库存提醒值</span></a>
+            <a href="{% url 'warehouse_setup' 'projects' %}"><strong>业务基础资料</strong><span>项目、工单、客户和供应商</span></a>
+          {% endif %}
+          {% if user_can_manage_inventory %}
+            <a href="{% url 'replenishment_suggestions' %}"><strong>补货建议</strong><span>按安全库存生成清单</span></a>
+            <a href="{% url 'purchase_order_list' %}"><strong>采购订单</strong><span>ERP 下单后的入库凭据</span></a>
+          {% endif %}
+        </div>
+      </details>
     </nav>
     <section class="metric-grid management-metrics" aria-label="仓库管理概览">
       <a class="metric metric-link" href="?{{ asset_filter_query }}" title="保持当前筛选，切换到资产台账"><div class="metric-label">当前筛选资产</div><div class="metric-value">{{ asset_count }}</div><div class="metric-note">逐件编号并独立追溯</div></a>
@@ -41,11 +59,11 @@
     <details class="management-advanced">
       <summary>更多筛选{% if advanced_count %}<span class="filter-badge">{{ advanced_count }}</span>{% endif %}</summary>
       <div class="management-advanced-body">
-        <div class="form-field"><label for="management-status">综合状态</label><select id="management-status" name="status"><option value="">全部状态</option>{% for value, label in status_choices %}<option value="{{ value }}" {% if value in selected_statuses %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-        <div class="form-field"><label for="management-location-state">实物位置</label><select id="management-location-state" name="location_state"><option value="">全部位置</option>{% for value, label in location_state_choices %}<option value="{{ value }}" {% if selected_location_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-        <div class="form-field"><label for="management-availability-state">可用性</label><select id="management-availability-state" name="availability_state"><option value="">全部可用性</option>{% for value, label in availability_state_choices %}<option value="{{ value }}" {% if selected_availability_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-        <div class="form-field"><label for="management-quality-state">质量状态</label><select id="management-quality-state" name="quality_state"><option value="">全部质量</option>{% for value, label in quality_state_choices %}<option value="{{ value }}" {% if selected_quality_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-        <div class="form-field"><label for="management-disposition-state">处置状态</label><select id="management-disposition-state" name="disposition_state"><option value="">全部处置</option>{% for value, label in disposition_state_choices %}<option value="{{ value }}" {% if selected_disposition_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="form-field"><label for="management-status">综合状态</label><select id="management-status" name="status"><option value="">全部状态</option><optgroup label="常用">{% for value, label in status_choice_groups.0 %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% if status_choice_groups.1 %}<optgroup label="更多">{% for value, label in status_choice_groups.1 %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endif %}</select></div>
+        <div class="form-field"><label for="management-location-state">实物位置</label><select id="management-location-state" name="location_state"><option value="">全部位置</option><optgroup label="常用">{% for value, label in location_choice_groups.0 %}<option value="{{ value }}" {% if selected_location_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% if location_choice_groups.1 %}<optgroup label="更多">{% for value, label in location_choice_groups.1 %}<option value="{{ value }}" {% if selected_location_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endif %}</select></div>
+        <div class="form-field"><label for="management-availability-state">可用性</label><select id="management-availability-state" name="availability_state"><option value="">全部可用性</option><optgroup label="常用">{% for value, label in availability_choice_groups.0 %}<option value="{{ value }}" {% if selected_availability_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% if availability_choice_groups.1 %}<optgroup label="更多">{% for value, label in availability_choice_groups.1 %}<option value="{{ value }}" {% if selected_availability_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endif %}</select></div>
+        <div class="form-field"><label for="management-quality-state">质量状态</label><select id="management-quality-state" name="quality_state"><option value="">全部质量</option><optgroup label="常用">{% for value, label in quality_choice_groups.0 %}<option value="{{ value }}" {% if selected_quality_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% if quality_choice_groups.1 %}<optgroup label="更多">{% for value, label in quality_choice_groups.1 %}<option value="{{ value }}" {% if selected_quality_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endif %}</select></div>
+        <div class="form-field"><label for="management-disposition-state">处置状态</label><select id="management-disposition-state" name="disposition_state"><option value="">全部处置</option><optgroup label="常用">{% for value, label in disposition_choice_groups.0 %}<option value="{{ value }}" {% if selected_disposition_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% if disposition_choice_groups.1 %}<optgroup label="更多">{% for value, label in disposition_choice_groups.1 %}<option value="{{ value }}" {% if selected_disposition_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endif %}</select></div>
         <div class="form-field"><label for="management-warehouse">仓库</label><select id="management-warehouse" name="warehouse"><option value="">全部仓库</option>{% for warehouse in warehouses %}<option value="{{ warehouse.id }}" {% if selected_warehouse == warehouse.id|stringformat:'s' %}selected{% endif %}>{{ warehouse.name }}</option>{% endfor %}</select></div>
         <div class="form-field"><label for="management-location">库位</label><select id="management-location" name="location"><option value="">全部库位</option>{% for location in locations %}<option value="{{ location.id }}" data-warehouse="{{ location.warehouse_id }}" {% if selected_location == location.id|stringformat:'s' %}selected{% endif %}>{{ location.warehouse.name }} / {{ location.code }} {{ location.name }}</option>{% endfor %}</select></div>
         <div class="form-field"><label for="management-item-type">物品类型</label><select id="management-item-type" name="item_type"><option value="">全部类型</option>{% for item_type in item_types %}<option value="{{ item_type.id }}" {% if selected_item_type == item_type.id|stringformat:'s' %}selected{% endif %}>{{ item_type.name }}</option>{% endfor %}</select></div>

@@ -1,9 +1,9 @@
 {% extends "web_base.html" %}
 {% load person %}
-{% block title %}管理方式转换 - 售后仓库管理系统{% endblock %}
-{% block crumb %}仓库管理 / 管理方式转换{% endblock %}
+{% block title %}改管理方式 - 售后仓库管理系统{% endblock %}
+{% block crumb %}仓库管理 / 改管理方式{% endblock %}
 {% block content %}
-<div class="page-heading"><div><h1>管理方式转换</h1><p class="page-copy">转换会改变库存并生成独立记录，原资产编号、SN 和操作历史不会删除。</p></div></div>
+<div class="page-heading"><div><h1>改管理方式</h1><p class="page-copy">转换会改变库存并生成独立记录，原资产编号、SN 和操作历史不会删除。</p></div></div>
 <div class="page-actions"><a class="button button-secondary" href="{% url 'warehouse_management' %}">返回仓库管理</a></div>
 <div class="management-tabs"><a class="management-tab {% if direction == 'stock_to_asset' %}active{% endif %}" href="?direction=stock_to_asset">耗材配件转单件资产</a><a class="management-tab {% if direction == 'asset_to_stock' %}active{% endif %}" href="?direction=asset_to_stock">单件资产转耗材配件</a></div>
 {% if direction == 'stock_to_asset' %}

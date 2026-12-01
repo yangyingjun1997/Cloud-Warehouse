@@ -33,7 +33,7 @@
   </div>
   <div class="request-workspace">
     <section class="panel request-candidates">
-      <div class="panel-head"><h2>候选物品</h2><span>最多显示 24 条匹配结果</span></div>
+      <div class="panel-head"><h2>选择物品</h2><span>最多显示 24 条匹配结果</span></div>
       <form id="candidate-search-form" class="request-search unified-item-search" method="get" role="search">
         <input id="item-query" name="q" value="{{ query }}" autocomplete="off" placeholder="输入名称、编码、SN，或使用扫码枪" aria-label="搜索或扫描物品">
         <select name="availability" aria-label="库存状态"><option value="">全部状态</option><option value="available" {% if availability == 'available' %}selected{% endif %}>仅显示可办理</option></select>
@@ -64,7 +64,7 @@
           {% empty %}
             {% if not assets and not stock_items %}<div class="empty-state">未找到匹配物品</div>{% endif %}
           {% endfor %}
-        {% else %}<div class="empty-state">输入编码、中文名或序列号后显示候选物品</div>{% endif %}
+        {% else %}<div class="empty-state">输入编码、中文名或序列号后显示选择物品</div>{% endif %}
       </div>
     </section>
 

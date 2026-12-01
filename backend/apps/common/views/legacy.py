@@ -271,6 +271,21 @@ SETUP_SECTIONS = {
 CODE_MASTER_SECTIONS = {'asset-type-codes', 'product-model-codes', 'manufacturers'}
 
 
+def _split_choices_common(choices, common_values):
+    """把 choices 分成「常用」与「更多」两组，供模板用 optgroup 渲染。
+
+    为什么这样做（2026-12-01）：
+    库存中心有 18 个资产状态、9 个位置等共 44 个筛选项，
+    实习生库管记不住、甲方看不懂。用 optgroup 把高频项放前面，
+    低频项收进「更多」分组，原生 HTML 即可，不需要 JS。
+    """
+    common = []
+    more = []
+    for value, label in choices:
+        (common if value in common_values else more).append((value, label))
+    return common, more
+
+
 def _can_manage_setup_section(user, section: str) -> bool:
     """基础资料维护入口的准入判断。
 
@@ -950,6 +965,31 @@ def home(request):
         from apps.inventory.borrow_health import summarize_borrow_health
 
         borrower_health = summarize_borrow_health()
+    # 「资产管住了」统计（2026-12-01，服务甲方视角）
+    from django.db.models import Q as _Q
+
+    _total_assets = asset_count
+    _managed_qs = Asset.objects.filter(
+        ~_Q(asset_code=''), ~_Q(system_asset_no=''), location__isnull=False,
+    ).exclude(serial_number='')
+    _managed_count = _managed_qs.count()
+    # 待完善的资产：缺编码/库位/序列号 之一
+    _unmanaged = (
+        Asset.objects.exclude(pk__in=_managed_qs.values('pk'))
+        .select_related('item_type', 'warehouse', 'location')
+        .order_by('-created_at')
+    )
+    managed_stats = {
+        'managed_total': _total_assets,
+        'managed_count': _managed_count,
+        'managed_pending': max(_total_assets - _managed_count, 0),
+        'managed_rate': (
+            round(_managed_count / _total_assets * 100)
+            if _total_assets else 100
+        ),
+        'managed_pending_assets': list(_unmanaged[:5]),
+    }
+
     context = {
         'user_is_operator': user_is_operator,
         'user_is_system_admin': user_is_system_admin,
@@ -963,6 +1003,10 @@ def home(request):
         'low_stock_count': low_serialized_types.count() + low_stock_items.count(),
         # 质保到期（2026-11-23 新增）：只对能看到报表的角色计算，
         # 避免每个员工开工作台都多两次聚合查询。
+        # 「资产管住了」指标（2026-12-01）。
+        # 甲方最想知道的是"我的东西管住了多少"，而不是"系统有多少功能"。
+        # 口径：有资产编码 + 有库位 + 有序列号 = 管住了；缺任何一项算待完善。
+        **managed_stats,
         'warranty_expiring_count': warranty_stats['expiring'] if warranty_stats else 0,
         'warranty_expired_count': warranty_stats['expired'] if warranty_stats else 0,
         'borrow_orphan_count': borrower_health['orphan'] if borrower_health else 0,
@@ -1950,6 +1994,21 @@ def warehouse_management(request):
         'warehouses': Warehouse.objects.filter(is_active=True).order_by('name'),
         'locations': Location.objects.filter(is_active=True).select_related('warehouse').order_by('warehouse__name', 'code'),
         'item_types': ItemType.objects.order_by('name'),
+        # 筛选项分组（2026-12-01）：高频项在前，低频项收进「更多」optgroup
+        'status_choice_groups': _split_choices_common(
+            Asset.Status.choices,
+            {'in_stock', 'borrowed', 'issued', 'repairing'}),
+        'location_choice_groups': _split_choices_common(
+            Asset.LocationState.choices,
+            {'in_warehouse', 'out_on_loan', 'out_issued'}),
+        'availability_choice_groups': _split_choices_common(
+            Asset.AvailabilityState.choices, set()),
+        'quality_choice_groups': _split_choices_common(
+            Asset.QualityState.choices,
+            {'normal', 'maintenance', 'repairing', 'damaged'}),
+        'disposition_choice_groups': _split_choices_common(
+            Asset.DispositionState.choices, set()),
+        # 兼容：保留原变量（其他地方可能引用）
         'status_choices': Asset.Status.choices,
         'location_state_choices': Asset.LocationState.choices,
         'availability_state_choices': Asset.AvailabilityState.choices,

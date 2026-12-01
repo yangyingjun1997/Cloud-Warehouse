@@ -243,6 +243,16 @@ else
   bad "requirements 文件不一致（改范围后需重生 lock）"
 fi
 
+# 模板注释格式（2026-12-01）
+# Django 的 {# #} 只支持单行，跨行会被原样输出到页面。
+# 这个问题在多轮改造中反复出现，加自动检查防止重犯。
+step "模板注释格式"
+if "$PY" "$BACKEND/scripts/check_multiline_comments.py" >/dev/null 2>&1; then
+  ok "无跨行 {# #} 注释"
+else
+  bad "存在跨行 {# #} 注释（会被输出到页面）"
+fi
+
 step "差异空白字符"
 if git -C "$REPO_ROOT" diff --check >/dev/null 2>&1; then
   ok "git diff --check"
