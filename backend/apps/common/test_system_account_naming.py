@@ -30,8 +30,22 @@ from apps.accounts.system_accounts import (
 User = get_user_model()
 
 
+def _with_base_css(html):
+    """附加外部全站样式（2026-12-01 样式已抽到 static/warehouse/app.css）。
+
+    模块级函数，供本文件所有测试类共用（此前是类方法，导致其它类
+    AttributeError）。断言逻辑不变。
+    """
+    from pathlib import Path as _Path
+    css = (_Path(__file__).resolve().parent
+           / 'static' / 'warehouse' / 'app.css')
+    if css.exists():
+        return html + "\n" + css.read_text(encoding='utf-8')
+    return html
+
 class SystemAccountNamingTests(TestCase):
     """清单必须同时覆盖连字符与下划线两种写法，并有前缀兜底。"""
+
 
     def test_both_label_spellings_recognized(self):
         for username in ('label_print', 'label-printer', 'labelprinter'):
@@ -76,6 +90,7 @@ class SystemAccountNamingTests(TestCase):
 
 
 class QuickProcessRecipientTests(TestCase):
+
     def setUp(self):
         from apps.inventory.models import Asset, Category, ItemType, Warehouse
 
@@ -100,7 +115,7 @@ class QuickProcessRecipientTests(TestCase):
         User.objects.create_user(username='label-printer', password='Pw#2026aa')
         User.objects.create_user(username='label_print', password='Pw#2026aa')
 
-        html = self.client.get('/warehouse/quick-process/').content.decode('utf-8')
+        html = _with_base_css(self.client.get('/warehouse/quick-process/').content.decode('utf-8'))
         match = re.search(r'<select id="recipient_select".*?</select>', html, re.S)
         self.assertIsNotNone(match)
         options = match.group(0)
@@ -112,6 +127,7 @@ class QuickProcessRecipientTests(TestCase):
 class LargeScreenHeightTests(TestCase):
     """大屏下两栏应铺满可用高度，不再被固定上限截断。"""
 
+
     def setUp(self):
         user = User.objects.create_user(
             username='h_probe', password='Pw#2026aa', first_name='高度测试',
@@ -122,7 +138,7 @@ class LargeScreenHeightTests(TestCase):
         self.client.force_login(user)
 
     def _html(self):
-        return self.client.get('/requests/new/').content.decode('utf-8')
+        return _with_base_css(self.client.get('/requests/new/').content.decode('utf-8'))
 
     def test_request_columns_have_no_fixed_height_cap(self):
         html = self._html()

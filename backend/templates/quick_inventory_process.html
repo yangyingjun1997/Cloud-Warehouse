@@ -5,6 +5,58 @@
 {% block crumb %}仓库管理 / 快速出入库{% endblock %}
 
 {% block content %}
+<style nonce="{{ csp_nonce }}">
+  /* 出入库类型的场景按钮（2026-12-01）：22 项下拉改为 4 个场景大按钮。 */
+  .type-scene-field { gap: 8px; }
+  .type-scene-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 8px; margin: 6px 0 4px;
+  }
+  .type-scene {
+    display: flex; flex-direction: column; align-items: flex-start;
+    gap: 2px; padding: 10px 12px; text-align: left; cursor: pointer;
+    background: #fff; border: 1.5px solid var(--line); border-radius: 8px;
+    transition: border-color 140ms ease, background-color 140ms ease,
+                transform 120ms ease;
+  }
+  .type-scene:hover { border-color: var(--teal); background: var(--teal-soft); }
+  .type-scene:active { transform: translateY(1px); }
+  .type-scene.is-active {
+    border-color: var(--teal); background: var(--teal-soft);
+    box-shadow: 0 0 0 3px rgba(24, 115, 110, .10);
+  }
+  .ts-icon { font-size: 15px; line-height: 1; color: var(--teal); }
+  .ts-title { font-size: 13px; font-weight: 600; }
+  .ts-desc { font-size: 11px; color: var(--muted); }
+  .type-scene-sub {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    padding: 8px 10px; background: #fafcfc;
+    border: 1px dashed var(--line); border-radius: 8px;
+  }
+  .ts-sub-label { font-size: 11px; color: var(--muted); }
+  .ts-sub-sep { width: 1px; height: 14px; background: var(--line); }
+  .type-sub {
+    padding: 5px 12px; font-size: 12px; cursor: pointer;
+    background: #fff; border: 1px solid var(--line); border-radius: 20px;
+    transition: border-color 140ms ease, color 140ms ease,
+                background-color 140ms ease;
+  }
+  .type-sub:hover { border-color: var(--teal); color: var(--teal); }
+  .type-sub.is-active {
+    background: var(--teal); color: #fff; border-color: var(--teal);
+    font-weight: 600;
+  }
+  .type-scene-native {
+    position: absolute; width: 1px; height: 1px;
+    padding: 0; margin: -1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .type-scene-current { margin: 0; font-size: 11px; color: var(--muted); }
+  .type-scene-current strong { color: var(--ink); }
+  @media (max-width: 760px) {
+    .type-scene-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
   <style nonce="{{ csp_nonce }}">
     /* 与新建申请保持一致：用途开关、日期快捷、原因快捷 */
     .usage-scope-row { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -66,7 +118,49 @@
       {% csrf_token %}<input type="hidden" name="item_query" value="{{ query }}">
       <div class="panel-head"><h2>处理信息</h2><span>带 * 为必填</span></div>
       <div class="form-grid request-form-grid request-type-row">
-        <div class="form-field full"><label for="request_type">出入库类型 <span class="required">*</span></label><select id="request_type" name="request_type" required>{% for value, label in request_types %}<option value="{{ value }}" {% if selected_request_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        {% comment %}
+  出入库类型：22 项下拉改为场景大按钮（2026-12-01）。
+  保留原 <select name="request_type"> 作为真实提交载体（视觉隐藏），
+  由按钮组同步其值，后端与 data-types 条件显示逻辑零改动。
+{% endcomment %}
+        <div class="form-field full type-scene-field">
+          <label>出入库类型 <span class="required">*</span></label>
+          <div class="type-scene-grid" role="group" aria-label="出入库类型">
+            <button type="button" class="type-scene" data-type="borrow" aria-pressed="false">
+              <span class="ts-icon" aria-hidden="true">↗</span>
+              <span class="ts-title">借用</span>
+              <span class="ts-desc">需要归还</span>
+            </button>
+            <button type="button" class="type-scene" data-type="return" aria-pressed="false">
+              <span class="ts-icon" aria-hidden="true">↙</span>
+              <span class="ts-title">归还</span>
+              <span class="ts-desc">收回入库</span>
+            </button>
+            <button type="button" class="type-scene" data-type="issue" aria-pressed="false">
+              <span class="ts-icon" aria-hidden="true">→</span>
+              <span class="ts-title">领用</span>
+              <span class="ts-desc">长期使用</span>
+            </button>
+            <button type="button" class="type-scene" data-type="__more__" aria-pressed="false">
+              <span class="ts-icon" aria-hidden="true">⋯</span>
+              <span class="ts-title">更多</span>
+              <span class="ts-desc">调拨 / 维修 / 报废等</span>
+            </button>
+          </div>
+          <div class="type-scene-sub" data-sub-for="__more__" hidden>
+            <span class="ts-sub-label">处置</span>
+            <button type="button" class="type-sub" data-type="scrap" aria-pressed="false">报废</button>
+            <button type="button" class="type-sub" data-type="sale" aria-pressed="false">出售</button>
+            <button type="button" class="type-sub" data-type="return_to_vendor" aria-pressed="false">退供应商</button>
+            <span class="ts-sub-sep"></span>
+            <span class="ts-sub-label">其它</span>
+            <button type="button" class="type-sub" data-type="transfer" aria-pressed="false">调拨</button>
+            <button type="button" class="type-sub" data-type="repair" aria-pressed="false">维修</button>
+            <button type="button" class="type-sub" data-type="damage" aria-pressed="false">报损</button>
+          </div>
+          <select id="request_type" name="request_type" required class="type-scene-native">{% for value, label in request_types %}<option value="{{ value }}" {% if selected_request_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <p class="type-scene-current">当前类型：<strong data-type-current>{{ selected_request_type|default:'' }}</strong></p>
+        </div>
       </div>
 
       <div class="selected-list-head"><strong>待处理物品</strong><span id="selected-count">0 项</span></div>
@@ -159,7 +253,82 @@
       const count = document.getElementById('selected-count');
       const warning = document.getElementById('selection-warning');
       const queryInput = document.getElementById('item-query');
-      const scanMessage = document.getElementById('scan-message');
+      // ── 出入库类型场景按钮（2026-12-01）──────────────────────────────
+// 主按钮借用/归还/领用直接映射 request_type；「更多」展开二级。
+// 真实提交仍走 #request_type 这个 <select>，此处只同步值与高亮，
+// 不改变后端与原有 data-types 条件显示逻辑。
+(() => {
+  const nativeSelect = document.getElementById('request_type');
+  if (!nativeSelect) return;
+
+  const sceneButtons = [...document.querySelectorAll('.type-scene')];
+  const subButtons = [...document.querySelectorAll('.type-sub')];
+  const subPanel = document.querySelector('.type-scene-sub');
+  const currentLabel = document.querySelector('[data-type-current]');
+  const PRIMARY = new Set(['borrow', 'return', 'issue']);
+  const SUB_TYPES = new Set(['scrap', 'sale', 'return_to_vendor',
+                             'transfer', 'repair', 'damage']);
+
+  function labelOf(value) {
+    const option = [...nativeSelect.options].find(o => o.value === value);
+    return option ? option.textContent.trim() : (value || '未选择');
+  }
+
+  function paint(value) {
+    sceneButtons.forEach(btn => {
+      const type = btn.dataset.type;
+      const active = PRIMARY.has(type) && type === value;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    const isSub = SUB_TYPES.has(value);
+    const moreBtn = sceneButtons.find(b => b.dataset.type === '__more__');
+    if (moreBtn) {
+      moreBtn.classList.toggle('is-active', isSub);
+      moreBtn.setAttribute('aria-pressed', isSub ? 'true' : 'false');
+    }
+    if (subPanel) subPanel.hidden = !isSub;
+    subButtons.forEach(btn => {
+      const active = btn.dataset.type === value;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    if (currentLabel) currentLabel.textContent = labelOf(value);
+  }
+
+  function apply(value) {
+    if (!value) return;
+    if (nativeSelect.value !== value) {
+      nativeSelect.value = value;
+      nativeSelect.dispatchEvent(new Event('change', {bubbles: true}));
+    }
+    paint(value);
+  }
+
+  sceneButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const type = btn.dataset.type;
+      if (type === '__more__') {
+        if (subPanel) {
+          const expand = subPanel.hidden;
+          subPanel.hidden = !expand;
+          btn.setAttribute('aria-pressed', expand ? 'true' : 'false');
+        }
+        return;
+      }
+      apply(type);
+    });
+  });
+
+  subButtons.forEach(btn => {
+    btn.addEventListener('click', () => apply(btn.dataset.type));
+  });
+
+  paint(nativeSelect.value);
+  nativeSelect.addEventListener('change', () => paint(nativeSelect.value));
+})();
+
+const scanMessage = document.getElementById('scan-message');
       const scanPanel = document.getElementById('continuous-scan-panel');
       const scanVideo = document.getElementById('scan-video');
       const cameraStatus = document.getElementById('camera-scan-status');

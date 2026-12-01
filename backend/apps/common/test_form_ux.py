@@ -26,6 +26,19 @@ from apps.accounts.models import UserProfile
 User = get_user_model()
 
 
+def _with_base_css(html):
+    """附加外部全站样式（2026-12-01 样式已抽到 static/warehouse/app.css）。
+
+    模块级函数，供本文件所有测试类共用（此前是类方法，导致其它类
+    AttributeError）。断言逻辑不变。
+    """
+    from pathlib import Path as _Path
+    css = (_Path(__file__).resolve().parent
+           / 'static' / 'warehouse' / 'app.css')
+    if css.exists():
+        return html + "\n" + css.read_text(encoding='utf-8')
+    return html
+
 class ReadonlyVisualTests(TestCase):
     """只读字段的全局视觉规则。"""
 
@@ -37,7 +50,7 @@ class ReadonlyVisualTests(TestCase):
         self.client.force_login(user)
 
     def test_global_readonly_style_defined(self):
-        html = self.client.get('/requests/new/').content.decode('utf-8')
+        html = _with_base_css(self.client.get('/requests/new/').content.decode('utf-8'))
         for token in (
             'input[readonly]',
             '.form-field input.is-readonly',
@@ -50,7 +63,7 @@ class ReadonlyVisualTests(TestCase):
 
     def test_request_page_readonly_fields_marked(self):
         """申请页的接收人/电话是绑定值，必须带 readonly 或 is-readonly。"""
-        html = self.client.get('/requests/new/').content.decode('utf-8')
+        html = _with_base_css(self.client.get('/requests/new/').content.decode('utf-8'))
         match = re.search(r'name="recipient_name"[^>]*', html)
         # 该字段已被简化移除，改为验证只读展示框存在且带标记
         self.assertIn('实际使用人/接收人', html)
@@ -70,11 +83,11 @@ class UsageScopeTests(TestCase):
         UserProfile.objects.create(user=self.user, phone='13500135000')
         self.client.force_login(self.user)
 
+
     def _html(self):
         response = self.client.get('/requests/new/')
         self.assertEqual(response.status_code, 200)
-        return response.content.decode('utf-8')
-
+        return _with_base_css(response.content.decode('utf-8'))
     def test_scope_radio_present(self):
         html = self._html()
         self.assertIn('name="usage_scope"', html)

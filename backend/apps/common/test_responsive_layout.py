@@ -26,11 +26,24 @@ class ResponsiveLayoutTests(TestCase):
             user.groups.add(Group.objects.get_or_create(name=group)[0])
         self.client.force_login(user)
 
+    def _with_base_css(self, html):
+        """附加外部全站样式，供 CSS 断言使用（2026-12-01）。
+
+        样式已从 web_base.html 抽到 static/warehouse/app.css，
+        渲染 HTML 里只剩 <link> 引用。测试需要检查样式规则，
+        因此把 CSS 内容并入文本，断言逻辑保持不变。
+        """
+        from pathlib import Path as _Path
+        css = (_Path(__file__).resolve().parent
+               / 'static' / 'warehouse' / 'app.css')
+        if css.exists():
+            return html + "\n" + css.read_text(encoding='utf-8')
+        return html
+
     def _html(self, url='/'):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200, f'{url} 未正常渲染')
-        return response.content.decode('utf-8')
-
+        return self._with_base_css(response.content.decode('utf-8'))
     def _rule(self, html, selector):
         match = re.search(re.escape(selector) + r' \{[^}]*\}', html)
         self.assertIsNotNone(match, f'未找到 {selector} 规则')

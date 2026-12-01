@@ -19,8 +19,22 @@ def _iter_templates():
     return sorted(TEMPLATE_DIR.rglob('*.html'))
 
 
+def _with_base_css(html):
+    """附加外部全站样式（2026-12-01 样式已抽到 static/warehouse/app.css）。
+
+    模块级函数，供本文件所有测试类共用（此前是类方法，导致其它类
+    AttributeError）。断言逻辑不变。
+    """
+    from pathlib import Path as _Path
+    css = (_Path(__file__).resolve().parent
+           / 'static' / 'warehouse' / 'app.css')
+    if css.exists():
+        return html + "\n" + css.read_text(encoding='utf-8')
+    return html
+
 class TemplateCommentHygieneTests(TestCase):
     """前两个用例只读文件，第三个要渲染页面（需建用户），因此统一用 TestCase。"""
+
     def test_no_multiline_hash_comments(self):
         """逐字符扫描，找出任何跨行的 {# ... #}。"""
         offenders = []

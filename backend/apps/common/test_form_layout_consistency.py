@@ -49,7 +49,20 @@ class FormLayoutConsistencyTests(TestCase):
         target = url or f'/warehouse/assets/{self.asset.id}/'
         response = self.client.get(target)
         self.assertEqual(response.status_code, 200, f'{target} 未正常渲染')
-        return response.content.decode('utf-8')
+        return self._with_base_css(response.content.decode('utf-8'))
+    def _with_base_css(self, html):
+        """附加外部全站样式，供 CSS 断言使用（2026-12-01）。
+
+        样式已从 web_base.html 抽到 static/warehouse/app.css，
+        渲染 HTML 里只剩 <link> 引用。测试需要检查样式规则，
+        因此把 CSS 内容并入文本，断言逻辑保持不变。
+        """
+        from pathlib import Path as _Path
+        css = (_Path(__file__).resolve().parent
+               / 'static' / 'warehouse' / 'app.css')
+        if css.exists():
+            return html + "\n" + css.read_text(encoding='utf-8')
+        return html
 
     def test_form_max_width_variable_defined(self):
         html = self._page()

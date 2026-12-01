@@ -16,8 +16,22 @@ def _group(name):
     return Group.objects.get_or_create(name=name)[0]
 
 
+def _with_base_css(html):
+    """附加外部全站样式（2026-12-01 样式已抽到 static/warehouse/app.css）。
+
+    模块级函数，供本文件所有测试类共用（此前是类方法，导致其它类
+    AttributeError）。断言逻辑不变。
+    """
+    from pathlib import Path as _Path
+    css = (_Path(__file__).resolve().parent
+           / 'static' / 'warehouse' / 'app.css')
+    if css.exists():
+        return html + "\n" + css.read_text(encoding='utf-8')
+    return html
+
 class LocationActiveFlagTests(TestCase):
     """库位必须能停用：历史资产仍引用它，硬删会破坏台账追溯。"""
+
 
     def setUp(self):
         self.warehouse = Warehouse.objects.create(name='库位测试仓', code='LOC-WH')
@@ -57,7 +71,7 @@ class LocationActiveFlagTests(TestCase):
         Location.objects.create(warehouse=self.warehouse, code='L-OFF', name='停用库位', is_active=False)
 
         self.client.force_login(admin)
-        html = self.client.get('/warehouse/setup/locations/').content.decode('utf-8')
+        html = _with_base_css(self.client.get('/warehouse/setup/locations/').content.decode('utf-8'))
 
         self.assertIn('<th>状态</th>', html)
         self.assertIn('>启用<', html)
@@ -75,7 +89,7 @@ class LocationActiveFlagTests(TestCase):
         Location.objects.create(warehouse=self.warehouse, code='CLR-OFF', name='彩色停用', is_active=False)
 
         self.client.force_login(admin)
-        html = self.client.get('/warehouse/setup/locations/').content.decode('utf-8')
+        html = _with_base_css(self.client.get('/warehouse/setup/locations/').content.decode('utf-8'))
 
         self.assertIn('tag is-active', html)
         self.assertIn('tag is-inactive', html)
@@ -86,6 +100,7 @@ class LocationActiveFlagTests(TestCase):
 
 class AccountReviewPermissionTests(TestCase):
     """账号开通与建号：显式授权，不继承 warehouse_staff 的宽泛兜底。"""
+
 
     def setUp(self):
         for name in [*PERMISSION_GROUPS, 'warehouse_admin', 'warehouse_staff']:
@@ -136,6 +151,7 @@ class AccountReviewPermissionTests(TestCase):
 class AccountRequestNotificationTests(TestCase):
     """开通申请提交后必须通知审批人，否则管理员不登录就不知道有人申请。"""
 
+
     def setUp(self):
         for name in [*PERMISSION_GROUPS, 'warehouse_admin']:
             _group(name)
@@ -171,6 +187,7 @@ class AccountRequestNotificationTests(TestCase):
 class MePermissionConsistencyTests(TestCase):
     """/me 返回的 is_warehouse_operator 必须与实际权限谓词一致。"""
 
+
     def setUp(self):
         for name in PERMISSION_GROUPS:
             _group(name)
@@ -193,6 +210,7 @@ class MePermissionConsistencyTests(TestCase):
 class MobileLayoutTests(TestCase):
     """移动端精简：次要面板可折叠、hero 按钮在手机上隐藏。"""
 
+
     def setUp(self):
         _group('warehouse_outbound')
         self.user = User.objects.create_user(username='mob_user', password='Pw#2026aa')
@@ -200,12 +218,12 @@ class MobileLayoutTests(TestCase):
         self.client.force_login(self.user)
 
     def test_home_has_collapsible_sections(self):
-        html = self.client.get('/').content.decode('utf-8')
+        html = _with_base_css(self.client.get('/').content.decode('utf-8'))
         self.assertIn('mobile-collapse', html)
         self.assertIn('<details', html)
 
     def test_mobile_css_hides_hero_actions(self):
-        html = self.client.get('/').content.decode('utf-8')
+        html = _with_base_css(self.client.get('/').content.decode('utf-8'))
         self.assertIn('.hero-actions { display: none; }', html)
         # 桌面端用 display:contents 让折叠容器透明化，不影响原版式
         self.assertIn('display: contents', html)

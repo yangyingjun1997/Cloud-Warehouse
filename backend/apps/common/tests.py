@@ -600,12 +600,12 @@ class DashboardAndAdminTests(TestCase):
         self.assertNotContains(response, '>任务中心<')
         self.assertNotContains(response, '>库存中心<')
 
-    def test_operator_primary_navigation_is_consolidated_to_five_modules(self):
+    def test_operator_primary_navigation_is_consolidated_to_six_modules(self):
         self.client.force_login(self.operator)
 
         response = self.client.get('/')
 
-        self.assertEqual(response.content.count(b'data-primary-link'), 5)
+        self.assertEqual(response.content.count(b'data-primary-link'), 6)
         for label in ('工作台', '业务办理', '任务中心', '库存中心', '采购与报表'):
             self.assertContains(response, f'>{label}<')
 
@@ -1582,7 +1582,12 @@ class DashboardAndAdminTests(TestCase):
         })
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, '.mobile-bottom-nav')
+        # 2026-12-01 样式已抽到 static/warehouse/app.css，
+        # 打印时隐藏导航的规则在那里，渲染 HTML 只有 <link>。
+        from pathlib import Path as _Path
+        css = (_Path(__file__).resolve().parent
+               / 'static' / 'warehouse' / 'app.css').read_text(encoding='utf-8')
+        self.assertIn('.mobile-bottom-nav', css)
 
     def test_superuser_can_open_warehouse_management(self):
         administrator = User.objects.create_superuser(
