@@ -14,20 +14,20 @@
     {% else %}<a class="mobile-action" href="{% url 'request_create' %}"><span class="mobile-action-mark">借</span><span><strong>新建申请</strong><small>借用或领用物品</small></span></a><a class="mobile-action" href="{% url 'asset_lookup' %}"><span class="mobile-action-mark">查</span><span><strong>检索资产</strong><small>编码或序列号查询</small></span></a><a class="mobile-action" href="{% url 'request_list' %}"><span class="mobile-action-mark">单</span><span><strong>我的申请</strong><small>查看处理进度</small></span></a><a class="mobile-action" href="{% url 'notification_center' %}"><span class="mobile-action-mark">铃</span><span><strong>通知中心</strong><small>查看流程消息</small></span></a>{% endif %}
   </section>
   {% comment %}
-  「资产管住了」指标（2026-12-01）。甲方视角：一屏回答"系统有没有用"。
-  口径：有资产编码 + 有库位 + 有序列号 = 管住了；缺一项算待完善。
+  资产信息完整度指标（2026-12-01）。陈述事实，不做价值判断。
+  口径：资产编码、库位、序列号三项齐全计为完整；缺任一项计为待补全。
 {% endcomment %}
   {% if user_is_operator %}
   <section class="panel managed-panel">
     <div class="panel-head">
-      <h2>资产管住了</h2>
+      <h2>资产信息完整度</h2>
       <span>{{ managed_count }} / {{ managed_total }} 件</span>
     </div>
     <div class="managed-body">
       <div class="managed-meter">
         <div class="managed-figure">
           <strong>{{ managed_rate }}%</strong>
-          <span>{% if managed_pending == 0 %}全部资产信息完整{% else %}{{ managed_pending }} 件待完善{% endif %}</span>
+          <span>{% if managed_pending == 0 %}{{ managed_total }} 件全部完整{% else %}{{ managed_pending }} 件待补全{% endif %}</span>
         </div>
         <div class="managed-track" role="img"
              aria-label="资产信息完整度 {{ managed_rate }}%">
@@ -36,9 +36,9 @@
         </div>
         <p class="managed-hint">
           {% if managed_pending == 0 %}
-            每件资产都有编码、库位和序列号，可以精确追溯到具体位置和实物。
+            编码、库位、序列号三项齐全。
           {% else %}
-            还差编码、库位或序列号的资产无法精确定位。<a href="{% url 'warehouse_management' %}?missing=1">去补全 {{ managed_pending }} 件</a>
+            <a href="{% url 'warehouse_management' %}?missing=1">查看 {{ managed_pending }} 件缺项资产</a>
           {% endif %}
         </p>
       </div>
@@ -51,7 +51,7 @@
         </li>
         {% endfor %}
         {% if managed_pending > 5 %}
-        <li class="managed-more"><a href="{% url 'warehouse_management' %}?missing=1">还有 {{ managed_pending|add:"-5" }} 件，全部查看 →</a></li>
+        <li class="managed-more"><a href="{% url 'warehouse_management' %}?missing=1">其余 {{ managed_pending|add:"-5" }} 件</a></li>
         {% endif %}
       </ul>
       {% endif %}
