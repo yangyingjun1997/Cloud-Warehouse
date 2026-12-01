@@ -1813,3 +1813,32 @@ html:not(.js-enabled) .filter-toggle-row { display: none; }
    ≥7 项默认折叠（见模板里的 hidden 属性）。 */
 .filter-static .filter-toggle-row { display: none; }
 .filter-static .filter-body { display: block !important; }
+
+
+/* ══ 报表时间范围标签（2026-12-01）══════════════════════════════════
+   「快捷日期」原来是折叠筛选里的一个下拉，用户想换时间要先点「筛选」。
+   改成常驻标签组，点一下直接切换，报表页打开即可操作。 */
+.period-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.period-tab {
+  padding: 6px 14px;
+  font-size: 13px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  text-decoration: none;
+  transition: color 140ms ease, border-color 140ms ease,
+              background-color 140ms ease;
+}
+.period-tab:hover { color: var(--teal); border-color: var(--teal); }
+.period-tab.is-active {
+  color: #fff;
+  background: var(--teal);
+  border-color: var(--teal);
+  font-weight: 600;
+}

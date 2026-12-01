@@ -14,6 +14,25 @@
 注意：`apps.common.urls` 用 `views.<name>` 引用本文件全部函数，移动函数时
 必须同步更新 URL 配置，否则会 404。
 """
+
+def _period_suffix(get_params, skip=('period', 'page')):
+    """把当前查询参数拼成 &amp; 前缀的查询串，供报表时间标签使用。
+
+    目的：用户在报表页切换「今天 / 近 7 天 / 近 30 天 / 近一年」时，
+    已选的仓库、物品类型等筛选条件不能丢。
+    """
+    from urllib.parse import urlencode
+
+    parts = []
+    for key, value in get_params.items():
+        if key in skip:
+            continue
+        if not str(value).strip():
+            continue
+        parts.append('&amp;' + urlencode({key: value}))
+    return ''.join(parts)
+
+
 from django.contrib import messages
 from urllib.parse import urlencode
 from django.conf import settings
@@ -4600,6 +4619,10 @@ def quick_inventory_process(request):
 def report_dashboard(request):
     today = timezone.localdate()
     period = request.GET.get('period', 'month')
+    # 非法 period 回落到默认值（2026-12-01）：时间标签是链接，
+    # 用户手改 URL 或旧书签可能带进来无效值，否则页面无激活标签。
+    if period not in ('day', 'week', 'month', 'year'):
+        period = 'month'
     start_text, end_text = request.GET.get('start_date', ''), request.GET.get('end_date', '')
     default_days = {'day': 0, 'week': 6, 'month': 29, 'year': 364}.get(period, 29)
     try:
@@ -4679,6 +4702,8 @@ def report_dashboard(request):
         )
     return render(request, 'report_dashboard.html', {
         'days': range_days + 1,
+        # 时间标签切换时要保留其他筛选条件（2026-12-01）
+        'report_filter_suffix': _period_suffix(request.GET),
         'start_date': start_date, 'end_date': end_date, 'period': period,
         'granularity': granularity, 'chart_metric': chart_metric,
         'show_financials': show_financials,
