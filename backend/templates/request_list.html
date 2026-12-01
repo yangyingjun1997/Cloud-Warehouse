@@ -13,4 +13,19 @@
       <article class="request-row {% if workflow_request.status == 'done' or workflow_request.status == 'rejected' or workflow_request.status == 'canceled' or workflow_request.status == 'closed' %}is-closed{% endif %}"><a class="request-main" href="{% if workflow_request.status == 'draft' %}{% url 'request_edit' workflow_request.id %}{% else %}{% url 'workflow_detail' workflow_request.id %}{% endif %}"><div><h2>{{ workflow_request.get_request_type_display }} <span class="code">{{ workflow_request.request_no }}</span>{% if workflow_request.inventory_no %} <span class="code">{{ workflow_request.inventory_no }}</span>{% endif %}</h2><p class="request-items">{% for line in workflow_request.lines.all %}{% if line.asset %}{{ line.asset.name }}{% else %}{{ line.stock_item.name }} x {{ line.quantity }}{% endif %}{% if not forloop.last %}；{% endif %}{% empty %}尚未选择物品{% endfor %}</p><p>申请日期：{{ workflow_request.application_date|date:'Y-m-d' }} · 归还日期：{{ workflow_request.expected_return_date|date:'Y-m-d'|default:'-' }} · {{ workflow_request.get_status_display }}</p></div><span class="tag {% if workflow_request.status == 'pending' %}pending{% elif workflow_request.status == 'waiting_warehouse' %}waiting{% else %}neutral{% endif %}">{{ workflow_request.get_status_display }}</span></a>{% if workflow_request.status == 'draft' %}<a class="text-action" href="{% url 'request_edit' workflow_request.id %}">继续编辑</a>{% elif workflow_request.status == 'pending' %}<form method="post" action="{% url 'workflow_detail' workflow_request.id %}" class="request-action">{% csrf_token %}<input type="hidden" name="action" value="withdraw"><button class="text-action" type="submit" data-confirm="确认撤回这条待审批申请吗？预占库存将同时释放。">撤回申请</button></form>{% elif workflow_request.status == 'rejected' or workflow_request.status == 'canceled' %}<form method="post" action="{% url 'workflow_detail' workflow_request.id %}" class="request-action">{% csrf_token %}<input type="hidden" name="action" value="hide"><button class="text-action danger" type="submit" data-confirm="确认从“我的申请”中删除吗？管理员仍可审计此记录。">删除记录</button></form>{% endif %}</article>
     {% empty %}<div class="empty-state">暂时没有匹配的申请记录</div>{% endfor %}
   </section>
+
+{# 分页（2026-12-01）：此前无分页，记录变多后单页会变慢 #}
+{% if page_obj.paginator.num_pages > 1 %}
+<div class="form-actions mt-14">
+  {% if page_obj.has_previous %}
+    <a class="button button-secondary" href="?page=1&amp;page_size={{ page_size }}{{ request_filter_suffix }}">首页</a>
+    <a class="button button-secondary" href="?page={{ page_obj.previous_page_number }}&amp;page_size={{ page_size }}{{ request_filter_suffix }}">上一页</a>
+  {% endif %}
+  <span class="text-muted text-12">第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页，共 {{ page_obj.paginator.count }} 条</span>
+  {% if page_obj.has_next %}
+    <a class="button button-secondary" href="?page={{ page_obj.next_page_number }}&amp;page_size={{ page_size }}{{ request_filter_suffix }}">下一页</a>
+    <a class="button button-secondary" href="?page={{ page_obj.paginator.num_pages }}&amp;page_size={{ page_size }}{{ request_filter_suffix }}">末页</a>
+  {% endif %}
+</div>
+{% endif %}
 {% endblock %}

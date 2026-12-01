@@ -90,6 +90,7 @@ urlpatterns = [
     path('system/consistency/', views.consistency_check, name='consistency_check'),
     path('system/consistency.csv', views.consistency_check_export, name='consistency_check_export'),
     path('health/', views.health, name='health'),
+    path('favicon.ico', views.favicon, name='favicon'),
     path('sw.js', views.service_worker, name='service_worker'),
     path('preferences/list/', views.list_preference_save, name='list_preference_save'),
 ]

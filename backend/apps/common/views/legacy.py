@@ -15,6 +15,7 @@
 必须同步更新 URL 配置，否则会 404。
 """
 from django.contrib import messages
+from urllib.parse import urlencode
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.contrib.auth import logout as auth_logout
@@ -4192,9 +4193,40 @@ def request_list(request):
     requests = _filter_request_queryset(
         queryset,
         request.GET,
-    ).prefetch_related('lines__asset', 'lines__stock_item').order_by('-application_date', '-created_at')
+    ).prefetch_related('lines__asset', 'lines__stock_item').order_by(
+        '-application_date', '-created_at')
+
+    # 分页（2026-12-01）。此前整个 queryset 直接给模板，
+    # 申请记录增长后单页会越来越慢。每页 50 与出入库记录保持一致。
+    from django.core.paginator import Paginator
+
+    try:
+        page_size = int(request.GET.get('page_size', '50'))
+    except (TypeError, ValueError):
+        page_size = 50
+    if page_size not in (20, 50, 100, 200):
+        page_size = 50
+    paginator = Paginator(requests, page_size)
+    page_obj = paginator.get_page(request.GET.get('page', '1'))
+
+    # 分页链接要保留当前筛选条件，否则点「下一页」会把筛选清空。
+    # 用 &amp; 前缀直接拼进 href，模板里不用再判空。
+    suffix_params = [
+        (key, value) for key, value in request.GET.items()
+        if key not in ('page',) and str(value).strip()
+    ]
+    request_filter_suffix = ''.join(
+        '&amp;' + urlencode({key: value})
+        for key, value in suffix_params
+    )
+
     return render(request, 'request_list.html', {
-        'requests': requests,
+        'request_filter_suffix': request_filter_suffix,
+        'requests': page_obj.object_list,
+        'page_obj': page_obj,
+        'paginator': paginator,
+        'page_size': page_size,
+        'page_size_choices': (20, 50, 100, 200),
         'query': request.GET.get('q', '').strip(),
         'selected_request_type': request.GET.get('request_type', ''),
         'selected_status': request.GET.get('status', ''),
@@ -5353,3 +5385,17 @@ def my_loans(request):
             is_system_administrator(request.user),
         ),
     })
+
+def favicon(request):
+    """返回站点图标（公开，不加登录校验）。
+
+    浏览器会无条件请求 /favicon.ico（登录页也一样），
+    此前没有这个路由，每个页面都产生一条 404。
+    这里重定向到已有的 PNG —— 浏览器接受该格式作为 favicon。
+
+    注意：不能加 @login_required。favicon 是公共资源，
+    未登录时被 302 到登录页会让浏览器报错、且登录页没有图标。
+    """
+    from django.shortcuts import redirect
+    return redirect('/static/warehouse/icon-192.png', permanent=True)
+

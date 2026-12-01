@@ -8,6 +8,9 @@
   <meta name="theme-color" content="#173239">
   <link rel="manifest" href="{% static 'warehouse/manifest.webmanifest' %}">
   {% comment %}iOS 特有：Safari 不读 manifest 的 icons，必须显式给 apple-touch-icon；否则「添加到主屏幕」会退化成网页截图，且不是 standalone 独立窗口。{% endcomment %}
+  <link rel="icon" type="image/png" sizes="192x192" href="{% static 'warehouse/icon-192.png' %}">
+  <link rel="shortcut icon" href="/favicon.ico">
+  <meta name="description" content="售后仓库资产与出入库管理系统：资产台账、申请审批、快速出入库、盘点、报表与质保提醒。">
   <link rel="apple-touch-icon" sizes="180x180" href="{% static 'warehouse/icon-180.png' %}">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
