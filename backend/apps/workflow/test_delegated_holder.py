@@ -202,7 +202,9 @@ class SaleRequiresCompanyTests(TestCase):
             'action': 'queue_quick_process',
         })
         self.assertEqual(response.status_code, 200, '应停留页面并提示，而非重定向')
-        self.assertIn('客户单位', response.content.decode('utf-8'))
+        # 实际校验消息（legacy.py L4506）
+        body = response.content.decode('utf-8')
+        self.assertIn('出售必须指定客户', body)
 
     def test_sale_with_company_passes(self):
         response = self.client.post('/warehouse/quick-process/', {

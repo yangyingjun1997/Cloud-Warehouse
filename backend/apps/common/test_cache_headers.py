@@ -53,11 +53,15 @@ class HtmlNoStoreTests(WarehouseTestFixture, TestCase):
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 200)
-                self.assertContains(response, 'let scanQueue = Promise.resolve()')
-                self.assertContains(response, 'const scannedValue = queryInput.value')
-                self.assertContains(response, "queryInput.value = ''")
-                self.assertContains(response, 'await enqueueScan(scannedValue, true)')
-                self.assertContains(response, "queryInput.addEventListener('warehouse:hid-scan'")
+                body = _with_page_js(response.content.decode('utf-8'))
+                for snippet in (
+                    'let scanQueue = Promise.resolve()',
+                    'const scannedValue = queryInput.value',
+                    "queryInput.value = ''",
+                    'await enqueueScan(scannedValue, true)',
+                    "queryInput.addEventListener('warehouse:hid-scan'",
+                ):
+                    self.assertIn(snippet, body)
 
     def test_global_hid_scan_uses_dedicated_event_without_focusing_search(self):
         user = self.make_operator('scanner-event')
@@ -117,3 +121,24 @@ class HtmlNoStoreTests(WarehouseTestFixture, TestCase):
         self.client.cookies['warehouse-cache-reset'] = '4'
         response = self.client.get('/warehouse/quick-process/')
         self.assertNotIn('Clear-Site-Data', response)
+
+
+def _with_page_js(html):
+    """把页面 JS 文件内容附加到响应文本，供断言使用。
+
+    2026-12-02：quick-process.js / request-create.js / request-type-scene.js
+    已从模板内联抽到 static，渲染出的 HTML 里只有 <script src>。
+    测试若只断言 HTML 会失败，实际行为没变。
+    """
+    from pathlib import Path as _Path
+
+    base = _Path(__file__).resolve().parent / 'static' / 'warehouse'
+    parts = [html]
+    for name in ('quick-process.js', 'request-create.js',
+                 'request-type-scene.js'):
+        f = base / name
+        if f.exists():
+            parts.append(f.read_text(encoding='utf-8'))
+    return '\n'.join(parts)
+
+

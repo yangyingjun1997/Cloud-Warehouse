@@ -1,3 +1,4 @@
+from pathlib import Path
 """四项表单与权限修复的回归。
 
 1) 「使用部门/客户单位」改名为「接收人单位」（一个字段表达「对方是哪家公司」）
@@ -189,8 +190,15 @@ class SaleScopeHiddenTests(TestCase):
         self.client.force_login(self.operator)
 
     def test_js_hides_whole_scope_field_for_sale(self):
+        # 2026-12-02：内联 JS 已抽到 quick-process.js，
+        # 渲染出的 HTML 只有 <script src>，需到静态文件里断言。
         content = self.client.get('/warehouse/quick-process/').content.decode('utf-8')
-        self.assertIn('scopeField.hidden = mustBeProject', content,
+        self.assertIn('quick-process.js', content, '页面应引用外链 JS')
+        js = (Path(__file__).resolve().parents[1] / 'common' / 'static'
+              / 'warehouse' / 'quick-process.js')
+        self.assertTrue(js.exists(), 'quick-process.js 缺失')
+        self.assertIn('scopeField.hidden = mustBeProject',
+                      js.read_text(encoding='utf-8'),
                       '出售应隐藏整个用途区块')
 
     def test_sale_forces_project_scope_server_side(self):

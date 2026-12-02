@@ -1,3 +1,4 @@
+from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.contrib.staticfiles import finders
@@ -777,7 +778,11 @@ class DashboardAndAdminTests(TestCase):
         self.assertNotContains(response, '连续扫码')
         self.assertContains(response, 'scan-result-list')
         self.assertContains(response, 'selected-eligibility')
-        self.assertContains(response, 'response.status === 409 && result.item')
+        _js = (Path(__file__).resolve().parent / 'static' / 'warehouse'
+               / 'request-create.js')
+        self.assertTrue(_js.exists(), 'request-create.js 缺失')
+        self.assertIn('response.status === 409 && result.item',
+                      _js.read_text(encoding='utf-8'))
 
     def test_candidate_scan_returns_persistent_asset_identifier(self):
         self.client.force_login(self.employee)
