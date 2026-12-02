@@ -6,7 +6,7 @@
 {% block content %}
   <section class="workspace-hero">
     <div><h1>{% if user_is_operator %}仓库工作台{% else %}我的工作台{% endif %}</h1><p class="page-copy">{% if user_is_operator %}先处理待办，再查看库存和最近资产动作。{% else %}快速查询资产，跟进我的申请和借用。{% endif %}</p></div>
-    <div class="hero-actions">{% if user_is_operator %}<a class="button button-primary" href="{% url 'quick_inventory_process' %}">快速出入库</a>{% else %}<a class="button button-primary" href="{% url 'request_create' %}">新建申请</a>{% endif %}<a class="button button-secondary" href="{% if user_is_operator %}{% url 'warehouse_management' %}{% else %}{% url 'asset_lookup' %}{% endif %}">{% if user_is_operator %}查看库存{% else %}资产检索{% endif %}</a></div>
+    <div class="hero-actions">{% if global_can_view_reports %}<a class="button button-secondary" href="{% url 'business_dashboard' %}">经营看板</a>{% endif %}{% if user_is_operator %}<a class="button button-primary" href="{% url 'quick_inventory_process' %}">快速出入库</a>{% else %}<a class="button button-primary" href="{% url 'request_create' %}">新建申请</a>{% endif %}<a class="button button-secondary" href="{% if user_is_operator %}{% url 'warehouse_management' %}{% else %}{% url 'asset_lookup' %}{% endif %}">{% if user_is_operator %}查看库存{% else %}资产检索{% endif %}</a></div>
   </section>
   <form class="mobile-search mobile-only" action="{% url 'asset_lookup' %}" method="get" role="search"><input name="q" placeholder="输入资产编码、SN 或名称" aria-label="资产检索"><button type="submit">检索</button></form>
   <section class="mobile-action-grid" aria-label="常用操作">

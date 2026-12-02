@@ -18,37 +18,6 @@
       <a class="metric metric-link" href="{% url 'inventory_check_list' %}"><div class="metric-label">库存盘点</div><div class="metric-value">盘</div><div class="metric-note">创建或继续盘点任务</div></a>
     </section>
 
-  <details class="management-more">
-    <summary>工具入口与概览</summary>
-    <nav class="management-toolbar" aria-label="仓库管理工具">
-      {% comment %}
-  主入口只留 4 个（2026-12-01）。原先 12 个平铺，
-  甲方看不懂「改管理方式」「补货建议」「采购草稿」。
-{% endcomment %}
-      <a class="primary-tool" href="{% url 'warehouse_management' %}?tab=assets"><strong>找东西</strong><span>按编码、SN、名称或位置查资产</span></a>
-      <a class="primary-tool" href="{% url 'quick_inventory_process' %}"><strong>办出入库</strong><span>借用、归还、领用、报废</span></a>
-      <a class="primary-tool" href="{% url 'inventory_check_list' %}"><strong>盘点</strong><span>扫码核对账面与实物</span></a>
-      {% if user_is_system_admin %}<a class="primary-tool" href="{% url 'inventory_import' %}"><strong>导入导出</strong><span>Excel 批量导入或导出</span></a>{% endif %}
-
-      <details class="tool-more">
-        <summary>更多工具</summary>
-        <div class="tool-more-body">
-          <a href="{% url 'warehouse_item_create' %}"><strong>新增物品</strong><span>录入新的资产或耗材</span></a>
-          <a href="{% url 'inventory_conversion' %}"><strong>改管理方式</strong><span>资产与耗材互转</span></a>
-          {% if user_is_system_admin %}
-            {% if global_can_print_asset_labels %}<a href="{% url 'warehouse_management' %}"><strong>打印资产标签</strong><span>勾选资产后打印二维码</span></a>{% endif %}
-            <a href="{% url 'warehouse_setup' 'warehouses' %}"><strong>仓库与库位</strong><span>维护存放位置</span></a>
-            <a href="{% url 'warehouse_setup' 'item-types' %}"><strong>物品类型</strong><span>维护类型和库存提醒值</span></a>
-            <a href="{% url 'warehouse_setup' 'projects' %}"><strong>业务基础资料</strong><span>项目、工单、客户和供应商</span></a>
-          {% endif %}
-          {% if user_can_manage_inventory %}
-            <a href="{% url 'replenishment_suggestions' %}"><strong>补货建议</strong><span>按安全库存生成清单</span></a>
-            <a href="{% url 'purchase_order_list' %}"><strong>采购订单</strong><span>ERP 下单后的入库凭据</span></a>
-          {% endif %}
-        </div>
-      </details>
-    </nav>
-  </details>
 
   {# 检索框常驻一行，其余筛选条件收进下拉面板，点开才占版面。 #}
   <form method="get" class="management-bar">
@@ -95,4 +64,36 @@
 
   <script src="{% static 'warehouse/warehouse-management.js' %}" defer></script>
   </div>
+  <details class="management-more">
+    <summary>工具入口与概览</summary>
+    <nav class="management-toolbar" aria-label="仓库管理工具">
+      {% comment %}
+  主入口只留 4 个（2026-12-01）。原先 12 个平铺，
+  甲方看不懂「改管理方式」「补货建议」「采购草稿」。
+{% endcomment %}
+      <a class="primary-tool" href="{% url 'warehouse_management' %}?tab=assets"><strong>找东西</strong><span>按编码、SN、名称或位置查资产</span></a>
+      <a class="primary-tool" href="{% url 'quick_inventory_process' %}"><strong>办出入库</strong><span>借用、归还、领用、报废</span></a>
+      <a class="primary-tool" href="{% url 'inventory_check_list' %}"><strong>盘点</strong><span>扫码核对账面与实物</span></a>
+      {% if user_is_system_admin %}<a class="primary-tool" href="{% url 'inventory_import' %}"><strong>导入导出</strong><span>Excel 批量导入或导出</span></a>{% endif %}
+
+      <details class="tool-more">
+        <summary>更多工具</summary>
+        <div class="tool-more-body">
+          <a href="{% url 'warehouse_item_create' %}"><strong>新增物品</strong><span>录入新的资产或耗材</span></a>
+          <a href="{% url 'inventory_conversion' %}"><strong>改管理方式</strong><span>资产与耗材互转</span></a>
+          {% if user_is_system_admin %}
+            {% if global_can_print_asset_labels %}<a href="{% url 'warehouse_management' %}"><strong>打印资产标签</strong><span>勾选资产后打印二维码</span></a>{% endif %}
+            <a href="{% url 'warehouse_setup' 'warehouses' %}"><strong>仓库与库位</strong><span>维护存放位置</span></a>
+            <a href="{% url 'warehouse_setup' 'item-types' %}"><strong>物品类型</strong><span>维护类型和库存提醒值</span></a>
+            <a href="{% url 'warehouse_setup' 'projects' %}"><strong>业务基础资料</strong><span>项目、工单、客户和供应商</span></a>
+          {% endif %}
+          {% if user_can_manage_inventory %}
+            <a href="{% url 'replenishment_suggestions' %}"><strong>补货建议</strong><span>按安全库存生成清单</span></a>
+            <a href="{% url 'purchase_order_list' %}"><strong>采购订单</strong><span>ERP 下单后的入库凭据</span></a>
+          {% endif %}
+        </div>
+      </details>
+    </nav>
+  </details>
+
 {% endblock %}

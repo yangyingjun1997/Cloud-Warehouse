@@ -2393,3 +2393,22 @@ details .panel + .panel {
   .biz-dept-row { grid-template-columns: 72px 1fr 56px; }
   .biz-dept-row .biz-bar-detail { display: none; }
 }
+
+
+/* 环比变化（2026-12-02）
+   显示「较上期 ↑12%」，与指标卡配套。
+   向上用绿色（业务增长）、向下用红色（业务萎缩），
+   这对仓库来说符合直觉：出库多说明用得多。 */
+.biz-delta {
+  margin: 4px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.biz-delta.is-up { color: var(--teal); }
+.biz-delta.is-down { color: var(--coral); }
+.biz-delta.is-flat { color: var(--muted); font-weight: 400; }
+.biz-delta-prev {
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 11px;
+}

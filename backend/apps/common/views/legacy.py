@@ -4668,8 +4668,21 @@ def quick_inventory_process(request):
         'user_is_system_admin': is_system_administrator(request.user),
         'user_role_label': _user_role_label(request.user, True, is_system_administrator(request.user)),
     })
+@role_required(
+    lambda u: (is_system_administrator(u) or is_warehouse_operator(u)
+               or can_view_reports(u)),
+    message='当前账号没有经营看板查看权限，如需开通请联系系统管理员。',
+)
 def business_dashboard(request):
-    """经营看板：面向管理者的 5 个核心指标。
+    """经营看板：面向管理者的核心指标。
+
+    权限（2026-12-02 补充）：
+      允许：系统管理员 / 仓管 / 有报表权限的人
+      拒绝：普通员工（经营数据含金额和部门用量，属管理层信息）
+
+    此前本视图没有任何装饰器，所有登录用户都能访问，
+    普通员工能看到全公司库存金额和部门用量排行。
+
 
     与 report_dashboard 的区别：
     - report_dashboard 是「操作明细」：按时间/类型/仓库筛选动作
@@ -4793,20 +4806,23 @@ def business_dashboard(request):
     ).aggregate(total=Sum('purchase_amount'))['total'] or Decimal('0')
 
     # 期间出库的金额。
-    # 优先用事务的 cost_amount；为空时回退到关联资产的采购金额
-    # （2026-12-02：实测事务的 cost_amount 大多为空，
-    #  导致「出库价值」永远显示 0，即使资产有采购金额。
-    #  这里做兜底，不改出入库主流程。）
-    period_out_value = Decimal('0')
-    for _txn in InventoryTransaction.objects.filter(
-        action__in=OUT_ACTIONS,
-        business_date__gte=start_date,
-    ).select_related('asset'):
-        _amount = _txn.cost_amount
-        if not _amount and _txn.asset_id and _txn.asset.purchase_amount:
-            _amount = _txn.asset.purchase_amount
-        if _amount:
-            period_out_value += _amount
+    #
+    # 用 SQL 的 COALESCE 一次算完，不用 Python 循环
+    # （循环是 O(n)，事务量大时慢；COALESCE 在数据库内完成）。
+    #
+    # 为什么需要 COALESCE 兜底：
+    # services.py 创建事务时已回填 cost_amount=asset.purchase_amount（5 处都是），
+    # 但历史数据和手工造的数据可能为空。兜底取关联资产的采购金额，
+    # 避免「有出库记录但价值显示 0」。
+    from django.db.models.functions import Coalesce
+
+    period_out_value = (
+        InventoryTransaction.objects
+        .filter(action__in=OUT_ACTIONS, business_date__gte=start_date)
+        .aggregate(
+            total=Sum(Coalesce('cost_amount', 'asset__purchase_amount')),
+        )['total']
+    ) or Decimal('0')
 
     # 总资产价值（用于算「在用价值占比」）
     total_value = Asset.objects.filter(
@@ -4893,9 +4909,37 @@ def business_dashboard(request):
         for row in top_users
     ]
 
+    # ── 7. 环比对比（2026-12-02 新增）──
+    # 与上一个等长周期比：本期的出库次数 vs 上期
+    prev_start = start_date - timedelta(days=days)
+    prev_end = start_date - timedelta(days=1)
+
+    prev_out_count = InventoryTransaction.objects.filter(
+        action__in=OUT_ACTIONS,
+        business_date__gte=prev_start,
+        business_date__lte=prev_end,
+    ).count()
+
+    def _delta(current, previous):
+        """返回 (变化百分比, 方向)。
+
+        上期为 0 时不计算百分比（除零），只返回 None。
+        方向：'up' / 'down' / 'flat'
+        """
+        if not previous:
+            return None, 'flat' if not current else 'up'
+        change = (current - previous) / previous * 100
+        direction = 'up' if change > 0 else ('down' if change < 0 else 'flat')
+        return round(abs(change)), direction
+
+    out_delta, out_direction = _delta(out_count, prev_out_count)
+
     context = {
         'period': period,
         'period_days': days,
+        'prev_out_count': prev_out_count,
+        'out_delta': out_delta,
+        'out_direction': out_direction,
         'start_date': start_date,
         'end_date': today,
         # 指标 1
@@ -4926,6 +4970,8 @@ def business_dashboard(request):
         'department_rows': department_rows,
         'dept_total': dept_total,
         'user_is_system_admin': is_system_administrator(request.user),
+        # 真实判定，不要写死 True（2026-12-02）
+        'user_is_operator': is_warehouse_operator(request.user),
         'user_role_label': _user_role_label(
             request.user,
             is_warehouse_operator(request.user),
@@ -4935,6 +4981,96 @@ def business_dashboard(request):
     return render(request, 'business_dashboard.html', context)
 
 
+
+
+def business_dashboard_export(request):
+    """经营看板 CSV 导出（2026-12-02）。
+
+    甲方需要把经营数据发给老板/存档，PDF 需要额外依赖，
+    先提供 CSV（Excel 可直接打开）。
+    """
+    import csv
+
+    from django.http import HttpResponse
+
+    from apps.inventory.models import Asset
+    from apps.workflow.models import InventoryTransaction, WorkflowRequest
+
+    today = timezone.localdate()
+    period = request.GET.get('period', '90')
+    days_map = {'30': 30, '90': 90, '180': 180, '365': 365}
+    days = days_map.get(period, 90)
+    start_date = today - timedelta(days=days)
+
+    response = HttpResponse(content_type='text/csv; charset=utf-8-sig')
+    response['Content-Disposition'] = (
+        f'attachment; filename="business-dashboard-{today}.csv"')
+
+    writer = csv.writer(response)
+    writer.writerow(['经营看板', f'{start_date} 至 {today}', f'共 {days} 天'])
+    writer.writerow([])
+
+    # 核心指标
+    total_assets = Asset.objects.count()
+    in_use = Asset.objects.filter(status__in=[
+        Asset.Status.BORROWED, Asset.Status.ISSUED,
+        Asset.Status.MAINTENANCE, Asset.Status.REPAIRING,
+        Asset.Status.PENDING_OUT,
+    ]).count()
+    writer.writerow(['指标', '数值'])
+    writer.writerow(['资产总数', total_assets])
+    writer.writerow(['在用资产', in_use])
+    writer.writerow([
+        '资产利用率',
+        f'{round(in_use / total_assets * 100) if total_assets else 0}%',
+    ])
+
+    # 金额
+    from decimal import Decimal
+
+    from django.db.models import Sum
+
+    stock_value = Asset.objects.filter(
+        status=Asset.Status.IN_STOCK, purchase_amount__isnull=False,
+    ).aggregate(s=Sum('purchase_amount'))['s'] or Decimal('0')
+    total_value = Asset.objects.filter(
+        purchase_amount__isnull=False,
+    ).aggregate(s=Sum('purchase_amount'))['s'] or Decimal('0')
+    writer.writerow(['库存资产价值', f'{stock_value:.2f}'])
+    writer.writerow(['资产总价值', f'{total_value:.2f}'])
+
+    # 部门用量
+    writer.writerow([])
+    writer.writerow(['部门', '申请次数'])
+    dept_rows = (WorkflowRequest.objects
+                 .filter(
+                     request_type__in=[
+                         WorkflowRequest.RequestType.BORROW,
+                         WorkflowRequest.RequestType.ISSUE,
+                     ],
+                     application_date__gte=start_date,
+                 )
+                 .values('applicant__profile__department__name')
+                 .annotate(n=Count('id'))
+                 .order_by('-n'))
+    for row in dept_rows:
+        writer.writerow([
+            row['applicant__profile__department__name'] or '未分配部门',
+            row['n'],
+        ])
+
+    # 月度趋势
+    writer.writerow([])
+    writer.writerow(['月份', '出入库笔数'])
+    from django.db.models.functions import TruncMonth
+
+    for row in (InventoryTransaction.objects
+                .filter(business_date__gte=today - timedelta(days=180))
+                .annotate(m=TruncMonth('business_date'))
+                .values('m').annotate(n=Count('id')).order_by('m')):
+        writer.writerow([row['m'].strftime('%Y-%m'), row['n']])
+
+    return response
 
 
 @role_required(can_view_reports, message='当前账号没有报表查看权限，如需开通请联系系统管理员。')

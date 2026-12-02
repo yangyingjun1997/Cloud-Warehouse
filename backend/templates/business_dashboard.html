@@ -10,6 +10,8 @@
     <p class="page-copy">{{ start_date|date:'Y-m-d' }} 至 {{ end_date|date:'Y-m-d' }}，共 {{ period_days }} 天</p>
   </div>
   <div class="page-actions">
+    <a class="button button-secondary"
+       href="{% url 'business_dashboard_export' %}?period={{ period }}">导出 CSV</a>
     <a class="period-tab{% if period == '30' %} is-active{% endif %}"
        href="?period=30">近 30 天</a>
     <a class="period-tab{% if period == '90' %} is-active{% endif %}"
@@ -39,6 +41,14 @@
     <p class="biz-label">资产周转率</p>
     <p class="biz-value">{{ turnover }}<small>次</small></p>
     <p class="biz-note">期间 {{ out_count }} 次出库 / {{ total_assets }} 件资产</p>
+    {% if out_delta %}
+    <p class="biz-delta is-{{ out_direction }}">
+      较上期 {% if out_direction == 'up' %}↑{% elif out_direction == 'down' %}↓{% else %}—{% endif %} {{ out_delta }}%
+      <span class="biz-delta-prev">（上期 {{ prev_out_count }} 次）</span>
+    </p>
+    {% else %}
+    <p class="biz-delta is-flat">上期无出库记录（{{ prev_out_count }} 次）</p>
+    {% endif %}
     <p class="biz-hint">每件资产在期间被使用的平均次数</p>
   </article>
 
