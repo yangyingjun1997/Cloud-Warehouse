@@ -1856,9 +1856,13 @@ def warehouse_management(request):
     location_id = _normalized_uuid(location_text)
     item_type_id = _normalized_uuid(item_type_text)
     tab = request.GET.get('tab', 'assets')
-    asset_view = request.GET.get('view', 'assets').strip()
-    if asset_view not in {'assets', 'types'}:
-        asset_view = 'assets'
+    # 视图模式（2026-12-02 重做）
+    #   list  = 平铺明细（默认，仓管查东西最快）
+    #   group = 按物品类型分组，组内仍是明细
+    # 原来叫 assets/types，types 是统计表；现在 types 改为分组明细。
+    asset_view = request.GET.get('view', 'list').strip()
+    if asset_view not in {'list', 'group'}:
+        asset_view = 'list'
     # 类型汇总 -> 单件资产是一次性的钻取上下文。
     # 返回汇总页时清掉该上下文带来的 item_type，避免把明细筛选误留在汇总页。
     from_type_drilldown = request.GET.get('from_type') == '1'
@@ -1992,6 +1996,44 @@ def warehouse_management(request):
             'warehouse__name', 'location__code', 'asset_code', 'system_asset_no',
         )
     asset_page = Paginator(assets, page_size).get_page(request.GET.get('asset_page'))
+
+    # 分组视图数据（2026-12-02）
+    # 不只给统计数，还要给每个类型的明细行，这样组头可折叠、组内可操作。
+    # 注意：分组视图不分页（仓库场景下单个类型很少超过 100 件），
+    # 要分页就切回列表视图。
+    grouped_assets = []
+    if asset_view == 'group':
+        from collections import OrderedDict
+
+        # 按物品类型归集当前页的资产
+        buckets = OrderedDict()
+        for asset in asset_page:
+            key = asset.item_type_id
+            if key not in buckets:
+                buckets[key] = {
+                    'item_type': asset.item_type,
+                    'assets': [],
+                    'in_stock': 0,
+                    'unavailable': 0,
+                }
+            buckets[key]['assets'].append(asset)
+            if asset.status == Asset.Status.IN_STOCK:
+                buckets[key]['in_stock'] += 1
+            else:
+                buckets[key]['unavailable'] += 1
+
+        # 附带类型的编码与最低库存，供组头显示
+        type_ids = list(buckets.keys())
+        type_meta = {
+            obj.id: obj
+            for obj in ItemType.objects.filter(id__in=type_ids)
+        }
+        for key, bucket in buckets.items():
+            meta = type_meta.get(key)
+            bucket['code'] = meta.code if meta else ''
+            bucket['safety_stock'] = meta.safety_stock if meta else 0
+            bucket['total'] = len(bucket['assets'])
+            grouped_assets.append(bucket)
     stock_page = Paginator(stock_items, page_size).get_page(request.GET.get('stock_page'))
     filter_params = {
         'q': query,
@@ -2061,6 +2103,7 @@ def warehouse_management(request):
         'active_tab': tab if tab in {'assets', 'stock'} else 'assets',
         'asset_view': asset_view,
         'asset_type_groups': asset_type_groups,
+        'grouped_assets': grouped_assets,
         'warehouses': Warehouse.objects.filter(is_active=True).order_by('name'),
         'locations': Location.objects.filter(is_active=True).select_related('warehouse').order_by('warehouse__name', 'code'),
         'item_types': ItemType.objects.order_by('name'),
@@ -2085,7 +2128,7 @@ def warehouse_management(request):
         'quality_state_choices': Asset.QualityState.choices,
         'disposition_state_choices': Asset.DispositionState.choices,
         'asset_filter_query': urlencode({**filter_params, 'tab': 'assets'}),
-        'asset_type_filter_query': urlencode({**type_filter_params, 'tab': 'assets', 'view': 'types'}),
+        'asset_type_filter_query': urlencode({**type_filter_params, 'tab': 'assets', 'view': 'group'}),
         'asset_reset_filter_query': asset_reset_filter_query,
         'has_active_filters': has_active_filters,
         'stock_filter_query': urlencode({**filter_params, 'tab': 'stock'}),

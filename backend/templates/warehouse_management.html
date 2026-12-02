@@ -1,78 +1,285 @@
 {% extends "web_base.html" %}
 
 {% load static %}
-{% block title %}仓库管理 - 售后仓库管理系统{% endblock %}
-{% block crumb %}仓库管理{% endblock %}
+{% block title %}库存中心 - 售后仓库管理系统{% endblock %}
+{% block crumb %}库存中心{% endblock %}
 
 {% block content %}
-  <div class="management-page" id="management-page-root" data-pref-url="{% url 'list_preference_save' %}" data-csrf-token="{{ csrf_token }}">
-  <div class="page-heading management-heading">
-    <div><h1>仓库管理</h1></div>
+{% comment %}
+库存中心（2026-12-02 重做）
+
+设计目标（用户确认的方案 1 极简列表版）：
+  1. 删掉 4 个指标卡 —— 数字并入标题行，不占首屏
+  2. 搜索框常驻第一行，不折叠
+  3. 「资产 / 耗材」用 tab 区分，与全站一致
+  4. 两种视图可切换：
+       list  = 平铺明细（默认）
+       group = 按物品类型分组的明细，组头可折叠
+  5. 表格列：名称 / 资产编码 / SN / 状态 / 位置 / 持有人
+     删掉 system_asset_no（内部永久编号，仓管和财务不看）
+  6. 新增物品移到右上角
+  7. 底部浮动批量操作条，勾选后才出现
+
+为什么要重做：
+  旧版首屏是 4 个指标卡 + 折叠筛选 + 一个大按钮切换，
+  表格在第三屏才出现。仓管每天来 5 次查东西，
+  每次都要往下翻，效率低。
+
+  另一个问题：旧版「按类型汇总」是 9 列统计表，
+  「按单件资产」是明细表，两者割裂。
+  新设计把统计信息压进分组头，明细统一，一个页面两种看法。
+{% endcomment %}
+
+<div class="management-page" id="management-page-root"
+     data-pref-url="{% url 'list_preference_save' %}"
+     data-csrf-token="{{ csrf_token }}">
+
+  {# ── 标题区：数字并入副标题，不占空间 ── #}
+  <div class="page-heading">
+    <div>
+      <h1>库存中心</h1>
+      <p class="page-copy">
+        共 {{ asset_count }} 件资产 · {{ stock_item_count }} 种耗材配件
+        {% if low_stock_count %} · {{ low_stock_count }} 项需要补货{% endif %}
+      </p>
+    </div>
+    <div class="page-actions">
+      <a class="button button-primary"
+         href="{% url 'warehouse_item_create' %}">新增物品</a>
+    </div>
   </div>
 
-  {# 工具入口与概览默认收起：台账才是本页主体，先把屏幕让给数据。 #}
-    <section class="metric-grid management-metrics" aria-label="仓库管理概览">
-      <a class="metric metric-link" href="?{{ asset_filter_query }}" title="保持当前筛选，切换到资产台账"><div class="metric-label">{% if has_active_filter %}筛选结果资产{% else %}资产总数{% endif %}</div><div class="metric-value">{{ asset_count }}</div><div class="metric-note">逐件编号并独立追溯</div></a>
-      <a class="metric metric-link" href="?{{ stock_filter_query }}" title="保持当前筛选，切换到耗材配件"><div class="metric-label">{% if has_active_filter %}筛选结果耗材{% else %}耗材总数{% endif %}</div><div class="metric-value">{{ stock_item_count }}</div><div class="metric-note">按数量管理的耗材与配件</div></a>
-      <a class="metric metric-link warning-metric" href="{% if user_can_manage_inventory %}{% url 'replenishment_suggestions' %}{% else %}{% url 'low_stock_alerts' %}{% endif %}"><div class="metric-label">需要补货</div><div class="metric-value">{{ low_stock_count }}</div><div class="metric-note">打开缺口{% if user_can_manage_inventory %}和补货建议{% endif %}</div></a>
-      <a class="metric metric-link" href="{% url 'inventory_check_list' %}"><div class="metric-label">库存盘点</div><div class="metric-value">盘</div><div class="metric-note">创建或继续盘点任务</div></a>
-    </section>
-
-
-  {# 检索框常驻一行，其余筛选条件收进下拉面板，点开才占版面。 #}
-  <form method="get" class="management-bar">
+  {# ── 搜索栏：常驻一行 ── #}
+  <form method="get" class="management-bar mt-14">
     <input type="hidden" name="tab" value="{{ active_tab }}">
+    <input type="hidden" name="view" value="{{ asset_view }}">
     <input type="hidden" name="page_size" value="{{ page_size }}">
-    <input id="management-query" name="q" class="management-search" value="{{ query }}" placeholder="搜索编码、SN、名称或别名；支持扫码枪扫码定位，支持 ! &amp; | ()" aria-label="搜索">
+    <input id="management-query" name="q" class="management-search"
+           value="{{ query }}"
+           placeholder="搜索编码、SN、名称或位置；支持扫码枪"
+           aria-label="搜索">
     <button class="button button-primary" type="submit">搜索</button>
-    {% if has_active_filters %}<a class="button button-secondary" href="?{{ asset_reset_filter_query }}" title="清空搜索词和全部筛选条件，回到当前视图的初始列表">清空</a>{% else %}<span class="button button-secondary is-disabled" aria-disabled="true" title="当前没有筛选条件">清空</span>{% endif %}
-    {% if active_tab == 'assets' %}<a class="button button-secondary" href="{% url 'warehouse_asset_export' %}?{{ asset_filter_query }}" title="按当前筛选条件导出资产台账 CSV">导出 CSV</a>{% if global_can_print_asset_labels %}<a class="button button-secondary" href="{% url 'warehouse_qr_labels' %}?all_filtered=1&amp;{{ asset_filter_query }}" title="按当前筛选条件打印全部资产的二维码标签（跨页，单次上限 500 张）">打印全部标签</a>{% endif %}{% endif %}
+    {% if has_active_filters %}
+    <a class="button button-secondary" href="?{{ asset_reset_filter_query }}">重置</a>
+    {% endif %}
     <details class="management-advanced">
-      <summary>高级筛选 · 状态 / 位置 / 质量{% if advanced_count %}<span class="filter-badge">{{ advanced_count }}</span>{% endif %}</summary>
+      <summary>高级筛选{% if advanced_count %}<span class="filter-badge">{{ advanced_count }}</span>{% endif %}</summary>
       <div class="management-advanced-body">
         <p class="text-muted text-12 mb-10">以下条件与上方搜索同时生效。</p>
         <div class="form-field"><label for="management-status">综合状态</label><select id="management-status" name="status"><option value="">全部状态</option><optgroup label="常用">{% for value, label in status_choice_groups.0 %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% if status_choice_groups.1 %}<optgroup label="更多">{% for value, label in status_choice_groups.1 %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endif %}</select></div>
-        <div class="form-field"><label for="management-location-state">实物位置</label><select id="management-location-state" name="location_state"><option value="">全部位置</option><optgroup label="常用">{% for value, label in location_choice_groups.0 %}<option value="{{ value }}" {% if selected_location_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% if location_choice_groups.1 %}<optgroup label="更多">{% for value, label in location_choice_groups.1 %}<option value="{{ value }}" {% if selected_location_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endif %}</select></div>
-        <div class="form-field"><label for="management-availability-state">可用性</label><select id="management-availability-state" name="availability_state"><option value="">全部可用性</option><optgroup label="常用">{% for value, label in availability_choice_groups.0 %}<option value="{{ value }}" {% if selected_availability_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% if availability_choice_groups.1 %}<optgroup label="更多">{% for value, label in availability_choice_groups.1 %}<option value="{{ value }}" {% if selected_availability_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endif %}</select></div>
-        <div class="form-field"><label for="management-quality-state">质量状态</label><select id="management-quality-state" name="quality_state"><option value="">全部质量</option><optgroup label="常用">{% for value, label in quality_choice_groups.0 %}<option value="{{ value }}" {% if selected_quality_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% if quality_choice_groups.1 %}<optgroup label="更多">{% for value, label in quality_choice_groups.1 %}<option value="{{ value }}" {% if selected_quality_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endif %}</select></div>
-        <div class="form-field"><label for="management-disposition-state">处置状态</label><select id="management-disposition-state" name="disposition_state"><option value="">全部处置</option><optgroup label="常用">{% for value, label in disposition_choice_groups.0 %}<option value="{{ value }}" {% if selected_disposition_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% if disposition_choice_groups.1 %}<optgroup label="更多">{% for value, label in disposition_choice_groups.1 %}<option value="{{ value }}" {% if selected_disposition_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endif %}</select></div>
-        <div class="form-field"><label for="management-warehouse">仓库</label><select id="management-warehouse" name="warehouse"><option value="">全部仓库</option>{% for warehouse in warehouses %}<option value="{{ warehouse.id }}" {% if selected_warehouse == warehouse.id|stringformat:'s' %}selected{% endif %}>{{ warehouse.name }}</option>{% endfor %}</select></div>
-        <div class="form-field"><label for="management-location">库位</label><select id="management-location" name="location"><option value="">全部库位</option>{% for location in locations %}<option value="{{ location.id }}" data-warehouse="{{ location.warehouse_id }}" {% if selected_location == location.id|stringformat:'s' %}selected{% endif %}>{{ location.warehouse.name }} / {{ location.code }} {{ location.name }}</option>{% endfor %}</select></div>
+        <div class="form-field"><label for="management-location-state">实物位置</label><select id="management-location-state" name="location_state"><option value="">全部</option>{% for value, label in location_choice_groups.0 %}<option value="{{ value }}" {% if selected_location_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}{% if location_choice_groups.1 %}{% for value, label in location_choice_groups.1 %}<option value="{{ value }}" {% if selected_location_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}{% endif %}</select></div>
+        <div class="form-field"><label for="management-availability">可用性</label><select id="management-availability" name="availability_state"><option value="">全部</option>{% for value, label in availability_choice_groups.0 %}<option value="{{ value }}" {% if selected_availability_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="form-field"><label for="management-quality">质量状态</label><select id="management-quality" name="quality_state"><option value="">全部</option>{% for value, label in quality_choice_groups.0 %}<option value="{{ value }}" {% if selected_quality_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="form-field"><label for="management-disposition">处置状态</label><select id="management-disposition" name="disposition_state"><option value="">全部</option>{% for value, label in disposition_choice_groups.0 %}<option value="{{ value }}" {% if selected_disposition_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="form-field"><label for="management-warehouse-filter">仓库</label><select id="management-warehouse-filter" name="warehouse"><option value="">全部仓库</option>{% for warehouse in warehouses %}<option value="{{ warehouse.id }}" {% if selected_warehouse == warehouse.id|stringformat:'s' %}selected{% endif %}>{{ warehouse.name }}</option>{% endfor %}</select></div>
+        <div class="form-field"><label for="management-location-filter">库位</label><select id="management-location-filter" name="location"><option value="">全部库位</option>{% for location in locations %}<option value="{{ location.id }}" {% if selected_location == location.id|stringformat:'s' %}selected{% endif %}>{{ location.warehouse.name }} / {{ location.code }}</option>{% endfor %}</select></div>
         <div class="form-field"><label for="management-item-type">物品类型</label><select id="management-item-type" name="item_type"><option value="">全部类型</option>{% for item_type in item_types %}<option value="{{ item_type.id }}" {% if selected_item_type == item_type.id|stringformat:'s' %}selected{% endif %}>{{ item_type.name }}</option>{% endfor %}</select></div>
-        <div class="form-field"><label for="management-page-size-filter">每页</label><select id="management-page-size-filter" name="page_size"><option value="50" {% if page_size == 50 %}selected{% endif %}>50 条</option><option value="100" {% if page_size == 100 %}selected{% endif %}>100 条</option><option value="200" {% if page_size == 200 %}selected{% endif %}>200 条</option></select></div>
-        <div class="management-advanced-actions">
-          <button class="button button-secondary" type="submit">应用筛选</button>
-        </div>
+        <div class="form-actions"><button class="button button-primary" type="submit">应用筛选</button></div>
       </div>
     </details>
   </form>
 
-  <div class="management-tabs" role="tablist"><a class="management-tab {% if active_tab == 'assets' %}active{% endif %}" href="?{{ asset_type_filter_query }}">资产台账 <span>{{ asset_count }}</span></a><a class="management-tab {% if active_tab == 'stock' %}active{% endif %}" href="?{{ stock_filter_query }}">耗材配件 <span>{{ stock_item_count }}</span></a></div>
-
-  {% if active_tab == 'assets' %}
-    <div class="view-switch" role="tablist" aria-label="资产台账显示模式"><a class="button {% if asset_view == 'types' %}button-primary{% else %}button-secondary{% endif %}" href="?{{ asset_type_filter_query }}">按物品类型汇总</a><a class="button {% if asset_view == 'assets' %}button-primary{% else %}button-secondary{% endif %}" href="?{{ asset_filter_query }}&amp;view=assets">按单件资产</a></div>
-    {% if asset_view == 'types' %}
-    <section class="panel table-panel management-table"><div class="panel-head"><h2>资产类型汇总</h2><span>历史指标为库存流水统计，不代表历史时点库存快照</span></div><div class="table-scroll"><table class="data-table"><thead><tr><th>物品类型</th><th>总资产</th><th>当前在库</th><th>可用库存</th><th>有效预占</th><th>维修中</th><th>终态</th><th>最低库存</th><th>历史动作数</th><th>库存状态</th><th></th></tr></thead><tbody>{% for item_type in asset_type_groups %}<tr class="row-clickable" data-row-href="?{{ asset_filter_query }}&amp;view=assets&amp;from_type=1&amp;item_type={{ item_type.id }}" title="查看该类型下的单件资产"><td><strong>{{ item_type.name }}</strong><div class="queue-meta code">{{ item_type.code }}</div></td><td>{{ item_type.total_count }}</td><td>{{ item_type.in_stock_count }}</td><td>{{ item_type.available_count }}</td><td>{{ item_type.reserved_count }}</td><td>{{ item_type.maintenance_count }}</td><td>{{ item_type.terminal_count }}</td><td>{{ item_type.safety_stock }}</td><td>{{ item_type.history_action_count }}{% if item_type.last_activity_at %}<div class="queue-meta">最近 {{ item_type.last_activity_at|date:'Y-m-d H:i' }}</div>{% endif %}</td><td><span class="tag {% if item_type.stock_state == '低于安全库存' %}warning{% else %}in_stock{% endif %}">{{ item_type.stock_state }}</span></td><td class="cell-action"><a class="table-action" href="?{{ asset_filter_query }}&amp;view=assets&amp;from_type=1&amp;item_type={{ item_type.id }}">查看单件</a></td></tr>{% empty %}<tr><td colspan="11"><div class="empty-state">没有匹配的单件资产类型</div></td></tr>{% endfor %}</tbody></table></div></section>
-    {% else %}
-    <form method="post" action="{% url 'warehouse_qr_labels' %}" class="panel table-panel management-table">{% csrf_token %}<div class="panel-head"><h2>资产台账</h2><span>共 {{ asset_count }} 条，第 {{ assets.number }} / {{ assets.paginator.num_pages }} 页{% if sort %} · 按{{ sort_label }}{{ dir|yesno:"升序,降序" }}<a class="sort-reset" href="?{{ asset_reset_sort_url }}">还原初始顺序</a>{% endif %}</span><div class="print-actions"><span class="print-count" data-print-count>已选 0 项</span><button class="button button-primary print-main" type="submit" name="preview" value="1" data-print-submit disabled><span class="print-main-icon">&#128424;</span> 打印预览</button></div></div><div class="table-scroll"><table class="data-table"><thead><tr><th><input id="asset-select-all" type="checkbox" aria-label="全选" data-action="select-all-assets"></th><th><a class="sort-link{% if sort == 'code' %} active{% endif %}" href="?{{ asset_sort_links.code }}" title="点击切换升序 / 降序 / 还原">资产编码{% if sort == 'code' %}<span class="sort-arrow">{% if dir == 'desc' %}↓{% else %}↑{% endif %}</span>{% endif %}</a></th><th><a class="sort-link{% if sort == 'name' %} active{% endif %}" href="?{{ asset_sort_links.name }}" title="点击切换升序 / 降序 / 还原">资产名称{% if sort == 'name' %}<span class="sort-arrow">{% if dir == 'desc' %}↓{% else %}↑{% endif %}</span>{% endif %}</a></th><th><a class="sort-link{% if sort == 'sn' %} active{% endif %}" href="?{{ asset_sort_links.sn }}" title="点击切换升序 / 降序 / 还原">生产厂家 SN{% if sort == 'sn' %}<span class="sort-arrow">{% if dir == 'desc' %}↓{% else %}↑{% endif %}</span>{% endif %}</a></th><th><a class="sort-link{% if sort == 'item_type' %} active{% endif %}" href="?{{ asset_sort_links.item_type }}" title="点击切换升序 / 降序 / 还原">物品类型{% if sort == 'item_type' %}<span class="sort-arrow">{% if dir == 'desc' %}↓{% else %}↑{% endif %}</span>{% endif %}</a></th><th><a class="sort-link{% if sort == 'status' %} active{% endif %}" href="?{{ asset_sort_links.status }}" title="点击切换升序 / 降序 / 还原">状态{% if sort == 'status' %}<span class="sort-arrow">{% if dir == 'desc' %}↓{% else %}↑{% endif %}</span>{% endif %}</a></th><th><a class="sort-link{% if sort == 'warehouse' %} active{% endif %}" href="?{{ asset_sort_links.warehouse }}" title="点击切换升序 / 降序 / 还原">仓库 / 库位{% if sort == 'warehouse' %}<span class="sort-arrow">{% if dir == 'desc' %}↓{% else %}↑{% endif %}</span>{% endif %}</a></th><th class="code-col-muted"><a class="sort-link{% if sort == 'system' %} active{% endif %}" href="?{{ asset_sort_links.system }}" title="点击切换升序 / 降序 / 还原">系统编号{% if sort == 'system' %}<span class="sort-arrow">{% if dir == 'desc' %}↓{% else %}↑{% endif %}</span>{% endif %}</a></th><th></th></tr></thead><tbody>{% for asset in assets %}<tr class="row-clickable" data-row-href="{% url 'warehouse_asset_edit' asset.id %}?next={{ asset_return_query|urlencode }}" title="点击查看详情">
-      <td class="cell-select"><input class="asset-selector" type="checkbox" name="asset_ids" value="{{ asset.id }}" aria-label="选择 {{ asset.name }}"></td>
-      <td class="code">{% if asset.asset_code %}{{ asset.asset_code }}{% else %}<span class="tag pending">暂未赋码</span>{% endif %}</td><td><strong>{{ asset.name }}</strong>{% if asset.model %}<div class="queue-meta">{{ asset.manufacturer }} {{ asset.model }}</div>{% endif %}</td><td class="code">{{ asset.serial_number|default:'-' }}</td><td>{{ asset.item_type.name }}</td><td><span class="tag {{ asset.status }}">{{ asset.get_status_display }}</span><div class="queue-meta">{{ asset.get_location_state_display }} · {{ asset.get_availability_state_display }} · {{ asset.get_quality_state_display }}</div></td><td>{{ asset.warehouse.name|default:'未入库' }}{% if asset.location %}<div class="queue-meta">{{ asset.location.code }}</div>{% endif %}</td><td class="code code-col-muted">{{ asset.system_asset_no }}</td><td class="cell-action"><a class="table-action" href="{% url 'warehouse_asset_edit' asset.id %}?next={{ asset_return_query|urlencode }}">{% if user_is_system_admin %}查看 / 编辑{% else %}查看{% endif %}</a></td></tr>{% empty %}<tr><td colspan="9"><div class="empty-state">没有匹配的资产</div></td></tr>{% endfor %}</tbody></table></div>{% if assets.paginator.num_pages > 1 %}<div class="form-actions"><a class="button button-secondary" {% if assets.has_previous %}href="?{{ asset_filter_query }}&amp;asset_page={{ assets.previous_page_number }}"{% else %}aria-disabled="true"{% endif %}>上一页</a><span>第 {{ assets.number }} / {{ assets.paginator.num_pages }} 页</span><a class="button button-secondary" {% if assets.has_next %}href="?{{ asset_filter_query }}&amp;asset_page={{ assets.next_page_number }}"{% else %}aria-disabled="true"{% endif %}>下一页</a></div>{% endif %}</form>
+  {# ── tab 行：资产/耗材 + 视图切换 ── #}
+  <div class="warehouse-toolbar">
+    <div class="management-tabs" role="tablist">
+      <a class="management-tab {% if active_tab == 'assets' %}active{% endif %}"
+         href="?tab=assets{% if query %}&q={{ query|urlencode }}{% endif %}">资产</a>
+      <a class="management-tab {% if active_tab == 'stock' %}active{% endif %}"
+         href="?tab=stock{% if query %}&q={{ query|urlencode }}{% endif %}">耗材</a>
+    </div>
+    {% if active_tab == 'assets' %}
+    <div class="warehouse-toolbar-actions">
+      {% if global_can_print_asset_labels %}
+      <a class="button button-secondary"
+         href="{% url 'warehouse_qr_labels' %}?all_filtered=1&amp;{{ asset_filter_query }}"
+         title="按当前筛选打印全部资产标签">打印全部标签</a>
+      {% endif %}
+      <a class="button button-secondary"
+         href="{% url 'warehouse_asset_export' %}?{{ asset_filter_query }}">导出 CSV</a>
+    </div>
+    <div class="view-switch" role="group" aria-label="显示方式">
+      <a class="view-switch-btn {% if asset_view == 'list' %}is-active{% endif %}"
+         href="?tab=assets&view=list{% if query %}&q={{ query|urlencode }}{% endif %}"
+         title="平铺列表">内容列表</a>
+      <a class="view-switch-btn {% if asset_view == 'group' %}is-active{% endif %}"
+         href="?tab=assets&view=group{% if query %}&q={{ query|urlencode }}{% endif %}"
+         title="按物品类型分组">按类型分组</a>
+    </div>
     {% endif %}
+  </div>
+
+  {# ══════════ 资产 tab ══════════ #}
+  {% if active_tab == 'assets' %}
+
+    {% if asset_view == 'group' %}
+      {# ── 分组视图：按物品类型折叠，组内是明细 ── #}
+      {% for group in grouped_assets %}
+      <details class="asset-group" open>
+        <summary class="asset-group-head">
+          <span class="asset-group-name">
+            {{ group.item_type.name }}
+            {% if group.code %}<code>{{ group.code }}</code>{% endif %}
+          </span>
+          <span class="asset-group-count">{{ group.total }} 件</span>
+          <span class="asset-group-stats">
+            在库 {{ group.in_stock }}
+            {% if group.unavailable %}· 不在库 {{ group.unavailable }}{% endif %}
+            {% if group.safety_stock %}· 最低 {{ group.safety_stock }}{% endif %}
+          </span>
+        </summary>
+        <div class="table-scroll">
+          <table class="data-table asset-table">
+            <thead>
+              <tr>
+                <th class="cell-select"></th>
+                <th>名称</th>
+                <th>资产编码</th>
+                <th>SN</th>
+                <th>状态</th>
+                <th>位置</th>
+                <th>持有人</th>
+                <th class="cell-action">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for asset in group.assets %}
+              <tr>
+                <td class="cell-select"><input class="asset-selector" type="checkbox" name="asset_ids" value="{{ asset.id }}" aria-label="选择 {{ asset.name }}"></td>
+                <td>
+                  <strong>{{ asset.name }}</strong>
+                  {% if asset.model %}<small class="cell-sub">{{ asset.manufacturer }} {{ asset.model }}</small>{% endif %}
+                </td>
+                <td class="code">{% if asset.asset_code %}{{ asset.asset_code }}{% else %}<span class="tag pending">暂未赋码</span>{% endif %}</td>
+                <td class="code">{{ asset.serial_number|default:'—' }}</td>
+                <td><span class="tag {{ asset.status }}">{{ asset.get_status_display }}</span></td>
+                <td>{{ asset.warehouse.name|default:'未入库' }}{% if asset.location %} / {{ asset.location.code }}{% endif %}</td>
+                <td>{% if asset.current_holder %}{{ asset.current_holder.get_full_name|default:asset.current_holder.username }}{% elif asset.external_holder_name %}{{ asset.external_holder_name }}{% else %}—{% endif %}</td>
+                <td class="cell-action"><a href="{% url 'warehouse_asset_edit' asset.id %}?next={{ request.get_full_path|urlencode }}">{% if user_is_system_admin %}查看 / 编辑{% else %}查看{% endif %}</a></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      {% empty %}
+      <section class="panel mt-14">
+        <div class="empty-state">
+          <p>没有匹配的资产。</p>
+          <p class="text-muted text-12">试试清空搜索或筛选条件。</p>
+        </div>
+      </section>
+      {% endfor %}
+
+    {% else %}
+      {# ── 列表视图：平铺明细 ── #}
+      <form method="post" action="{% url 'warehouse_qr_labels' %}" class="mt-14">
+        {% csrf_token %}
+        <section class="panel table-panel">
+          <div class="table-scroll">
+            <table class="data-table asset-table">
+              <thead>
+                <tr>
+                  <th class="cell-select"><input type="checkbox" id="select-all-assets" aria-label="全选当前页"></th>
+                  <th>名称</th>
+                  <th>资产编码</th>
+                  <th>SN</th>
+                  <th>状态</th>
+                  <th>位置</th>
+                  <th>持有人</th>
+                  <th class="cell-action">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for asset in assets %}
+                <tr>
+                  <td class="cell-select"><input class="asset-selector" type="checkbox" name="asset_ids" value="{{ asset.id }}" aria-label="选择 {{ asset.name }}"></td>
+                  <td>
+                    <strong>{{ asset.name }}</strong>
+                    {% if asset.model %}<small class="cell-sub">{{ asset.manufacturer }} {{ asset.model }}</small>{% endif %}
+                  </td>
+                  <td class="code">{% if asset.asset_code %}{{ asset.asset_code }}{% else %}<span class="tag pending">暂未赋码</span>{% endif %}</td>
+                  <td class="code">{{ asset.serial_number|default:'—' }}</td>
+                  <td><span class="tag {{ asset.status }}">{{ asset.get_status_display }}</span></td>
+                  <td>{{ asset.warehouse.name|default:'未入库' }}{% if asset.location %} / {{ asset.location.code }}{% endif %}</td>
+                  <td>{% if asset.current_holder %}{{ asset.current_holder.get_full_name|default:asset.current_holder.username }}{% elif asset.external_holder_name %}{{ asset.external_holder_name }}{% else %}—{% endif %}</td>
+                  <td class="cell-action"><a href="{% url 'warehouse_asset_edit' asset.id %}?next={{ request.get_full_path|urlencode }}">{% if user_is_system_admin %}查看 / 编辑{% else %}查看{% endif %}</a></td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="8">
+                    <div class="empty-state">
+                      <p>没有匹配的资产。</p>
+                      <p class="text-muted text-12">试试清空搜索或筛选条件。</p>
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {# 分页 #}
+        {% if assets.paginator.num_pages > 1 %}
+        <nav class="pagination mt-14" aria-label="分页">
+          {% if assets.has_previous %}
+          <a class="button button-secondary" href="?tab=assets&view=list&asset_page={{ assets.previous_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}">上一页</a>
+          {% endif %}
+          <span class="pagination-info">第 {{ assets.number }} / {{ assets.paginator.num_pages }} 页，共 {{ assets.paginator.count }} 条</span>
+          {% if assets.has_next %}
+          <a class="button button-secondary" href="?tab=assets&view=list&asset_page={{ assets.next_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}">下一页</a>
+          {% endif %}
+        </nav>
+        {% endif %}
+
+        {# 浮动批量操作条：勾选后才显示 #}
+        <div class="bulk-bar" id="bulk-bar" hidden>
+          <span class="bulk-bar-count">已选 <strong id="bulk-count">0</strong> 项</span>
+          <button class="button button-primary" type="submit">打印标签</button>
+          <a class="button button-secondary"
+             href="{% url 'warehouse_asset_export' %}?{{ asset_filter_query }}">导出 CSV</a>
+          <button class="button button-secondary" type="button" id="bulk-clear">取消选择</button>
+        </div>
+      </form>
+    {% endif %}
+
+  {# ══════════ 耗材 tab ══════════ #}
   {% else %}
-    <section class="panel table-panel management-table"><div class="panel-head"><h2>耗材配件</h2><span>共 {{ stock_item_count }} 条，第 {{ stock_items.number }} / {{ stock_items.paginator.num_pages }} 页</span></div><div class="table-scroll"><table class="data-table"><thead><tr><th>物料编码</th><th>物料名称</th><th>物品类型</th><th>当前库存</th><th>最低库存提醒值</th><th>仓库 / 库位</th><th></th></tr></thead><tbody>{% for stock_item in stock_items %}<tr class="row-clickable" data-row-href="{% url 'warehouse_stock_item_edit' stock_item.id %}" title="点击查看详情"><td class="code">{{ stock_item.code }}</td><td><strong>{{ stock_item.name }}</strong>{% if stock_item.supplier %}<div class="queue-meta">{{ stock_item.supplier }}</div>{% endif %}</td><td>{{ stock_item.item_type.name|default:'未分类' }}</td><td><span class="stock-quantity {% if stock_item.safety_stock and stock_item.quantity <= stock_item.safety_stock %}low{% endif %}">{{ stock_item.quantity }} {{ stock_item.unit }}</span></td><td>{{ stock_item.safety_stock }} {{ stock_item.unit }}</td><td>{{ stock_item.warehouse.name|default:'未入库' }}{% if stock_item.location %}<div class="queue-meta">{{ stock_item.location.code }}</div>{% endif %}</td><td class="cell-action"><a class="table-action" href="{% url 'warehouse_stock_item_edit' stock_item.id %}">查看 / 编辑</a></td></tr>{% empty %}<tr><td colspan="7"><div class="empty-state">没有匹配的耗材配件</div></td></tr>{% endfor %}</tbody></table></div>{% if stock_items.paginator.num_pages > 1 %}<div class="form-actions"><a class="button button-secondary" {% if stock_items.has_previous %}href="?tab=stock&q={{ query|urlencode }}&warehouse={{ selected_warehouse }}&item_type={{ selected_item_type }}&page_size={{ page_size }}&stock_page={{ stock_items.previous_page_number }}"{% else %}aria-disabled="true"{% endif %}>上一页</a><span>第 {{ stock_items.number }} / {{ stock_items.paginator.num_pages }} 页</span><a class="button button-secondary" {% if stock_items.has_next %}href="?tab=stock&q={{ query|urlencode }}&warehouse={{ selected_warehouse }}&item_type={{ selected_item_type }}&page_size={{ page_size }}&stock_page={{ stock_items.next_page_number }}"{% else %}aria-disabled="true"{% endif %}>下一页</a></div>{% endif %}</section>
+    <section class="panel table-panel mt-14">
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>物料编码</th>
+              <th>物料名称</th>
+              <th>物品类型</th>
+              <th>当前库存</th>
+              <th>最低库存提醒值</th>
+              <th>仓库 / 库位</th>
+              <th class="cell-action">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in stock_items %}
+            <tr>
+              <td class="code">{{ item.code }}</td>
+              <td><strong>{{ item.name }}</strong></td>
+              <td>{{ item.item_type.name }}</td>
+              <td>{{ item.quantity }} {{ item.unit }}</td>
+              <td>{{ item.safety_stock }}</td>
+              <td>{{ item.warehouse.name|default:'未定位' }}{% if item.location %} / {{ item.location.code }}{% endif %}</td>
+              <td class="cell-action"><a href="{% url 'warehouse_stock_item_edit' item.id %}">查看 / 编辑</a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7"><div class="empty-state">没有匹配的耗材配件。</div></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
   {% endif %}
 
-  <script src="{% static 'warehouse/warehouse-management.js' %}" defer></script>
-  </div>
-  {% comment %}
-    新增物品（2026-12-02）
-    用户要求：底部「基础资料维护」全部删除，
-    仓库与库位、物品类型、业务基础资料等一律从「系统配置」进入。
-    这里只保留「新增物品」这一个真正的高频操作。
-  {% endcomment %}
-  <div class="management-quick-add">
-    <a class="button button-primary"
-       href="{% url 'warehouse_item_create' %}">新增物品</a>
-  </div>
+</div>
 
+<script src="{% static 'warehouse/warehouse-management.js' %}" defer></script>
 {% endblock %}

@@ -2521,3 +2521,205 @@ details .panel + .panel {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
+
+
+/* ══ 库存中心重做（2026-12-02）════════════════════════════════════════
+
+  设计：极简列表版
+    - 顶部数字并入副标题，不占首屏
+    - tab 行 + 视图切换同一行
+    - 表格 6 个数据列：名称/资产编码/SN/状态/位置/持有人
+    - 分组视图用 details 折叠
+    - 浮动批量操作条
+*/
+
+/* tab 行与视图切换同一水平线 */
+.warehouse-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.warehouse-toolbar .management-tabs {
+  margin: 0;
+}
+
+/* 视图切换：小尺寸文字按钮，不抢视觉焦点 */
+.view-switch {
+  display: inline-flex;
+  padding: 2px;
+  background: #f0f4f4;
+  border-radius: 6px;
+  gap: 2px;
+}
+.view-switch-btn {
+  padding: 5px 12px;
+  font-size: 12px;
+  color: var(--muted);
+  text-decoration: none;
+  border-radius: 4px;
+  transition: background-color 140ms ease, color 140ms ease;
+  white-space: nowrap;
+}
+.view-switch-btn:hover {
+  color: var(--ink);
+}
+.view-switch-btn.is-active {
+  color: var(--ink);
+  font-weight: 600;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(23, 50, 57, .08);
+}
+
+/* 资产表格：信息密度优先 */
+.asset-table th,
+.asset-table td {
+  padding: 9px 12px;
+  vertical-align: middle;
+}
+.asset-table td strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+.cell-sub {
+  display: block;
+  margin-top: 1px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.cell-select {
+  width: 34px;
+  text-align: center;
+}
+.cell-action {
+  width: 92px;
+  text-align: right;
+  white-space: nowrap;
+}
+.cell-action a {
+  font-size: 12px;
+}
+
+/* 分组视图 */
+.asset-group {
+  margin-top: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.asset-group + .asset-group {
+  margin-top: 8px;
+}
+.asset-group-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  cursor: pointer;
+  list-style: none;
+  background: #fafcfc;
+  border-bottom: 1px solid transparent;
+  transition: background-color 140ms ease;
+  user-select: none;
+}
+.asset-group-head::-webkit-details-marker { display: none; }
+.asset-group-head:hover { background: #f4f9f8; }
+.asset-group[open] > .asset-group-head {
+  border-bottom-color: var(--line);
+}
+/* 折叠箭头：用 CSS 伪元素，避免额外标签 */
+.asset-group-head::before {
+  content: '▸';
+  color: var(--muted);
+  font-size: 11px;
+  transition: transform 160ms ease;
+}
+.asset-group[open] > .asset-group-head::before {
+  transform: rotate(90deg);
+}
+.asset-group-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.asset-group-name code {
+  margin-left: 6px;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--muted);
+  background: #eef3f2;
+  border-radius: 3px;
+}
+.asset-group-count {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.asset-group-stats {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 分组内的表格去掉重复边框 */
+.asset-group .table-scroll { border: none; }
+.asset-group .asset-table thead th {
+  background: #fbfdfd;
+  font-size: 11px;
+}
+
+/* 浮动批量操作条 */
+.bulk-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--nav);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(23, 50, 57, .22);
+  color: #fff;
+}
+.bulk-bar[hidden] { display: none; }
+.bulk-bar-count {
+  font-size: 12px;
+  color: #c7d6d5;
+  white-space: nowrap;
+}
+.bulk-bar-count strong {
+  color: #fff;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+/* 移动端让出底部导航栏 */
+@media (max-width: 760px) {
+  .bulk-bar {
+    bottom: 76px;
+    left: 12px;
+    right: 12px;
+    transform: none;
+    justify-content: space-between;
+  }
+}
+
+/* 分页 */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 12px;
+}
+.pagination-info {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
