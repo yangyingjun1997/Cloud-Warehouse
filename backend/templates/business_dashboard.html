@@ -57,6 +57,37 @@
   </article>
 </section>
 
+{% comment %}
+金额维度（2026-12-02）。
+甲方关心「库存占多少钱」。数据源为资产采购金额。
+{% endcomment %}
+<section class="biz-grid mt-14" aria-label="金额指标">
+  <article class="biz-card is-money">
+    <p class="biz-label">库存资产价值</p>
+    <p class="biz-value money">¥{{ stock_value|floatformat:0 }}<small></small></p>
+    <p class="biz-note">在库资产采购金额合计</p>
+  </article>
+
+  <article class="biz-card is-money">
+    <p class="biz-label">在用资产价值</p>
+    <p class="biz-value money">¥{{ in_use_value|floatformat:0 }}</p>
+    <p class="biz-note">借出 / 领用 / 维修中的资产，占总价值
+      {% if total_value %}{% widthratio in_use_value total_value 100 %}%{% else %}—{% endif %}</p>
+  </article>
+
+  <article class="biz-card is-money">
+    <p class="biz-label">期间出库价值</p>
+    <p class="biz-value money">¥{{ period_out_value|floatformat:0 }}</p>
+    <p class="biz-note">期间 {{ out_count }} 次出库动作的成本合计</p>
+  </article>
+
+  <article class="biz-card is-money">
+    <p class="biz-label">资产总价值</p>
+    <p class="biz-value money">¥{{ total_value|floatformat:0 }}</p>
+    <p class="biz-note">全部资产采购金额合计</p>
+  </article>
+</section>
+
 <section class="panel mt-14">
   <div class="panel-head">
     <h2>月度出入库趋势</h2>

@@ -4742,6 +4742,39 @@ def business_dashboard(request):
     idle_base = idle_candidates.count()
     idle_rate = round(idle_count / idle_base * 100) if idle_base else 0
 
+    # ── 4b. 金额维度（2026-12-02 新增）──
+    # 甲方关心「库存占多少钱」。
+    # 数据源：Asset.purchase_amount（采购金额）。
+    # 用 Decimal 避免浮点误差，模板里用 floatformat 格式化。
+    from decimal import Decimal
+
+    stock_value = Asset.objects.filter(
+        status=Asset.Status.IN_STOCK,
+        purchase_amount__isnull=False,
+    ).aggregate(total=Sum('purchase_amount'))['total'] or Decimal('0')
+
+    in_use_value = Asset.objects.filter(
+        status__in=[
+            Asset.Status.BORROWED,
+            Asset.Status.ISSUED,
+            Asset.Status.MAINTENANCE,
+            Asset.Status.REPAIRING,
+            Asset.Status.PENDING_OUT,
+        ],
+        purchase_amount__isnull=False,
+    ).aggregate(total=Sum('purchase_amount'))['total'] or Decimal('0')
+
+    # 期间出库的金额（按 InventoryTransaction.cost_amount）
+    period_out_value = InventoryTransaction.objects.filter(
+        action__in=OUT_ACTIONS,
+        business_date__gte=start_date,
+    ).aggregate(total=Sum('cost_amount'))['total'] or Decimal('0')
+
+    # 总资产价值（用于算「在用价值占比」）
+    total_value = Asset.objects.filter(
+        purchase_amount__isnull=False,
+    ).aggregate(total=Sum('purchase_amount'))['total'] or Decimal('0')
+
     # ── 5. 月度趋势（近 6 个月）──
     six_months_ago = today - timedelta(days=180)
     monthly = (InventoryTransaction.objects
@@ -4809,6 +4842,11 @@ def business_dashboard(request):
         # 指标 4
         'in_stock_total': in_stock_total,
         'idle_base': idle_base,
+        # 金额维度
+        'stock_value': stock_value,
+        'in_use_value': in_use_value,
+        'period_out_value': period_out_value,
+        'total_value': total_value,
         'idle_count': idle_count,
         'idle_rate': idle_rate,
         # 指标 5

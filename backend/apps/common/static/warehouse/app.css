@@ -2344,3 +2344,18 @@ details .panel + .panel {
   }
   .biz-bar-detail { display: none; }
 }
+
+
+/* 金额卡片（2026-12-02）
+   与其他指标卡区分：金额用青绿强调色，数字稍小避免溢出。
+   金额可能很大（如 168000），用 tabular-nums 对齐。 */
+.biz-card.is-money {
+  background: #fafcfc;
+  border-color: #d8e6e5;
+}
+.biz-value.money {
+  font-size: 24px;
+  color: var(--teal);
+  letter-spacing: -.02em;
+}
+.biz-value.money small { font-size: 12px; }

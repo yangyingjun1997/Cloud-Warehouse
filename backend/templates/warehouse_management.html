@@ -1,15 +1,23 @@
 {% extends "web_base.html" %}
 
+{% load static %}
 {% block title %}仓库管理 - 售后仓库管理系统{% endblock %}
 {% block crumb %}仓库管理{% endblock %}
 
 {% block content %}
-  <div class="management-page">
+  <div class="management-page" id="management-page-root" data-pref-url="{% url 'list_preference_save' %}" data-csrf-token="{{ csrf_token }}">
   <div class="page-heading management-heading">
     <div><h1>仓库管理</h1></div>
   </div>
 
   {# 工具入口与概览默认收起：台账才是本页主体，先把屏幕让给数据。 #}
+    <section class="metric-grid management-metrics" aria-label="仓库管理概览">
+      <a class="metric metric-link" href="?{{ asset_filter_query }}" title="保持当前筛选，切换到资产台账"><div class="metric-label">{% if has_active_filter %}筛选结果资产{% else %}资产总数{% endif %}</div><div class="metric-value">{{ asset_count }}</div><div class="metric-note">逐件编号并独立追溯</div></a>
+      <a class="metric metric-link" href="?{{ stock_filter_query }}" title="保持当前筛选，切换到耗材配件"><div class="metric-label">{% if has_active_filter %}筛选结果耗材{% else %}耗材总数{% endif %}</div><div class="metric-value">{{ stock_item_count }}</div><div class="metric-note">按数量管理的耗材与配件</div></a>
+      <a class="metric metric-link warning-metric" href="{% if user_can_manage_inventory %}{% url 'replenishment_suggestions' %}{% else %}{% url 'low_stock_alerts' %}{% endif %}"><div class="metric-label">需要补货</div><div class="metric-value">{{ low_stock_count }}</div><div class="metric-note">打开缺口{% if user_can_manage_inventory %}和补货建议{% endif %}</div></a>
+      <a class="metric metric-link" href="{% url 'inventory_check_list' %}"><div class="metric-label">库存盘点</div><div class="metric-value">盘</div><div class="metric-note">创建或继续盘点任务</div></a>
+    </section>
+
   <details class="management-more">
     <summary>工具入口与概览</summary>
     <nav class="management-toolbar" aria-label="仓库管理工具">
@@ -40,12 +48,6 @@
         </div>
       </details>
     </nav>
-    <section class="metric-grid management-metrics" aria-label="仓库管理概览">
-      <a class="metric metric-link" href="?{{ asset_filter_query }}" title="保持当前筛选，切换到资产台账"><div class="metric-label">{% if has_active_filter %}筛选结果资产{% else %}资产总数{% endif %}</div><div class="metric-value">{{ asset_count }}</div><div class="metric-note">逐件编号并独立追溯</div></a>
-      <a class="metric metric-link" href="?{{ stock_filter_query }}" title="保持当前筛选，切换到耗材配件"><div class="metric-label">{% if has_active_filter %}筛选结果耗材{% else %}耗材总数{% endif %}</div><div class="metric-value">{{ stock_item_count }}</div><div class="metric-note">按数量管理的耗材与配件</div></a>
-      <a class="metric metric-link warning-metric" href="{% if user_can_manage_inventory %}{% url 'replenishment_suggestions' %}{% else %}{% url 'low_stock_alerts' %}{% endif %}"><div class="metric-label">需要补货</div><div class="metric-value">{{ low_stock_count }}</div><div class="metric-note">打开缺口{% if user_can_manage_inventory %}和补货建议{% endif %}</div></a>
-      <a class="metric metric-link" href="{% url 'inventory_check_list' %}"><div class="metric-label">库存盘点</div><div class="metric-value">盘</div><div class="metric-note">创建或继续盘点任务</div></a>
-    </section>
   </details>
 
   {# 检索框常驻一行，其余筛选条件收进下拉面板，点开才占版面。 #}
@@ -91,122 +93,6 @@
     <section class="panel table-panel management-table"><div class="panel-head"><h2>耗材配件</h2><span>共 {{ stock_item_count }} 条，第 {{ stock_items.number }} / {{ stock_items.paginator.num_pages }} 页</span></div><div class="table-scroll"><table class="data-table"><thead><tr><th>物料编码</th><th>物料名称</th><th>物品类型</th><th>当前库存</th><th>最低库存提醒值</th><th>仓库 / 库位</th><th></th></tr></thead><tbody>{% for stock_item in stock_items %}<tr class="row-clickable" data-row-href="{% url 'warehouse_stock_item_edit' stock_item.id %}" title="点击查看详情"><td class="code">{{ stock_item.code }}</td><td><strong>{{ stock_item.name }}</strong>{% if stock_item.supplier %}<div class="queue-meta">{{ stock_item.supplier }}</div>{% endif %}</td><td>{{ stock_item.item_type.name|default:'未分类' }}</td><td><span class="stock-quantity {% if stock_item.safety_stock and stock_item.quantity <= stock_item.safety_stock %}low{% endif %}">{{ stock_item.quantity }} {{ stock_item.unit }}</span></td><td>{{ stock_item.safety_stock }} {{ stock_item.unit }}</td><td>{{ stock_item.warehouse.name|default:'未入库' }}{% if stock_item.location %}<div class="queue-meta">{{ stock_item.location.code }}</div>{% endif %}</td><td class="cell-action"><a class="table-action" href="{% url 'warehouse_stock_item_edit' stock_item.id %}">查看 / 编辑</a></td></tr>{% empty %}<tr><td colspan="7"><div class="empty-state">没有匹配的耗材配件</div></td></tr>{% endfor %}</tbody></table></div>{% if stock_items.paginator.num_pages > 1 %}<div class="form-actions"><a class="button button-secondary" {% if stock_items.has_previous %}href="?tab=stock&q={{ query|urlencode }}&warehouse={{ selected_warehouse }}&item_type={{ selected_item_type }}&page_size={{ page_size }}&stock_page={{ stock_items.previous_page_number }}"{% else %}aria-disabled="true"{% endif %}>上一页</a><span>第 {{ stock_items.number }} / {{ stock_items.paginator.num_pages }} 页</span><a class="button button-secondary" {% if stock_items.has_next %}href="?tab=stock&q={{ query|urlencode }}&warehouse={{ selected_warehouse }}&item_type={{ selected_item_type }}&page_size={{ page_size }}&stock_page={{ stock_items.next_page_number }}"{% else %}aria-disabled="true"{% endif %}>下一页</a></div>{% endif %}</section>
   {% endif %}
 
-  <script nonce="{{ csp_nonce }}">
-    (() => {
-      const pageSizeSelect = document.getElementById('management-page-size-filter');
-      if (!pageSizeSelect) return;
-      // 切换每页条数时静默保存到用户偏好，下次进入本页自动沿用。
-      pageSizeSelect.addEventListener('change', () => {
-        const body = new URLSearchParams({ list_key: 'warehouse_management', page_size: pageSizeSelect.value });
-        fetch('{% url "list_preference_save" %}', {
-          method: 'POST',
-          headers: { 'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/x-www-form-urlencoded' },
-          body,
-          credentials: 'same-origin',
-        }).catch(() => {});
-      });
-    })();
-
-    (() => {
-      const warehouse = document.getElementById('management-warehouse');
-      const location = document.getElementById('management-location');
-      if (!warehouse || !location) return;
-      const filterLocations = () => {
-        const selected = warehouse.value;
-        [...location.options].forEach((option, index) => {
-          if (index === 0) return;
-          option.hidden = Boolean(selected && option.dataset.warehouse !== selected);
-        });
-        if (location.selectedOptions[0]?.hidden) location.value = '';
-      };
-      warehouse.addEventListener('change', filterLocations);
-      filterLocations();
-    })();
-
-    // 表格高度按实际可用空间设定：从页面容器顶部到视口底部，
-    // 这样无论顶栏、标签栏高度如何变化，表格都能吃满剩余空间。
-    (() => {
-      const fitTable = () => {
-        const page = document.querySelector('.management-page');
-        if (!page) return;
-        const top = page.getBoundingClientRect().top + window.scrollY;
-        page.style.height = Math.max(320, window.innerHeight - top - 18) + 'px';
-      };
-      fitTable();
-      window.addEventListener('resize', fitTable);
-    })();
-
-    // ---------------------------------------------------------------
-    // 整行点击进入详情
-    // 点复选框、点表格内的链接/按钮时不跳转，否则勾选资产会误开详情页。
-    // ---------------------------------------------------------------
-    (() => {
-      const isInteractive = (node) => node.closest(
-        'input, a, button, select, textarea, label, .cell-select, .cell-action'
-      );
-
-      document.querySelectorAll('tr.row-clickable').forEach((row) => {
-        const href = row.dataset.rowHref;
-        if (!href) return;
-        row.addEventListener('click', (event) => {
-          // 有文字被选中时不跳转，避免用户拖选内容时误触发
-          if (window.getSelection().toString()) return;
-          if (isInteractive(event.target)) return;
-          window.location.href = href;
-        });
-        // 键盘可达：整行可聚焦，回车进入详情
-        row.tabIndex = 0;
-        row.addEventListener('keydown', (event) => {
-          if (event.key === 'Enter' && !isInteractive(event.target)) {
-            window.location.href = href;
-          }
-        });
-      });
-    })();
-
-    // ---------------------------------------------------------------
-    // 打印按钮的即时反馈
-    // 选中数量实时显示；没选任何资产时主按钮禁用，避免点了没反应的困惑。
-    // ---------------------------------------------------------------
-    (() => {
-      const countEl = document.querySelector('[data-print-count]');
-      const submitBtn = document.querySelector('[data-print-submit]');
-      const checkboxes = Array.from(document.querySelectorAll('.asset-selector'));
-      if (!checkboxes.length) return;
-
-      const sync = () => {
-        const n = checkboxes.filter((box) => box.checked).length;
-        if (countEl) {
-          countEl.textContent = n ? `已选 ${n} 项` : '勾选资产后可打印';
-          countEl.classList.toggle('is-empty', n === 0);
-        }
-        if (submitBtn) submitBtn.disabled = n === 0;
-      };
-
-      checkboxes.forEach((box) => box.addEventListener('change', sync));
-      // 表头全选也要同步
-      const selectAll = document.querySelector('#asset-select-all');
-      if (selectAll) selectAll.addEventListener('change', () => setTimeout(sync, 0));
-      sync();
-      window.addEventListener('pageshow', () => {
-        if (!submitBtn) return;
-        submitBtn.classList.remove('is-busy');
-        submitBtn.innerHTML = '<span class="print-main-icon">&#128424;</span> 打印预览';
-        sync();
-      });
-
-      // 提交后按钮进入"发送中"，给明确反馈
-      const form = submitBtn ? submitBtn.closest('form') : null;
-      if (form) {
-        form.addEventListener('submit', (event) => {
-          if (event.submitter && event.submitter.hasAttribute('data-print-submit')) {
-            submitBtn.disabled = true;
-            submitBtn.classList.add('is-busy');
-            submitBtn.innerHTML = '<span class="print-main-icon">&#8987;</span> 正在打开预览…';
-          }
-        });
-      }
-    })();
-  </script>
+  <script src="{% static 'warehouse/warehouse-management.js' %}" defer></script>
   </div>
 {% endblock %}
