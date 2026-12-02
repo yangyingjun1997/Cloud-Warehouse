@@ -4,7 +4,7 @@
 {% block crumb %}仓库管理 / 资产生命周期{% endblock %}
 {% block content %}
   <section class="page-heading lifecycle-head">
-    <div><p class="eyebrow">资产全生命周期</p><h1>{{ asset.name }}</h1><p class="page-copy">{% if asset.asset_code %}资产编码 {{ asset.asset_code }}{% else %}<span class="tag pending">暂未赋码</span>{% endif %}{% if asset.serial_number %} · 生产厂家 SN {{ asset.serial_number }}{% endif %}<span class="opacity-5 text-11"> · 系统编号 {{ asset.system_asset_no }}</span></p></div>
+    <div><h1>{{ asset.name }}</h1><p class="page-copy">{% if asset.asset_code %}资产编码 {{ asset.asset_code }}{% else %}<span class="tag pending">暂未赋码</span>{% endif %}{% if asset.serial_number %} · 生产厂家 SN {{ asset.serial_number }}{% endif %}<span class="opacity-5 text-11"> · 系统编号 {{ asset.system_asset_no }}</span></p></div>
     <div class="page-actions">{% if can_manage_lifecycle %}<a class="button button-secondary" href="{% url 'warehouse_asset_edit' asset.id %}">编辑基础信息</a>{% endif %}<a class="button button-secondary" href="{% url 'warehouse_management' %}?tab=assets&amp;q={{ asset.system_asset_no|urlencode }}">返回资产台账</a></div>
   </section>
 
