@@ -1,0 +1,76 @@
+{% extends "web_base.html" %}
+{% load static %}
+{% block title %}系统配置 - 售后仓库管理系统{% endblock %}
+{% block crumb %}系统 / 系统配置{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <h1>系统配置</h1>
+    <p class="page-copy">维护仓库结构、编码型号和业务基础资料。</p>
+  </div>
+  <div class="page-actions">
+    {% if user_can_use_admin %}
+    <a class="button button-secondary" href="/admin/" target="_blank"
+       rel="noopener">Django 维护后台</a>
+    {% endif %}
+    <a class="button button-secondary" href="{% url 'system_settings' %}">系统设置</a>
+  </div>
+</div>
+
+{% comment %}
+系统配置中心（2026-12-02 新建）
+
+为什么需要这一页：
+基础资料共有 12 项，此前只有 3 项（仓库/物品类型/项目）
+在库存中心的折叠区里有入口，其余 9 项只能手敲 URL。
+现在做成卡片网格，作为唯一配置入口。
+
+三组分类思路：
+  库存结构 —— 东西放在哪、属于什么类型
+  编码与型号 —— 资产的身份标识体系
+  业务资料 —— 项目、工单、客户、供应商
+{% endcomment %}
+
+{% for card in cards %}
+<section class="panel mt-14">
+  <div class="panel-head">
+    <h2>{{ card.group }}</h2>
+    <span>{{ card.items|length }} 项</span>
+  </div>
+  <div class="setup-grid">
+    {% for item in card.items %}
+    <a class="setup-card" href="{% url 'warehouse_setup' item.key %}">
+      <strong>{{ item.title }}</strong>
+      <span class="setup-card-count">
+        {% if item.count %}{{ item.count }} 条{% else %}暂无数据{% endif %}
+      </span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% empty %}
+<section class="panel mt-14">
+  <div class="empty-state">
+    <p>当前账号没有可维护的基础资料。</p>
+    <p class="text-muted text-12">如需开通请联系系统管理员。</p>
+  </div>
+</section>
+{% endfor %}
+
+<section class="panel mt-14">
+  <div class="panel-head">
+    <h2>说明</h2>
+  </div>
+  <dl class="biz-defs biz-defs-cols">
+    <dt>库存结构</dt>
+    <dd>仓库和库位决定东西放在哪；物品分类和类型决定怎么归类与统计。</dd>
+    <dt>编码与型号</dt>
+    <dd>设备类型代码、型号与 SC 前缀构成资产编号规则；厂家和维修服务商用于维修追溯。</dd>
+    <dt>业务资料</dt>
+    <dd>客户、供应商、项目、工单用于关联出入库记录和采购对账。</dd>
+    <dt>Django 维护后台</dt>
+    <dd>标准后台，用于批量查看和修正数据。<strong>仅系统管理员可进</strong>，日常业务不需要。</dd>
+  </dl>
+</section>
+{% endblock %}

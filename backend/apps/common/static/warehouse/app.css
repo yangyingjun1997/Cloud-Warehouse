@@ -2482,3 +2482,42 @@ details .panel + .panel {
 .completeness-card {
   margin-top: 20px;
 }
+
+
+/* ══ 系统配置中心（2026-12-02）════════════════════════════════════════
+
+   12 项基础资料的卡片网格。
+   每张卡片显示名称和条目数，点击进入对应维护页。
+*/
+.setup-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.setup-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  background: #fafcfc;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  text-decoration: none;
+  transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+.setup-card:hover {
+  border-color: #8ebbb6;
+  box-shadow: 0 4px 12px rgba(28, 45, 52, .08);
+  transform: translateY(-1px);
+}
+.setup-card strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.setup-card-count {
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}

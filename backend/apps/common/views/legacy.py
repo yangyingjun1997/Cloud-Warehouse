@@ -4053,6 +4053,73 @@ def warehouse_stock_item_edit(request, stock_item_id=None):
         'user_is_system_admin': is_system_administrator(request.user),
         'user_role_label': _user_role_label(request.user, True, is_system_administrator(request.user)),
     })
+@login_required
+def system_setup_center(request):
+    """系统配置中心（2026-12-02 新建）。
+
+    为什么需要这一页：
+    warehouse_setup 页面本身是完整的（12 个基础资料 section 自动渲染），
+    但此前只有 3 个入口散落在库存中心的折叠区里，
+    厂家、型号、客户、供应商、设备类型码等 9 项没有任何页面入口，
+    用户只能手敲 URL 才能进入。
+
+    这一页把全部基础资料做成卡片网格，作为唯一的配置入口。
+    同时提供 Django 维护后台入口（仅超级管理员）。
+    """
+    # 准入：至少能管一个 section 就能进这页。
+    # 不要硬判 warehouse_admin 组——仓管的权限项是
+    # warehouse_code_master（只管编码类资料），不是 admin 组。
+    manageable = [
+        key for key in SETUP_SECTIONS
+        if _can_manage_setup_section(request.user, key)
+    ]
+    if not manageable:
+        messages.error(
+            request,
+            '当前账号没有系统配置权限，如需开通请联系系统管理员。',
+        )
+        return redirect('warehouse_management')
+
+    # 统计每一项的条目数，让用户知道哪里有内容
+    groups = {
+        '库存结构': ['warehouses', 'locations', 'categories', 'item-types'],
+        '编码与型号': ['asset-type-codes', 'product-model-codes',
+                       'manufacturers', 'service-providers'],
+        '业务资料': ['customers', 'suppliers', 'projects', 'work-orders'],
+    }
+
+    cards = []
+    for group_name, keys in groups.items():
+        items = []
+        for key in keys:
+            config = SETUP_SECTIONS.get(key)
+            if not config:
+                continue
+            # 只显示当前账号有权限维护的项
+            if not _can_manage_setup_section(request.user, key):
+                continue
+            title, model, _form = config
+            items.append({
+                'key': key,
+                'title': title,
+                'count': model.objects.count(),
+            })
+        if items:
+            cards.append({'group': group_name, 'items': items})
+
+    return render(request, 'system_setup_center.html', {
+        'cards': cards,
+        'user_can_use_admin': is_system_administrator(request.user),
+        'user_is_operator': is_warehouse_operator(request.user),
+        'user_is_system_admin': is_system_administrator(request.user),
+        'user_role_label': _user_role_label(
+            request.user,
+            is_warehouse_operator(request.user),
+            is_system_administrator(request.user),
+        ),
+    })
+
+
 
 
 @login_required
@@ -4080,7 +4147,7 @@ def warehouse_setup(request, section):
         'section': section,
         'section_title': title,
         'entries': entries,
-        'setup_sections': [(key, config[0]) for key, config in SETUP_SECTIONS.items() if key != 'categories'],
+        'setup_sections': [(key, config[0]) for key, config in SETUP_SECTIONS.items()],
         'user_can_use_admin': True,
         'user_is_operator': True,
         'user_is_system_admin': True,
