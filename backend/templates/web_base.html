@@ -22,7 +22,13 @@
   原内联 98KB，现已抽到 static/warehouse/app.css。
   改动 CSS 后请更新下面的 v 版本号。
 {% endcomment %}
-  <link rel="stylesheet" href="{% static 'warehouse/app.css' %}?v=20261201-2">
+  {% comment %}
+  版本号按文件 mtime 自动生成（2026-12-02）。
+  此前手写固定版本号，改 CSS 后忘记更新，浏览器用缓存的旧文件，
+  导致新增样式（如场景按钮 type-scene）不生效。
+  用 mtime 后每次改 CSS 自动变，不需要人工维护。
+{% endcomment %}
+  <link rel="stylesheet" href="{% static 'warehouse/app.css' %}?v={{ app_css_version }}">
 
   <!-- build: 2026-11-05 scanner-status -->
 </head>

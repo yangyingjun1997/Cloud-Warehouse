@@ -1,4 +1,5 @@
 import logging
+from pathlib import Path
 
 from datetime import date
 
@@ -49,6 +50,39 @@ def _domain_expiry_alert(site_settings):
     }
 
 
+# ── 静态资源版本号（2026-12-02）──────────────────────────────────
+#
+# 背景：app.css 手写 ?v=20261201-2，改 CSS 后忘记更新，
+# 浏览器用缓存的旧文件，新样式（场景按钮等）不生效。
+# 表现为「有时正常、有时只剩文字」——取决于是否命中缓存。
+#
+# 改为按文件 mtime 生成，改一次变一次，无需人工维护。
+_CSS_VERSION_CACHE: dict = {}
+
+
+def _app_css_version() -> str:
+    """返回 app.css 的版本标识（基于 mtime）。
+
+    取不到文件时返回固定值，保证模板不崩。
+    """
+    try:
+        from django.contrib.staticfiles import finders
+
+        path = finders.find('warehouse/app.css')
+        if not path:
+            return '1'
+        stat = Path(path).stat()
+        key = (str(path), stat.st_mtime_ns)
+        cached = _CSS_VERSION_CACHE.get('key')
+        if cached != key:
+            # 用 mtime_ns 的末 10 位，既短又能区分同秒内的修改
+            _CSS_VERSION_CACHE['key'] = key
+            _CSS_VERSION_CACHE['value'] = str(stat.st_mtime_ns)[-10:]
+        return _CSS_VERSION_CACHE['value']
+    except Exception:
+        return '1'
+
+
 def web_navigation(request):
     site_settings = SiteSettings.load()
     domain_alert = _domain_expiry_alert(site_settings)
@@ -56,7 +90,10 @@ def web_navigation(request):
     # 这里转发给模板，供内联 <script nonce="..."> / <style nonce="..."> 使用。
     # 取不到时留空字符串，模板里的 nonce="" 会被浏览器视为无效，
     # 相当于该内联脚本不执行——这是 fail-closed，不是 fail-open。
-    base_context = {'csp_nonce': getattr(request, 'csp_nonce', '')}
+    base_context = {
+        'csp_nonce': getattr(request, 'csp_nonce', ''),
+        'app_css_version': _app_css_version(),
+    }
     if not request.user.is_authenticated:
         return {
             **base_context,
