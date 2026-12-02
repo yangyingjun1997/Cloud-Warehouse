@@ -5,58 +5,7 @@
 {% block crumb %}仓库管理 / 快速出入库{% endblock %}
 
 {% block content %}
-<style nonce="{{ csp_nonce }}">
-  /* 出入库类型的场景按钮（2026-12-01）：22 项下拉改为 4 个场景大按钮。 */
-  .type-scene-field { gap: 8px; }
-  .type-scene-grid {
-    display: grid; grid-template-columns: repeat(4, 1fr);
-    gap: 8px; margin: 6px 0 4px;
-  }
-  .type-scene {
-    display: flex; flex-direction: column; align-items: flex-start;
-    gap: 2px; padding: 10px 12px; text-align: left; cursor: pointer;
-    background: #fff; border: 1.5px solid var(--line); border-radius: 8px;
-    transition: border-color 140ms ease, background-color 140ms ease,
-                transform 120ms ease;
-  }
-  .type-scene:hover { border-color: var(--teal); background: var(--teal-soft); }
-  .type-scene:active { transform: translateY(1px); }
-  .type-scene.is-active {
-    border-color: var(--teal); background: var(--teal-soft);
-    box-shadow: 0 0 0 3px rgba(24, 115, 110, .10);
-  }
-  .ts-icon { font-size: 15px; line-height: 1; color: var(--teal); }
-  .ts-title { font-size: 13px; font-weight: 600; }
-  .ts-desc { font-size: 11px; color: var(--muted); }
-  .type-scene-sub {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
-    padding: 8px 10px; background: #fafcfc;
-    border: 1px dashed var(--line); border-radius: 8px;
-  }
-  .ts-sub-label { font-size: 11px; color: var(--muted); }
-  .ts-sub-sep { width: 1px; height: 14px; background: var(--line); }
-  .type-sub {
-    padding: 5px 12px; font-size: 12px; cursor: pointer;
-    background: #fff; border: 1px solid var(--line); border-radius: 20px;
-    transition: border-color 140ms ease, color 140ms ease,
-                background-color 140ms ease;
-  }
-  .type-sub:hover { border-color: var(--teal); color: var(--teal); }
-  .type-sub.is-active {
-    background: var(--teal); color: #fff; border-color: var(--teal);
-    font-weight: 600;
-  }
-  .type-scene-native {
-    position: absolute; width: 1px; height: 1px;
-    padding: 0; margin: -1px; overflow: hidden;
-    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-  }
-  .type-scene-current { margin: 0; font-size: 11px; color: var(--muted); }
-  .type-scene-current strong { color: var(--ink); }
-  @media (max-width: 760px) {
-    .type-scene-grid { grid-template-columns: repeat(2, 1fr); }
-  }
-</style>
+
   <style nonce="{{ csp_nonce }}">
     /* 与新建申请保持一致：用途开关、日期快捷、原因快捷 */
     .usage-scope-row { display: flex; flex-wrap: wrap; gap: 8px; }

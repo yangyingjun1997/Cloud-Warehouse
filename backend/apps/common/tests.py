@@ -829,7 +829,9 @@ class DashboardAndAdminTests(TestCase):
         })
 
         self.assertEqual(submit_response.status_code, 200)
-        self.assertContains(submit_response, '当前状态为“在库”，不能办理“归还”')
+        # 2026-12-01：归属校验前置后，先报「不在你名下」而不是状态错误。
+        # 两者都拦住了提交，但前者更接近根因（这不是你的资产）。
+        self.assertContains(submit_response, '不在你名下')
         draft.refresh_from_db()
         self.assertEqual(draft.status, WorkflowRequest.Status.DRAFT)
 
@@ -1040,7 +1042,7 @@ class DashboardAndAdminTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, '/')
         response = self.client.get('/reports/', follow=True)
-        self.assertContains(response, '当前账号没有报表查看权限。')
+        self.assertContains(response, '当前账号没有报表查看权限')
 
         self.client.force_login(self.operator)
         response = self.client.get('/reports/')
@@ -1222,7 +1224,7 @@ class DashboardAndAdminTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, '/')
         response = self.client.get('/warehouse/replenishment/', follow=True)
-        self.assertContains(response, '当前账号没有补货建议查看权限。')
+        self.assertContains(response, '当前账号没有补货建议查看权限')
 
     def test_replenishment_can_create_edit_and_delete_purchase_draft(self):
         stock_item = StockItem.objects.create(
@@ -1304,7 +1306,7 @@ class DashboardAndAdminTests(TestCase):
         response = self.client.post(f'/warehouse/purchase-drafts/{draft.id}/', {
             'action': 'approve',
         }, follow=True)
-        self.assertContains(response, '当前账号没有采购申请查看权限。')
+        self.assertContains(response, '当前账号没有采购申请查看权限')
         draft.refresh_from_db()
         self.assertEqual(draft.status, PurchaseRequest.Status.PENDING_APPROVAL)
 
@@ -2024,7 +2026,7 @@ class AuditLogListTests(TestCase):
         response = self.client.get('/system/audit/', follow=True)
 
         self.assertEqual(response.redirect_chain[-1][0], '/')
-        self.assertContains(response, '当前账号没有审计日志查看权限。')
+        self.assertContains(response, '当前账号没有审计日志查看权限')
 
     def test_admin_can_filter_by_keyword_and_view_change_details(self):
         self.client.force_login(self.admin)
@@ -2130,7 +2132,7 @@ class StaleInventoryReportTests(TestCase):
         response = self.client.get('/reports/stale-inventory/', follow=True)
 
         self.assertEqual(response.redirect_chain[-1][0], '/')
-        self.assertContains(response, '当前账号没有报表查看权限。')
+        self.assertContains(response, '当前账号没有报表查看权限')
 
 
 class ConsistencyCheckTests(TestCase):
@@ -2266,7 +2268,7 @@ class ConsistencyCheckTests(TestCase):
         response = self.client.get('/system/consistency/', follow=True)
 
         self.assertEqual(response.redirect_chain[-1][0], '/')
-        self.assertContains(response, '当前账号没有数据一致性检查权限。')
+        self.assertContains(response, '当前账号没有数据一致性检查权限')
 
     def test_consistency_command_notifies_only_on_first_change_and_recovery(self):
         import tempfile

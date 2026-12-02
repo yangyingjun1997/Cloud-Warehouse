@@ -91,6 +91,8 @@ from apps.common.version import release_info
 from apps.common.middleware import CACHE_RESET_COOKIE, CACHE_RESET_VERSION
 from apps.common.permissions import (
 
+
+
     PERMISSION_GROUPS, ROLE_GROUPS, can_approve_workflow, can_change_asset_domain, can_execute_inventory,
     can_import_inventory, can_manage_admin_code, can_manage_code_master, can_manage_inventory,
     can_print_asset_labels, can_correct_asset_state, can_view_financials,
@@ -98,6 +100,10 @@ from apps.common.permissions import (
     can_view_reports,
     is_system_administrator, is_warehouse_operator,
     employee_request_types, operator_process_types,
+    HOLDER_BOUND_TYPES,
+    requires_holder,
+    holder_violation_message,
+    is_approver_candidate,
 )
 from apps.common.security_audit import record_login_event
 from apps.common.utils import generate_temporary_password as _generate_temporary_password
@@ -1220,7 +1226,7 @@ def notification_open(request, notification_id):
     return redirect('notification_center')
 
 
-@role_required(is_system_administrator, message='只有系统管理员可以修改系统设置。')
+@role_required(is_system_administrator, message='系统设置只有系统管理员能修改。如需调整配置，请联系系统管理员。')
 def system_settings(request):
     instance = SiteSettings.load() or SiteSettings(pk=1)
     form = SiteSettingsForm(request.POST or None, request.FILES or None, instance=instance)
@@ -1273,7 +1279,7 @@ def system_settings(request):
     })
 
 
-@role_required(can_review_accounts, message='当前账号没有账号开通与建号权限。')
+@role_required(can_review_accounts, message='当前账号没有账号开通与建号权限，如需开通请联系系统管理员。')
 def permission_management(request):
     # 敏感操作的二次授权：拥有「账号开通与建号」权限可以审批申请、建号、重置密码，
     # 但删除账号和修改他人权限仍限定系统管理员，避免权限被静默放大。
@@ -1593,7 +1599,7 @@ def permission_management(request):
     })
 
 
-@role_required(is_system_administrator, message='当前账号没有审计日志查看权限。')
+@role_required(is_system_administrator, message='当前账号没有审计日志查看权限，如需开通请联系系统管理员。')
 def audit_log_list(request):
     """系统管理员只读检索业务操作审计日志。"""
     query = request.GET.get('q', '').strip()
@@ -1662,7 +1668,7 @@ def audit_log_list(request):
     })
 
 
-@role_required(is_system_administrator, message='当前账号没有数据一致性检查权限。')
+@role_required(is_system_administrator, message='当前账号没有数据一致性检查权限，如需开通请联系系统管理员。')
 def consistency_check(request):
     if request.GET.get('download') == 'csv':
         return consistency_check_export(request)
@@ -1700,7 +1706,7 @@ def consistency_check(request):
     })
 
 
-@role_required(is_system_administrator, message='当前账号没有数据一致性检查导出权限。')
+@role_required(is_system_administrator, message='当前账号没有数据一致性检查导出权限，如需开通请联系系统管理员。')
 def consistency_check_export(request):
     issues = build_consistency_issues()
     response = HttpResponse(content_type='text/csv; charset=utf-8')
@@ -1770,7 +1776,7 @@ def _warehouse_filtered_assets(request):
     return assets
 
 
-@role_required(can_view_reports, message='当前账号没有报表导出权限。')
+@role_required(can_view_reports, message='当前账号没有报表导出权限，如需开通请联系系统管理员。')
 def warehouse_asset_export(request):
     """资产台账 CSV 导出：套用与台账页完全一致的筛选条件。
 
@@ -1808,7 +1814,7 @@ def warehouse_asset_export(request):
     return response
 
 
-@role_required(is_warehouse_operator, message='当前账号没有仓库管理权限。')
+@role_required(is_warehouse_operator, message='当前账号没有仓库管理权限，如需开通请联系系统管理员。')
 def warehouse_management(request):
     query = request.GET.get('q', '').strip()
     status = request.GET.get('status', '').strip()
@@ -2087,7 +2093,7 @@ def warehouse_management(request):
     })
 
 
-@role_required(can_manage_inventory, message='当前账号没有库存资料维护权限。')
+@role_required(can_manage_inventory, message='当前账号没有库存资料维护权限，如需开通请联系系统管理员。')
 def warehouse_item_create(request):
     return render(request, 'warehouse_item_create.html', {
         'can_edit_asset': is_system_administrator(request.user),
@@ -2098,7 +2104,7 @@ def warehouse_item_create(request):
     })
 
 
-@role_required(is_warehouse_operator, message='当前账号没有库存提醒权限。')
+@role_required(is_warehouse_operator, message='当前账号没有库存提醒权限，如需开通请联系系统管理员。')
 def low_stock_alerts(request):
     serialized_types = _serialized_type_availability(
         ItemType.objects.filter(is_serialized=True, safety_stock__gt=0)
@@ -2140,7 +2146,7 @@ def low_stock_alerts(request):
     })
 
 
-@role_required(can_view_reports, message='当前账号没有质保到期查看权限。')
+@role_required(can_view_reports, message='当前账号没有质保到期查看权限，如需开通请联系系统管理员。')
 def warranty_alerts(request):
     """资产质保到期提醒（2026-11-23 新增）。
 
@@ -2199,7 +2205,7 @@ def warranty_alerts(request):
     })
 
 
-@role_required(can_manage_inventory, message='当前账号没有补货建议查看权限。')
+@role_required(can_manage_inventory, message='当前账号没有补货建议查看权限，如需开通请联系系统管理员。')
 def replenishment_suggestions(request):
     """将安全库存缺口整理为仓管可执行的补货清单。
 
@@ -2333,7 +2339,7 @@ def replenishment_suggestions(request):
     })
 
 
-@role_required(can_manage_inventory, message='当前账号没有采购草稿查看权限。')
+@role_required(can_manage_inventory, message='当前账号没有采购草稿查看权限，如需开通请联系系统管理员。')
 def purchase_draft_list(request):
     if request.method == 'POST' and request.POST.get('action') == 'submit_purchase':
         purchase_request = get_object_or_404(PurchaseRequest, pk=request.POST.get('purchase_id'))
@@ -2356,7 +2362,7 @@ def purchase_draft_list(request):
     })
 
 
-@role_required(lambda user: can_manage_inventory(user) or can_approve_workflow(user), message='当前账号没有采购申请查看权限。')
+@role_required(lambda user: can_manage_inventory(user) or can_approve_workflow(user), message='当前账号没有采购申请查看权限，如需开通请联系系统管理员。')
 def purchase_draft_detail(request, purchase_id):
     purchase_request = get_object_or_404(
         PurchaseRequest.objects.select_related('applicant', 'designated_approver', 'approved_by').prefetch_related('lines'),
@@ -2408,7 +2414,7 @@ def purchase_draft_detail(request, purchase_id):
     })
 
 
-@role_required(lambda user: can_manage_inventory(user) or can_execute_inventory(user), message='当前账号没有采购订单权限。')
+@role_required(lambda user: can_manage_inventory(user) or can_execute_inventory(user), message='当前账号没有采购订单权限，如需开通请联系系统管理员。')
 def purchase_order_list(request):
     orders = PurchaseOrder.objects.select_related(
         'purchase_request', 'created_by', 'purchase_request__applicant',
@@ -2424,7 +2430,7 @@ def purchase_order_list(request):
     })
 
 
-@role_required(lambda user: can_manage_inventory(user) or can_execute_inventory(user), message='当前账号没有采购订单权限。')
+@role_required(lambda user: can_manage_inventory(user) or can_execute_inventory(user), message='当前账号没有采购订单权限，如需开通请联系系统管理员。')
 def purchase_order_detail(request, order_id):
     order = get_object_or_404(
         PurchaseOrder.objects.select_related(
@@ -2565,7 +2571,7 @@ def _parse_asset_profile_workbook(content: bytes):
     return rows
 
 
-@role_required(can_manage_inventory, message='当前账号没有采购订单权限。')
+@role_required(can_manage_inventory, message='当前账号没有采购订单权限，如需开通请联系系统管理员。')
 def purchase_order_profile_template(request, order_id):
     """下载本订单的到货资产资料补录模板（预填系统资产编号和现有资料）。"""
     from openpyxl import Workbook
@@ -2625,7 +2631,7 @@ def _supplier_price_rows(supplier_text='', item_text='', start_date=None, end_da
     return lines
 
 
-@role_required(can_view_financials, message='当前账号没有财务金额查看权限。')
+@role_required(can_view_financials, message='当前账号没有财务金额查看权限，如需开通请联系系统管理员。')
 def supplier_price_history(request):
     """供应商价格历史：按供应商+物品维度的历次采购单价序列。"""
     supplier_text = request.GET.get('supplier', '').strip()
@@ -2708,7 +2714,7 @@ def supplier_price_history(request):
     })
 
 
-@role_required(can_view_financials, message='当前账号没有财务金额查看权限。')
+@role_required(can_view_financials, message='当前账号没有财务金额查看权限，如需开通请联系系统管理员。')
 def supplier_price_history_export(request):
     """供应商价格历史 CSV 导出（与页面筛选一致）。"""
     supplier_text = request.GET.get('supplier', '').strip()
@@ -2786,7 +2792,7 @@ def _supplier_reconciliation_context(request):
     return supplier_text, start_text, end_text, date_basis, start_date, end_date
 
 
-@role_required(can_view_financials, message='当前账号没有财务金额查看权限。')
+@role_required(can_view_financials, message='当前账号没有财务金额查看权限，如需开通请联系系统管理员。')
 def supplier_reconciliation(request):
     """采购与到货汇总：默认按下单日期，也可按实际到货日期统计。"""
     supplier_text, start_text, end_text, date_basis, start_date, end_date = _supplier_reconciliation_context(request)
@@ -2839,7 +2845,7 @@ def supplier_reconciliation(request):
     })
 
 
-@role_required(can_view_financials, message='当前账号没有财务金额查看权限。')
+@role_required(can_view_financials, message='当前账号没有财务金额查看权限，如需开通请联系系统管理员。')
 def supplier_reconciliation_export(request):
     """采购与到货汇总明细 CSV 导出，与页面使用相同统计口径。"""
     supplier_text, start_text, end_text, date_basis, start_date, end_date = _supplier_reconciliation_context(request)
@@ -2861,7 +2867,7 @@ def supplier_reconciliation_export(request):
     return response
 
 
-@role_required(can_manage_inventory, message='当前账号没有采购草稿编辑权限。')
+@role_required(can_manage_inventory, message='当前账号没有采购草稿编辑权限，如需开通请联系系统管理员。')
 def purchase_draft_edit(request, purchase_id):
     purchase_request = get_object_or_404(
         PurchaseRequest.objects.prefetch_related('lines'),
@@ -2897,7 +2903,7 @@ def purchase_draft_edit(request, purchase_id):
     })
 
 
-@role_required(can_manage_inventory, message='当前账号没有采购草稿删除权限。')
+@role_required(can_manage_inventory, message='当前账号没有采购草稿删除权限，如需开通请联系系统管理员。')
 def purchase_draft_delete(request, purchase_id):
     if request.method != 'POST':
         return redirect('purchase_draft_list')
@@ -2912,7 +2918,7 @@ def purchase_draft_delete(request, purchase_id):
     return redirect('purchase_draft_list')
 
 
-@role_required(can_manage_inventory, message='当前账号没有成品设备管理权限。')
+@role_required(can_manage_inventory, message='当前账号没有成品设备管理权限，如需开通请联系系统管理员。')
 def composite_unit_management(request):
     """成品设备管理：创建空壳、装入/拆出组件、拆散整机。
 
@@ -3063,7 +3069,7 @@ def composite_unit_management(request):
     })
 
 
-@role_required(can_manage_inventory, message='当前账号没有库存转换权限。')
+@role_required(can_manage_inventory, message='当前账号没有库存转换权限，如需开通请联系系统管理员。')
 def inventory_conversion(request):
     direction = request.GET.get('direction') or request.POST.get('direction') or InventoryConversion.Direction.STOCK_TO_ASSET
     if direction not in dict(InventoryConversion.Direction.choices):
@@ -3117,7 +3123,7 @@ def inventory_conversion(request):
     })
 
 
-@role_required(can_import_inventory, message='当前账号没有库存导入权限。')
+@role_required(can_import_inventory, message='当前账号没有库存导入权限，如需开通请联系系统管理员。')
 def inventory_import(request):
     if request.GET.get('download') == 'template':
         response = HttpResponse(
@@ -3228,7 +3234,7 @@ def inventory_import(request):
     })
 
 
-@role_required(is_system_administrator, message='当前账号没有资产导出权限。')
+@role_required(is_system_administrator, message='当前账号没有资产导出权限，如需开通请联系系统管理员。')
 def asset_v2_export(request):
     output = export_asset_v2_workbook()
     response = HttpResponse(
@@ -3244,7 +3250,7 @@ def asset_v2_export(request):
     return response
 
 
-@role_required(can_import_inventory, message='当前账号没有库存导出权限。')
+@role_required(can_import_inventory, message='当前账号没有库存导出权限，如需开通请联系系统管理员。')
 def inventory_v3_export(request):
     output = export_inventory_v3_workbook(include_financials=can_view_financials(request.user))
     response = HttpResponse(
@@ -3261,7 +3267,7 @@ def inventory_v3_export(request):
 
 
 @require_POST
-@role_required(is_system_administrator, message='只有超级管理员可以撤销导入批次。')
+@role_required(is_system_administrator, message='撤销导入批次只有超级管理员能操作。如需撤销，请联系超级管理员。')
 def inventory_import_rollback(request, batch_id):
     batch = get_object_or_404(ImportBatch, pk=batch_id)
     try:
@@ -3337,7 +3343,7 @@ def _check_prefill_from_task(request):
     }
 
 
-@role_required(is_system_administrator, message='当前账号没有盘点任务管理权限。')
+@role_required(is_system_administrator, message='当前账号没有盘点任务管理权限，如需开通请联系系统管理员。')
 def inventory_check_create(request):
     if request.method == 'POST':
         try:
@@ -3477,7 +3483,7 @@ def inventory_check_export(request, task_id):
     return response
 
 
-@role_required(can_manage_inventory, message='当前账号没有资产资料维护权限。')
+@role_required(can_manage_inventory, message='当前账号没有资产资料维护权限，如需开通请联系系统管理员。')
 def warehouse_asset_edit(request, asset_id=None):
     asset = Asset.objects.filter(pk=asset_id).first() if asset_id else None
     is_create = asset is None
@@ -3573,7 +3579,7 @@ def warehouse_asset_edit(request, asset_id=None):
     })
 
 
-@role_required(is_system_administrator, message='只有超级管理员可以删除无历史测试资产。')
+@role_required(is_system_administrator, message='删除测试资产只有超级管理员能操作。如需清理，请联系超级管理员。')
 def controlled_asset_delete(request, asset_id):
     asset = get_object_or_404(Asset, pk=asset_id)
     blockers = asset_deletion_blockers(asset)
@@ -3600,7 +3606,7 @@ def controlled_asset_delete(request, asset_id):
     })
 
 
-@role_required(can_change_asset_domain, message='当前账号没有资产归属调整权限。')
+@role_required(can_change_asset_domain, message='当前账号没有资产归属调整权限，如需开通请联系系统管理员。')
 def asset_domain_change(request, asset_id):
     asset = get_object_or_404(
         Asset.objects.select_related('domain', 'asset_type_code', 'product_model_code'),
@@ -3987,7 +3993,7 @@ def asset_attachment_download(request, attachment_id):
     )
 
 
-@role_required(can_manage_inventory, message='当前账号没有耗材配件维护权限。')
+@role_required(can_manage_inventory, message='当前账号没有耗材配件维护权限，如需开通请联系系统管理员。')
 def warehouse_stock_item_edit(request, stock_item_id=None):
     stock_item = StockItem.objects.filter(pk=stock_item_id).first() if stock_item_id else None
     is_create = stock_item is None
@@ -4116,7 +4122,7 @@ def warehouse_setup_edit(request, section, object_id=None):
     })
 
 
-@role_required(can_print_asset_labels, message='当前账号没有二维码标签管理权限。')
+@role_required(can_print_asset_labels, message='当前账号没有二维码标签管理权限，如需开通请联系系统管理员。')
 def warehouse_qr_labels(request):
     raw_asset_ids = request.POST.getlist('asset_ids') or request.GET.getlist('asset_ids')
     asset_ids = _unique_uuid_values(raw_asset_ids)
@@ -4350,7 +4356,7 @@ def request_list(request):
     })
 
 
-@role_required(is_warehouse_operator, message='当前账号没有出入库记录权限。')
+@role_required(is_warehouse_operator, message='当前账号没有出入库记录权限，如需开通请联系系统管理员。')
 def transaction_list(request):
     transactions = InventoryTransaction.objects.select_related(
         'request', 'asset', 'stock_item', 'actor', 'source_warehouse', 'target_warehouse',
@@ -4415,7 +4421,7 @@ def transaction_list(request):
     })
 
 
-@role_required(can_execute_inventory, message='当前账号没有快速出入库权限。')
+@role_required(can_execute_inventory, message='当前账号没有快速出入库权限，如需开通请联系系统管理员。')
 def quick_inventory_process(request):
     query = request.GET.get('q', request.POST.get('item_query', '')).strip()
     asset_ids, stock_item_ids, unit_ids, selected_assets, selected_stock_items, selected_units = _load_selected_items(request)
@@ -4636,7 +4642,7 @@ def quick_inventory_process(request):
     })
 
 
-@role_required(can_view_reports, message='当前账号没有报表查看权限。')
+@role_required(can_view_reports, message='当前账号没有报表查看权限，如需开通请联系系统管理员。')
 def report_dashboard(request):
     today = timezone.localdate()
     period = request.GET.get('period', 'month')
@@ -4839,7 +4845,7 @@ def _stale_inventory_rows(request):
     return rows, days, query, warehouse_text, item_type_text, cutoff
 
 
-@role_required(can_view_reports, message='当前账号没有报表查看权限。')
+@role_required(can_view_reports, message='当前账号没有报表查看权限，如需开通请联系系统管理员。')
 def stale_inventory_report(request):
     if request.GET.get('download') == 'csv':
         return stale_inventory_export(request)
@@ -4866,7 +4872,7 @@ def stale_inventory_report(request):
     })
 
 
-@role_required(can_view_reports, message='当前账号没有报表导出权限。')
+@role_required(can_view_reports, message='当前账号没有报表导出权限，如需开通请联系系统管理员。')
 def stale_inventory_export(request):
     rows, days, query, warehouse_text, item_type_text, cutoff = _stale_inventory_rows(request)
     response = HttpResponse(content_type='text/csv; charset=utf-8')
@@ -4889,7 +4895,7 @@ def stale_inventory_export(request):
     return response
 
 
-@role_required(can_view_reports, message='当前账号没有报表导出权限。')
+@role_required(can_view_reports, message='当前账号没有报表导出权限，如需开通请联系系统管理员。')
 def transaction_export(request):
     response = HttpResponse(content_type='text/csv; charset=utf-8')
     response['Content-Disposition'] = 'attachment; filename="inventory-transactions.csv"'
@@ -5037,11 +5043,16 @@ def request_create(request, request_id=None):
         usage_location = request.POST.get('usage_location', '').strip()
         application_date_text = request.POST.get('application_date', '').strip()
         expected_return_text = request.POST.get('expected_return_date', '').strip()
-        designated_approver = User.objects.filter(
-            pk=request.POST.get('designated_approver') or None,
-            is_active=True,
-            groups__name__in=['warehouse_approval', 'warehouse_staff', 'warehouse_admin'],
-        ).distinct().first()
+        # 审批人校验（2026-12-01）：改为调用 can_approve_workflow，
+        # 与候选列表用同一判定，避免"能选到但没权限"的不一致。
+        # 原先按组名硬匹配，把 warehouse_staff（历史遗留全权限组）
+        # 当成了审批权限，导致无审批职责的人出现在候选里。
+        designated_approver = None
+        _approver_pk = request.POST.get('designated_approver') or None
+        if _approver_pk:
+            _candidate = User.objects.filter(pk=_approver_pk, is_active=True).first()
+            if _candidate and is_approver_candidate(_candidate):
+                designated_approver = _candidate
         customer_ref = _get_by_uuid(Customer, request.POST.get('customer_ref'))
         project_ref = _get_by_uuid(Project, request.POST.get('project_ref'))
         work_order_ref = _get_by_uuid(WorkOrder, request.POST.get('work_order_ref'))
@@ -5140,6 +5151,17 @@ def request_create(request, request_id=None):
                     raise WorkflowError('领用不支持成品设备，请使用借用或售出。')
                 if not selected_assets and not selected_stock_items and not unit_line_assets:
                     raise WorkflowError('请至少选择一项物品。')
+                # 归属校验前置（2026-12-01）。必须在状态校验之前：
+                # 「这不是你的东西」比「当前状态不可用」更接近根因，
+                # 先报归属错误，用户才知道该找谁。
+                if requires_holder(request_type):
+                    _type_label = dict(WorkflowRequest.RequestType.choices).get(
+                        request_type, '该操作')
+                    for _asset in selected_assets:
+                        if _asset.current_holder_id != request.user.pk:
+                            raise WorkflowError(
+                                holder_violation_message(
+                                    _asset.name, request_type, _type_label))
                 for item in [*selected_assets, *selected_stock_items]:
                     if request_type not in item.allowed_request_types.split(','):
                         raise WorkflowError(_candidate_incompatibility_message(item, request_type))
@@ -5152,6 +5174,7 @@ def request_create(request, request_id=None):
                         raise WorkflowError(f'{stock_item.name} 当前可申请数量不足。')
                     if request_type == WorkflowRequest.RequestType.RETURN and stock_item.held_quantity < quantity:
                         raise WorkflowError(f'{stock_item.name} 的本人可归还数量不足。')
+
             with transaction.atomic():
                 workflow_request = draft or WorkflowRequest(applicant=request.user)
                 workflow_request.request_type = request_type
@@ -5215,9 +5238,21 @@ def request_create(request, request_id=None):
 
     assets, stock_items, units = [], [], []
     if query:
-        assets = list(Asset.objects.select_related(
+        _asset_qs = Asset.objects.select_related(
             'item_type', 'warehouse', 'location', 'current_holder'
-        ).filter(asset_search_query(query)).distinct().order_by('asset_code')[:24])
+        ).filter(asset_search_query(query)).distinct()
+        # 归属绑定（2026-12-01）：归还/报损/维修只列自己名下的物品。
+        # 员工不该看到别人名下的资产，从源头减少误操作。
+        # 注意：此处是 GET 分支，request_type 尚未由 POST 赋值，
+        # 需从查询参数取当前选择的类型。
+        _current_type = (
+            request.POST.get('request_type')
+            or request.GET.get('request_type')
+            or WorkflowRequest.RequestType.BORROW
+        )
+        if _current_type in HOLDER_BOUND_TYPES:
+            _asset_qs = _asset_qs.filter(current_holder=request.user)
+        assets = list(_asset_qs.order_by('asset_code')[:24])
         stock_items = list(StockItem.objects.select_related(
             'item_type', 'warehouse', 'location'
         ).filter(
@@ -5303,6 +5338,9 @@ def request_create(request, request_id=None):
         ),
     # 表单字段由 apps.common.form_schema 统一提供（2026-12-01）。
     # 两个入口共用同一份定义，避免字段与必填规则漂移。
+        # 是否显示「处置类」按钮（调拨/出售/退供应商/报废）
+        # 员工只申报、不决策，这些只对仓管开放（2026-12-01）
+        'can_use_disposal_types': is_warehouse_operator(request.user),
     **form_context(selected_request_type, 'request'),
         # 审批人候选只列真正具备审批权限的账号，并排除申请人自己：
         # 自己审批自己等于审批环节失效，除非系统里没有其他审批人（下方单独处理）。
@@ -5310,12 +5348,7 @@ def request_create(request, request_id=None):
         # 自己审批自己等于审批环节失效（除非系统里没有其他审批人，下方单独处理）；
         # admin / label_print 这类维护账号绝不能出现在业务下拉里——既泄露账号存在，
         # 又可能让申请落到没人处理的地方。
-        'approver_choices': exclude_system_accounts(
-            User.objects.filter(
-                is_active=True,
-                groups__name__in=['warehouse_approval', 'warehouse_staff', 'warehouse_admin'],
-            )
-        ).exclude(pk=request.user.pk).distinct().order_by('username'),
+        'approver_choices': [u for u in exclude_system_accounts(User.objects.filter(is_active=True).order_by('first_name', 'username')) if is_approver_candidate(u)],
         'has_other_approver': exclude_system_accounts(
             User.objects.filter(
                 is_active=True,

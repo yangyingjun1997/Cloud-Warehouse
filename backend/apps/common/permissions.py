@@ -120,7 +120,35 @@ def can_execute_inventory(user) -> bool:
 
 
 def can_approve_workflow(user) -> bool:
+    """是否具备审批权（权限判定）。
+
+    注意与 is_designated_approver_candidate 的区别：
+    本函数回答"能不能审批"，包含 warehouse_staff 这类粗粒度仓管角色；
+    候选下拉用另一个函数，只列"明确承担审批职责的人"。
+    """
     return has_warehouse_permission(user, 'warehouse_approval')
+
+
+def is_approver_candidate(user) -> bool:
+    """是否应出现在「指定审批人」下拉里。
+
+    为什么与 can_approve_workflow 分开：
+    warehouse_staff（粗粒度仓管角色）确实能审批 —— 权限判定为真。
+    但把该组下所有人（含仅做录入/执行的 m1/m2）都列进"审批人"下拉，
+    会让申请人误以为找谁批都行，实际上他们并不承担审批职责。
+
+    所以候选列表只列：
+    - 系统管理员
+    - 明确属于 warehouse_approval 或 warehouse_role_approver 的人
+    """
+    if not user or not user.is_authenticated:
+        return False
+    if user.is_superuser:
+        return True
+    return user.groups.filter(
+        name__in=(ADMIN_GROUP, 'warehouse_approval',
+                  'warehouse_role_approver'),
+    ).exists()
 
 
 def can_view_reports(user) -> bool:
@@ -289,3 +317,39 @@ def can_request_type(user, request_type) -> bool:
     if _has_group(user, *ROLE_GROUP_CAPABILITIES.keys(), LEGACY_GROUP):
         return True
     return request_type in EMPLOYEE_REQUEST_TYPES
+
+# ── 归属绑定规则（2026-12-01）──────────────────────────────────────
+#
+# 为什么需要：物品的「处置权」应跟随「持有权」。
+# 不是你的东西，你无权说它坏了、要修、或者要还。
+#
+# 用户确认的边界：
+#   归还 / 报损 / 维修 → 必须是自己名下
+#   借用 / 领用       → 物品在库、无持有人，可替他人借
+#   代他人办归/损/修   → 走仓管的「快速出入库」
+#   在库物品报损       → 仓管才能做（员工没持有就无从判断）
+#
+# 这解决了一个真实漏洞：此前员工能搜到并归还任何人名下的资产。
+
+HOLDER_BOUND_TYPES = frozenset({
+    'return',   # 归还：只有持有者能还
+    'damage',   # 报损：只有持有者知道东西坏了
+    'repair',   # 维修：同报损
+})
+
+
+def requires_holder(request_type) -> bool:
+    """该类型是否要求「物品必须在当前用户名下」。"""
+    return request_type in HOLDER_BOUND_TYPES
+
+
+def holder_violation_message(asset_name, request_type, type_label):
+    """统一的拒绝文案。
+
+    刻意说明「怎么办」，而不只是「不行」——
+    用户被拒绝时最需要知道下一步找谁。
+    """
+    return (
+        f'{asset_name} 不在你名下，无法办理{type_label}。'
+        f'如需代他人办理，请联系仓库管理员在「快速出入库」操作。'
+    )
