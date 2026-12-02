@@ -356,26 +356,9 @@
       sync();
     });
   })();
-  // 账号编辑区默认折叠，点"编辑权限"才展开，避免每行占两三行高度。
-  (() => {
-    // 账号编辑弹窗：用原生 <dialog> 的 showModal，Esc 与背板点击都能关闭。
-    document.querySelectorAll('.account-edit-open').forEach((button) => {
-      button.addEventListener('click', () => {
-        const dialog = document.getElementById(button.dataset.dialog);
-        if (!dialog) return;
-        dialog.showModal();
-      });
-    });
-    document.querySelectorAll('.account-dialog').forEach((dialog) => {
-      dialog.querySelectorAll('.account-dialog-close').forEach((btn) => {
-        btn.addEventListener('click', () => dialog.close());
-      });
-      // 点击背板关闭：dialog 本身覆盖整屏，事件目标是 dialog 时才视为点背板
-      dialog.addEventListener('click', (event) => {
-        if (event.target === dialog) dialog.close();
-      });
-    });
-  })();
+  // 账号编辑弹窗逻辑已移到 permission-dialogs.js（2026-12-02）。
+  // 原因：弹窗改为 <template> + JS 克隆，需要按行数据渲染，
+  // 与全站无关，放到页面级 JS 更合适，也避免全站加载无用代码。
 </script>
 <script nonce="{{ csp_nonce }}">
   // 提交反馈（2026-11-20）：保存后要整页跳回列表，用户点完看不到任何变化，

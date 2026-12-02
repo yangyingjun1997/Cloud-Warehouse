@@ -1590,10 +1590,13 @@ def permission_management(request):
             role_label = f'{len(granted)} 项权限'
         else:
             role_label = '普通员工'
+        _profile = UserProfile.objects.filter(user=user).first()
         rows.append({
             'user': user,
-            'profile': UserProfile.objects.filter(user=user).first(),
+            'profile': _profile,
             'permissions': granted,
+            # 逗号分隔的权限值，供前端弹窗回填（2026-12-02）
+            'permission_value_string': ','.join(sorted(granted)),
             'is_admin': 'warehouse_admin' in names,
             'display_name': user.get_full_name().strip(),
             'role_label': role_label,
@@ -4934,12 +4937,43 @@ def business_dashboard(request):
 
     out_delta, out_direction = _delta(out_count, prev_out_count)
 
+    # ── 8. 同比（2026-12-02 新增）──
+    # 与去年同期对比。环比看短期波动，同比看长期趋势，
+    # 两者结合才能判断「是真的在增长，还是季节性波动」。
+    def _same_period_last_year(start, end):
+        """返回去年同期的 (start, end)。
+
+        2 月 29 日会 ValueError，回退到 2 月 28 日。
+        """
+        try:
+            return (start.replace(year=start.year - 1),
+                    end.replace(year=end.year - 1))
+        except ValueError:
+            return (start.replace(year=start.year - 1, day=28),
+                    end.replace(year=end.year - 1, day=28))
+
+    yoy_start, yoy_end = _same_period_last_year(start_date, today)
+
+    last_year_out_count = InventoryTransaction.objects.filter(
+        action__in=OUT_ACTIONS,
+        business_date__gte=yoy_start,
+        business_date__lte=yoy_end,
+    ).count()
+
+    yoy_delta, yoy_direction = _delta(out_count, last_year_out_count)
+
     context = {
         'period': period,
         'period_days': days,
         'prev_out_count': prev_out_count,
         'out_delta': out_delta,
         'out_direction': out_direction,
+        # 同比
+        'yoy_start': yoy_start,
+        'yoy_end': yoy_end,
+        'last_year_out_count': last_year_out_count,
+        'yoy_delta': yoy_delta,
+        'yoy_direction': yoy_direction,
         'start_date': start_date,
         'end_date': today,
         # 指标 1

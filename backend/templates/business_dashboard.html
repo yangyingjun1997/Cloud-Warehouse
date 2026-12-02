@@ -4,7 +4,7 @@
 {% block crumb %}经营看板{% endblock %}
 
 {% block content %}
-<section class="page-heading">
+<div class="page-heading">
   <div>
     <h1>经营看板</h1>
     <p class="page-copy">{{ start_date|date:'Y-m-d' }} 至 {{ end_date|date:'Y-m-d' }}，共 {{ period_days }} 天</p>
@@ -21,7 +21,7 @@
     <a class="period-tab{% if period == '365' %} is-active{% endif %}"
        href="?period=365">近一年</a>
   </div>
-</section>
+</div>
 
 {% comment %}
 经营看板（2026-12-02）。
@@ -43,11 +43,19 @@
     <p class="biz-note">期间 {{ out_count }} 次出库 / {{ total_assets }} 件资产</p>
     {% if out_delta %}
     <p class="biz-delta is-{{ out_direction }}">
-      较上期 {% if out_direction == 'up' %}↑{% elif out_direction == 'down' %}↓{% else %}—{% endif %} {{ out_delta }}%
+      环比 {% if out_direction == 'up' %}↑{% elif out_direction == 'down' %}↓{% else %}—{% endif %} {{ out_delta }}%
       <span class="biz-delta-prev">（上期 {{ prev_out_count }} 次）</span>
     </p>
     {% else %}
-    <p class="biz-delta is-flat">上期无出库记录（{{ prev_out_count }} 次）</p>
+    <p class="biz-delta is-flat">环比：上期无出库记录（{{ prev_out_count }} 次）</p>
+    {% endif %}
+    {% if yoy_delta %}
+    <p class="biz-delta is-{{ yoy_direction }}">
+      同比 {% if yoy_direction == 'up' %}↑{% elif yoy_direction == 'down' %}↓{% else %}—{% endif %} {{ yoy_delta }}%
+      <span class="biz-delta-prev">（去年 {{ last_year_out_count }} 次）</span>
+    </p>
+    {% else %}
+    <p class="biz-delta is-flat">同比：去年无出库记录（{{ last_year_out_count }} 次）</p>
     {% endif %}
     <p class="biz-hint">每件资产在期间被使用的平均次数</p>
   </article>

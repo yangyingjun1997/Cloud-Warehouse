@@ -1,0 +1,28 @@
+{% comment %}
+统一页面标题区组件（2026-12-02）
+
+为什么组件化：
+过去 43 个页面各写一遍标题区，导致 6 轮修改仍有遗漏
+（按钮位置不齐、eyebrow 残留、间距不一）。
+组件化后改一处全站生效。
+
+用法：
+  {% include "_page_heading.html" with title="我的申请" copy="提交申请并跟踪审批进度。" %}
+
+带操作按钮时（块内容）：
+  {% include "_page_heading.html" with title="我的申请" copy="..." actions=my_actions_html %}
+
+简单场景直接用块：
+  {% include "_page_heading.html" with title="库存中心" copy="..." %}
+  {# 按钮通过 page-actions 插槽传不进来，改用下面的 include with actions #}
+
+推荐用法（本组件只负责标题 + 说明）：
+  在模板里包一层：
+    <div class="page-heading">
+      {% include "_page_heading_text.html" with title="..." copy="..." %}
+      <div class="page-actions">...按钮...</div>
+    </div>
+
+本文件是「文字部分」的组件，保持最小、最稳。
+{% endcomment %}
+<div><h1>{{ title }}</h1>{% if copy %}<p class="page-copy">{{ copy }}</p>{% endif %}</div>

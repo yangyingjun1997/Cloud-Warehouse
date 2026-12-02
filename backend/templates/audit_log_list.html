@@ -3,10 +3,10 @@
 {% block title %}审计日志 - 售后仓库管理系统{% endblock %}
 {% block crumb %}系统设置 / 审计日志{% endblock %}
 {% block content %}
-<section class="page-heading">
+<div class="page-heading">
   <div><h1>审计日志</h1><p class="page-copy">查看账号、单据和库存操作的留痕。</p></div>
   <span class="tag neutral">当前筛选 {{ audit_logs.paginator.count }} 条</span>
-</section>
+</div>
 
 <section class="panel mt-14 management-filter">
   <section class="filter-bar filter-collapsible" data-filter-bar><div class="filter-toggle-row"><button type="button" class="filter-toggle" data-filter-toggle aria-expanded="false" aria-controls="filter-body-audit_log_list">筛选<span class="filter-badge" data-filter-badge hidden></span></button></div><div class="filter-body" id="filter-body-audit_log_list" data-filter-body hidden><form method="get" class="management-filter-form">

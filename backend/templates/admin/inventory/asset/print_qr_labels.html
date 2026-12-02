@@ -1,5 +1,6 @@
 {% extends "admin/base_site.html" %}
 
+{% load static %}
 {% block extrastyle %}
   {{ block.super }}
   <style nonce="{{ csp_nonce }}">
@@ -75,42 +76,5 @@
     </div>
   </div>
 
-  <script nonce="{{ csp_nonce }}">
-    (function () {
-      const button = document.getElementById('send-to-printer');
-      if (!button) return;
-      const assetIds = Array.from(document.querySelectorAll('.asset-label'))
-        .map(function (node) { return node.dataset.assetId; })
-        .filter(Boolean);
-
-      button.addEventListener('click', function () {
-        button.disabled = true;
-        button.textContent = '正在提交…';
-        fetch('{% url "label-job-create" %}', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': '{{ csrf_token }}',
-          },
-          body: JSON.stringify({ asset_ids: assetIds }),
-        })
-          .then(function (response) { return response.json().then(function (body) { return { ok: response.ok, body: body }; }); })
-          .then(function (result) {
-            if (!result.ok) {
-              alert(result.body.detail || '提交失败。');
-              button.disabled = false;
-              button.textContent = '发送到贴纸打印机';
-              return;
-            }
-            alert('已提交打印作业：' + result.body.asset_count + ' 张，打印机会自动取走。');
-            button.textContent = '已提交';
-          })
-          .catch(function () {
-            alert('网络异常，提交失败。');
-            button.disabled = false;
-            button.textContent = '发送到贴纸打印机';
-          });
-      });
-    })();
-  </script>
+  <script src="{% static 'warehouse/print-qr-labels.js' %}" defer></script>
 {% endblock %}

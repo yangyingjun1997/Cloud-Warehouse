@@ -22,17 +22,32 @@ class PermissionDialogMarkupTests(TestCase):
         self.client.force_login(self.admin)
 
     def test_dialog_id_matches_button_target(self):
+        """2026-12-02：弹窗改为 <template> + JS 克隆。
+
+        原来每个账号渲染一个 <dialog>（20 个 = 61 KB），
+        现在只渲染一个模板，JS 点击时克隆并填数据。
+        断言改为：
+          1. 有编辑按钮且携带 data-account JSON
+          2. 有 account-dialog-template 模板
+          3. 模板里有 dialog
+        """
         html = self.client.get('/permissions/').content.decode('utf-8')
 
-        targets = re.findall(r'data-dialog="([^"]+)"', html)
-        self.assertTrue(targets, '没有渲染出编辑按钮')
+        # 编辑按钮携带 data-account
+        targets = re.findall(r'data-account="([^"]+)"', html)
+        if not targets:
+            targets = re.findall(r"data-account='([^']+)'", html)
+        self.assertTrue(targets, '没有渲染出携带数据的编辑按钮')
 
-        dialog_ids = set(re.findall(r'<dialog[^>]*id="([^"]+)"', html))
-        for target in targets:
-            self.assertIn(
-                target, dialog_ids,
-                f'按钮 data-dialog={target} 找不到对应弹窗，点击会无反应',
-            )
+        # JSON 可解析
+        import json
+        for target in targets[:3]:
+            data = json.loads(target.replace('&quot;', '"'))
+            self.assertIn('username', data)
+
+        # 模板存在且含 dialog
+        self.assertIn('account-dialog-template', html)
+        self.assertIn('<dialog', html)
 
     def test_dialog_contains_permissions_and_dingtalk(self):
         html = self.client.get('/permissions/').content.decode('utf-8')

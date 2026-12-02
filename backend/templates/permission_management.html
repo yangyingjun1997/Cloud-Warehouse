@@ -1,4 +1,5 @@
 {% extends "web_base.html" %}
+{% load static %}
 {% block title %}账号与权限 - 售后仓库管理系统{% endblock %}
 {% block crumb %}账号与权限{% endblock %}
 {% block content %}
@@ -23,29 +24,39 @@
 <section class="panel account-list"><div class="panel-head"><div><h2>待开通申请</h2><span>登录页提交的账号申请，核对后建号或驳回</span></div><span>{{ pending_account_requests|length }} 条</span></div>{% if pending_account_requests %}<div class="table-scroll"><table class="data-table"><thead><tr><th>姓名</th><th>建议账号</th><th>电话</th><th>申请说明</th><th>提交时间</th><th>处理</th></tr></thead><tbody>{% for item in pending_account_requests %}<tr><td><strong>{{ item.record.real_name }}</strong></td><td class="code">{{ item.suggested_username }}</td><td>{{ item.record.phone }}</td><td>{{ item.record.reason|default:'—'|truncatechars:40 }}</td><td>{{ item.record.created_at|date:'Y-m-d H:i' }}</td><td><form class="d-inline" method="post">{% csrf_token %}<input type="hidden" name="action" value="resolve_account_request"><input type="hidden" name="request_id" value="{{ item.record.id }}"><button class="button button-secondary" type="submit" data-confirm="确认该申请已建号？请先在下方创建账号。">标记已建号</button></form><form class="d-inline" method="post">{% csrf_token %}<input type="hidden" name="action" value="reject_account_request"><input type="hidden" name="request_id" value="{{ item.record.id }}"><button class="button button-danger" type="submit" data-confirm="确认驳回该开通申请？">驳回</button></form></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state">暂无待处理的开通申请</div>{% endif %}</section>
 
 <section class="panel account-list"><div class="panel-head"><div><h2>已有账号</h2><span>点击「编辑」在弹窗中调整权限与钉钉绑定</span></div><span>{{ user_rows|length }} 个</span></div><div class="account-table-wrap"><table class="data-table account-table"><thead><tr><th>账号与姓名</th><th>角色</th><th>部门</th><th>钉钉</th><th>操作</th></tr></thead><tbody>{% for row in user_rows %}<tr><td><strong>{{ row.user.username }}</strong>{% if row.display_name %}<small class="account-meta">{{ row.display_name }}</small>{% endif %}{% if row.user.is_superuser %}<span class="tag neutral">运维账号</span>{% endif %}</td><td><span class="tag {% if row.is_admin %}waiting{% else %}neutral{% endif %}">{{ row.role_label }}</span></td><td>{% if row.user.is_superuser %}<span class="muted">—</span>{% else %}{{ row.profile.department.name|default:'未指定' }}{% endif %}</td><td>{% if row.profile.is_dingtalk_bound %}<span class="tag waiting">已绑定</span>{% else %}<span class="tag neutral">未绑定</span>{% endif %}</td><td>{% if row.user.is_superuser %}<span class="tag neutral">不可删除</span>{% else %}<div class="account-row-actions">{% if not can_manage_roles %}{% include "_no_permission.html" %}{% endif %}
-{% if can_manage_roles %}<button type="button" class="button button-secondary account-edit-open" data-dialog="role-dialog-{{ row.user.id }}">编辑</button>{% endif %}<form class="d-inline" method="post">{% csrf_token %}<input type="hidden" name="action" value="toggle_active"><input type="hidden" name="user_id" value="{{ row.user.id }}"><button class="button button-secondary" type="submit" data-confirm="确认{{ row.user.is_active|yesno:"停用,启用" }}账号 {{ row.user.username }}？停用后该账号不能登录，但历史记录保留。">{{ row.user.is_active|yesno:"停用,启用" }}</button></form><form class="d-inline" method="post">{% csrf_token %}<input type="hidden" name="action" value="reset_password"><input type="hidden" name="user_id" value="{{ row.user.id }}"><button class="button button-secondary" type="submit" data-confirm="确认给 {{ row.user.username }} 重置密码？系统会生成临时密码并作废其所有登录会话。">重置密码</button></form>{% if can_manage_roles %}<form class="d-inline" method="post">{% csrf_token %}<input type="hidden" name="action" value="delete_user"><input type="hidden" name="user_id" value="{{ row.user.id }}"><button class="button button-danger" type="submit" data-confirm="确认删除账号 {{ row.user.username }}？有历史记录的账号无法删除，请改用停用。">删除</button></form>{% endif %}</div>{% endif %}</td></tr>{% endfor %}</tbody></table></div></section>
+{% if can_manage_roles %}<button type="button" class="button button-secondary account-edit-open" data-account='{"username": "{{ row.user.username|escapejs }}", "user_id": "{{ row.user.id }}", "display_name": "{{ row.display_name|default:""|escapejs }}", "employee_no": "{{ row.profile.employee_no|default:""|escapejs }}", "dingtalk": "{{ row.profile.dingtalk_user_id|default:""|escapejs }}", "department_id": "{{ row.profile.department_id|default:"" }}", "permissions": "{{ row.permission_value_string }}", "is_admin": {% if row.is_admin %}true{% else %}false{% endif %}}'>编辑</button>{% endif %}<form class="d-inline" method="post">{% csrf_token %}<input type="hidden" name="action" value="toggle_active"><input type="hidden" name="user_id" value="{{ row.user.id }}"><button class="button button-secondary" type="submit" data-confirm="确认{{ row.user.is_active|yesno:"停用,启用" }}账号 {{ row.user.username }}？停用后该账号不能登录，但历史记录保留。">{{ row.user.is_active|yesno:"停用,启用" }}</button></form><form class="d-inline" method="post">{% csrf_token %}<input type="hidden" name="action" value="reset_password"><input type="hidden" name="user_id" value="{{ row.user.id }}"><button class="button button-secondary" type="submit" data-confirm="确认给 {{ row.user.username }} 重置密码？系统会生成临时密码并作废其所有登录会话。">重置密码</button></form>{% if can_manage_roles %}<form class="d-inline" method="post">{% csrf_token %}<input type="hidden" name="action" value="delete_user"><input type="hidden" name="user_id" value="{{ row.user.id }}"><button class="button button-danger" type="submit" data-confirm="确认删除账号 {{ row.user.username }}？有历史记录的账号无法删除，请改用停用。">删除</button></form>{% endif %}</div>{% endif %}</td></tr>{% endfor %}</tbody></table></div></section>
 
-{% if can_manage_roles %}{% for row in user_rows %}{% if not row.user.is_superuser %}
-<dialog class="account-dialog" id="role-dialog-{{ row.user.id }}">
-  <form method="post" class="account-dialog-form">{% csrf_token %}<input type="hidden" name="action" value="assign_role"><input type="hidden" name="user_id" value="{{ row.user.id }}">
-    <header class="account-dialog-head"><div><h2>{{ row.user.username }}{% if row.display_name %} · {{ row.display_name }}{% endif %}</h2><p>按实际职责勾选业务权限；未勾选任何业务权限的账号只能提交和查看自己的申请。</p></div><button type="button" class="account-dialog-close" aria-label="关闭">×</button></header>
+
+{% comment %}
+  账号编辑弹窗模板（2026-12-02）
+  原来每个账号渲染一个完整 <dialog>，20 个账号 = 61 KB。
+  改用 <template>：浏览器不解析其内容，只渲染一次，
+  JS 点击「编辑」时克隆并填数据。
+  预期页面从 110 KB 降到约 52 KB。
+{% endcomment %}
+<template id="account-dialog-template">
+<dialog class="account-dialog" id="role-dialog">
+  <form method="post" class="account-dialog-form">{% csrf_token %}<input type="hidden" name="action" value="assign_role"><input type="hidden" name="user_id" value="__USERID__">
+    <header class="account-dialog-head"><div><h2>__USERNAME____DISPLAY_BLOCK__</h2><p>按实际职责勾选业务权限；未勾选任何业务权限的账号只能提交和查看自己的申请。</p></div><button type="button" class="account-dialog-close" aria-label="关闭">×</button></header>
     <div class="account-dialog-body">
       <section class="account-dialog-block">
         <h3>业务权限</h3>
-        <div class="permission-chips">{% for value,label in permission_choices.items %}<label class="permission-chip{% if value in row.permissions %} is-on{% endif %}"><input type="checkbox" name="permissions" value="{{ value }}" {% if value in row.permissions %}checked{% endif %}> <span>{{ label }}</span></label>{% endfor %}<label class="permission-chip{% if row.is_admin %} is-on{% endif %}"><input type="checkbox" name="is_admin" value="1" {% if row.is_admin %}checked{% endif %}> <span>仓库管理员</span></label></div>
+        <div class="permission-chips">{% for value,label in permission_choices.items %}<label class="permission-chip__PERM_ISON__"><input type="checkbox" name="permissions" value="{{ value }}" __PERM_CHECKED__> <span>{{ label }}</span></label>{% endfor %}<label class="permission-chip__ADMIN_ISON__"><input type="checkbox" name="is_admin" value="1" __ADMIN_CHECKED__> <span>仓库管理员</span></label></div>
       </section>
       <section class="account-dialog-block">
         <h3>账号资料</h3>
         <div class="account-dialog-grid">
-          <div class="form-field"><label for="dept-{{ row.user.id }}">所属部门</label><select id="dept-{{ row.user.id }}" name="department_id"><option value="">未指定</option>{% for department in departments %}<option value="{{ department.id }}" {% if row.profile.department_id == department.id %}selected{% endif %}>{{ department.name }}</option>{% endfor %}</select></div>
-          <div class="form-field"><label for="ding-{{ row.user.id }}">钉钉用户 ID</label><input id="ding-{{ row.user.id }}" name="dingtalk_user_id" value="{{ row.profile.dingtalk_user_id|default:'' }}" maxlength="128" placeholder="企业通讯录中的 userid"></div>
+          <div class="form-field"><label for="dept-__USERID__">所属部门</label><select id="dept-__USERID__" name="department_id"><option value="">未指定</option>{% for department in departments %}<option value="{{ department.id }}" __DEPT_SELECTED__>{{ department.name }}</option>{% endfor %}</select></div>
+          <div class="form-field"><label for="ding-__USERID__">钉钉用户 ID</label><input id="ding-__USERID__" name="dingtalk_user_id" value="__DINGTALK__" maxlength="128" placeholder="企业通讯录中的 userid"></div>
         </div>
-        <input type="hidden" name="employee_no" value="{{ row.profile.employee_no|default_if_none:'' }}">
+        <input type="hidden" name="employee_no" value="__EMPNO__">
         <p class="account-dialog-hint">钉钉用户 ID 用于发送个人工作通知；留空则使用站内通知。</p>
       </section>
     </div>
     <footer class="account-dialog-foot"><button type="button" class="button button-secondary account-dialog-close">取消</button><button class="button button-primary" type="submit">保存</button></footer>
   </form>
 </dialog>
-{% endif %}{% endfor %}{% endif %}
+</template>
+{% load static %}
+<script src="{% static 'warehouse/permission-dialogs.js' %}" defer></script>
 {% endblock %}
