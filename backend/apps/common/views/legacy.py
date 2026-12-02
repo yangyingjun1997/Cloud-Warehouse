@@ -15,6 +15,10 @@
 必须同步更新 URL 配置，否则会 404。
 """
 
+# ────────────────────────────────────────────────────────────────────────────
+# region 公共工具函数
+# ────────────────────────────────────────────────────────────────────────────
+
 def form_context(request_type, mode):
     """为模板准备字段渲染上下文。
 
@@ -379,6 +383,10 @@ def _safe_next_url(request, param='next') -> str:
     return value
 
 
+# ────────────────────────────────────────────────────────────────────────────
+# region 资产与库存
+# ────────────────────────────────────────────────────────────────────────────
+
 def _asset_return_target(request) -> str:
     """资产保存后要跳回的地址。
 
@@ -417,6 +425,10 @@ def _asset_qr_image(asset) -> str:
     image.save(buffer, format='PNG')
     return base64.b64encode(buffer.getvalue()).decode('ascii')
 
+
+# ────────────────────────────────────────────────────────────────────────────
+# region 健康检查与基础页面
+# ────────────────────────────────────────────────────────────────────────────
 
 def health(request):
     try:
@@ -574,6 +586,10 @@ def logout_view(request):
     return redirect('login')
 
 
+# ────────────────────────────────────────────────────────────────────────────
+# region 账号与权限
+# ────────────────────────────────────────────────────────────────────────────
+
 @login_required
 def account_session_list(request):
     current_session = register_account_session(request, request.user)
@@ -697,6 +713,10 @@ def _selection_values(request):
         stock_values = [source.get('stock_item_id')]
     return _unique_uuid_values(asset_values), _unique_uuid_values(stock_values)
 
+
+# ────────────────────────────────────────────────────────────────────────────
+# region 申请与审批
+# ────────────────────────────────────────────────────────────────────────────
 
 def _load_selected_items(request):
     asset_ids, stock_item_ids = _selection_values(request)
@@ -1187,6 +1207,10 @@ def asset_lookup(request):
         'user_role_label': _user_role_label(request.user, user_is_operator, user_is_system_admin),
     })
 
+
+# ────────────────────────────────────────────────────────────────────────────
+# region 系统与审计
+# ────────────────────────────────────────────────────────────────────────────
 
 @login_required
 def notification_center(request):
@@ -2338,6 +2362,10 @@ def replenishment_suggestions(request):
         'user_role_label': _user_role_label(request.user, True, is_system_administrator(request.user)),
     })
 
+
+# ────────────────────────────────────────────────────────────────────────────
+# region 报表与看板
+# ────────────────────────────────────────────────────────────────────────────
 
 @role_required(can_manage_inventory, message='当前账号没有采购草稿查看权限，如需开通请联系系统管理员。')
 def purchase_draft_list(request):
@@ -5774,3 +5802,4 @@ def favicon(request):
     from django.shortcuts import redirect
     return redirect('/static/warehouse/icon-192.png', permanent=True)
 
+# endregion
