@@ -246,6 +246,13 @@ fi
 # 模板注释格式（2026-12-01）
 # Django 的 {# #} 只支持单行，跨行会被原样输出到页面。
 # 这个问题在多轮改造中反复出现，加自动检查防止重犯。
+step "模板编译检查"
+if "$PY" "$BACKEND/scripts/check_templates.py" >/dev/null 2>&1; then
+  ok "全部模板可编译"
+else
+  bad "存在模板语法错误（会导致页面 500）"
+fi
+
 step "模板注释格式"
 if "$PY" "$BACKEND/scripts/check_multiline_comments.py" >/dev/null 2>&1; then
   ok "无跨行 {# #} 注释"

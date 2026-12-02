@@ -1125,7 +1125,7 @@ class DashboardAndAdminTests(TestCase):
         self.client.force_login(admin)
         response = self.client.get('/warehouse/assets/new/')
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, '资产状态、持有人和归属部门由审批后的出入库流程维护')
+        self.assertContains(response, '状态与持有人由出入库流程维护')
 
     def test_warehouse_management_filters_assets_by_four_state_dimensions(self):
         borrowed_asset = Asset.objects.create(

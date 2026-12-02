@@ -3,7 +3,7 @@
 {% block crumb %}库存占用与借用{% endblock %}
 {% block content %}
 <div class="reservation-page">
-<div class="page-heading"><div><h1>库存占用与借用</h1><p class="page-copy">集中查看申请提交后占用的库存、待出库占用和借用延期。审批通过后库存会保持占用，直到实际出库或申请关闭。</p></div></div>
+<div class="page-heading"><div><h1>库存占用与借用</h1><p class="page-copy">查看申请占用的库存与借用延期。</p></div></div>
 <div class="metric-grid">
   <a class="metric" href="?"><span class="metric-label">占用中的资产</span><strong class="metric-value">{{ active_asset_count }}</strong><span class="metric-note">件</span></a>
   <a class="metric" href="?"><span class="metric-label">占用中的耗材配件</span><strong class="metric-value">{{ active_stock_quantity }}</strong><span class="metric-note">合计数量</span></a>

@@ -24,7 +24,7 @@
     .reason-quick:hover, .reason-quick.is-picked { color: var(--teal); background: var(--teal-soft); border-color: var(--teal); }
   </style>
   <div class="page-heading quick-process-head">
-    <div><h1>快速出入库</h1><p class="page-copy">用于现场、电话或钉钉确认后的仓库代办；可批量选择物品，提交后…</p></div>
+    <div><h1>快速出入库</h1><p class="page-copy">现场或电话确认后的仓库代办，立即生效。</p></div>
     <a class="button button-secondary" href="{% url 'warehouse_management' %}">返回仓库管理</a>
   </div>
   <div class="request-workspace">
@@ -108,7 +108,11 @@
             <button type="button" class="type-sub" data-type="damage" aria-pressed="false">报损</button>
           </div>
           <select id="request_type" name="request_type" required class="type-scene-native">{% for value, label in request_types %}<option value="{{ value }}" {% if selected_request_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-          <p class="type-scene-current">当前类型：<strong data-type-current>{{ selected_request_type|default:'' }}</strong></p>
+          {% comment %}
+  显示中文标签而非枚举值（2026-12-02）。
+  原来直接输出 request_type 的值（如 borrow），用户看不懂。
+{% endcomment %}
+          <p class="type-scene-current">当前类型：<strong data-type-current>{% for value, label in request_types %}{% if selected_request_type == value %}{{ label }}{% endif %}{% endfor %}</strong></p>
         </div>
       </div>
 

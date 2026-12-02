@@ -81,7 +81,7 @@ def offline_operation_sync(request):
 @login_required
 def offline_operation_list(request):
     if not can_execute_inventory(request.user):
-        messages.error(request, '当前账号没有查看离线操作的权限。')
+        messages.error(request, '当前账号没有查看离线操作的权限，如需开通请联系系统管理员。')
         return redirect('home')
     if request.method == 'POST':
         operation = get_object_or_404(OfflineOperation, pk=request.POST.get('operation_id'))
@@ -299,7 +299,7 @@ def approval_queue(request):
 def approval_batch_action(request):
     """批量审批/拒绝申请任务。"""
     if not can_approve_workflow(request.user):
-        messages.error(request, '当前账号没有审批权限。')
+        messages.error(request, '当前账号没有审批权限，如需开通请联系系统管理员。')
         return redirect('approval_queue')
 
     action = request.POST.get('batch_action', '').strip()
@@ -377,7 +377,7 @@ def approval_batch_action(request):
 @login_required
 def reservation_dashboard(request):
     if not is_warehouse_operator(request.user):
-        messages.error(request, '当前账号没有仓库业务权限。')
+        messages.error(request, '当前账号没有仓库业务权限，如需开通请联系系统管理员。')
         return redirect('home')
     if request.method == 'POST':
         action = request.POST.get('action', '')
