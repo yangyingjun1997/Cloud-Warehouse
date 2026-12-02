@@ -4741,9 +4741,16 @@ def report_dashboard(request):
         'transaction_total': transactions.count(),
         'action_cost_total': transactions.aggregate(total=Sum('cost_amount'))['total'] or 0,
         'current_inventory_cost': current_inventory_cost,
+        # 未知 action 兜底为「其他动作」（2026-12-02）。
+        # 直接回退原值会让用户看到 out/in 这类内部枚举——
+        # 曾因演示数据写入非法值导致报表显示英文。
         'action_rows': [
-            {'label': action_labels.get(action, action), 'count': count}
-            for action, count in sorted(action_counts.items(), key=lambda item: item[1], reverse=True)
+            {
+                'label': action_labels.get(action) or '其他动作',
+                'count': count,
+            }
+            for action, count in sorted(
+                action_counts.items(), key=lambda item: item[1], reverse=True)
         ],
         'dimension_rows': dimension_rows,
         'asset_total': max(Asset.objects.count(), 1),
