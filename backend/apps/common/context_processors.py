@@ -77,7 +77,12 @@ def _app_css_version() -> str:
         if cached != key:
             # 用 mtime_ns 的末 10 位，既短又能区分同秒内的修改
             _CSS_VERSION_CACHE['key'] = key
-            _CSS_VERSION_CACHE['value'] = str(stat.st_mtime_ns)[-10:]
+            # 末 10 位 mtime + 前 6 位基于文件大小的短哈希，
+            # 双保险：某些文件系统拷贝时 mtime 可能不变，
+            # 但 size 一定能反映内容变化（除非改后大小恰好相同）。
+            _CSS_VERSION_CACHE['value'] = (
+                f'{stat.st_size:x}{str(stat.st_mtime_ns)[-8:]}'
+            )
         return _CSS_VERSION_CACHE['value']
     except Exception:
         return '1'

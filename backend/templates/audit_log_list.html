@@ -19,7 +19,7 @@
     <div class="form-field"><label for="audit-end-date">结束日期</label><input id="audit-end-date" type="date" name="end_date" value="{{ end_date }}"></div><div class="filter-actions"><a class="button button-secondary filter-reset" href="?" title="清空全部筛选条件">重置</a><button class="button button-secondary" type="submit">筛选</button></div></form></div></section>
 </section>
 
-<section class="panel table-panel">
+<section class="panel mt-14 table-panel">
   <div class="panel-head"><h2>操作记录</h2><span>第 {{ audit_logs.number }} / {{ audit_logs.paginator.num_pages }} 页</span></div>
   <div class="table-scroll"><table class="data-table"><thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>业务对象</th><th>对象编号</th><th>摘要</th><th>详情</th></tr></thead><tbody>
     {% for log in audit_logs %}
