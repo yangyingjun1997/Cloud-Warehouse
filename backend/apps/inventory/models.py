@@ -479,6 +479,21 @@ class Asset(UUIDModel, TimeStampedModel):
         },
     }
 
+
+    class Source(models.TextChoices):
+        """资产来源（2026-12-02 新增，方案 A 受控建档）。
+
+        为什么需要：
+        此前资产可以由「新增物品」凭空创建，没有来源信息，
+        无法回答「这台设备是怎么进系统的」。
+        现在建档时必须选择来源，保证每件资产可追溯。
+        """
+        PURCHASE = 'purchase', '采购入库'
+        SAMPLE = 'sample', '样品 / 赠品'
+        CUSTOMER = 'customer', '客户存放'
+        HISTORICAL = 'historical', '历史补录'
+        SELF_BUILT = 'self_built', '内部自研 / 组装'
+
     system_asset_no = models.CharField(
         '仓库系统资产编号', max_length=32, unique=True, editable=False,
     )
@@ -491,6 +506,15 @@ class Asset(UUIDModel, TimeStampedModel):
     code_source = models.CharField(
         '主资产编码来源', max_length=24, choices=CodeSource.choices,
         default=CodeSource.PENDING_ADMIN,
+    )
+    source = models.CharField(
+        '资产来源',
+        max_length=20,
+        choices=Source.choices,
+        blank=True,
+        default='',
+        db_index=True,
+        help_text='建档时必须选择来源，便于追溯资产是怎么进入系统的。',
     )
     asset_type_code = models.ForeignKey(
         AssetTypeCode, verbose_name='设备类型代码', on_delete=models.PROTECT,

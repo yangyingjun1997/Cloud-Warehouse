@@ -70,7 +70,7 @@ class AssetManagementForm(forms.ModelForm):
     class Meta:
         model = Asset
         fields = [
-            'domain', 'code_source', 'asset_type_code', 'product_model_code', 'asset_code',
+            'domain', 'code_source', 'source', 'asset_type_code', 'product_model_code', 'asset_code',
             'name', 'item_type', 'manufacturer_ref', 'manufacturer', 'model', 'serial_number', 'sn_status',
             'manufacturer_barcode', 'search_aliases', 'received_date',
             'purchase_order_no', 'supplier_ref', 'supplier', 'purchase_amount', 'warranty_until',
@@ -139,6 +139,22 @@ class AssetManagementForm(forms.ModelForm):
             'remarks': forms.Textarea(attrs={'rows': 3}),
         }
 
+        # 资产来源（2026-12-02 方案 A 受控建档）
+        # 新建时必填：每件资产都要说明怎么进系统的。
+        # 编辑时禁用：来源是建档事实，事后改等于篡改历史。
+        if 'source' in self.fields:
+            is_new = self.instance._state.adding
+            self.fields['source'].required = is_new
+            if not is_new:
+                self.fields['source'].disabled = True
+                self.fields['source'].help_text = (
+                    '资产来源在建档时确定，不能修改。如需纠错请走数据校正流程。'
+                )
+            else:
+                self.fields['source'].help_text = (
+                    '必须选择。采购入库需填采购订单号；其他来源请在备注说明来历。'
+                )
+
     def clean(self):
         cleaned_data = super().clean()
         warehouse = cleaned_data.get('warehouse')
@@ -204,6 +220,17 @@ class AssetManagementForm(forms.ModelForm):
             identity_fields = {'asset_code', 'code_source', 'asset_type_code', 'product_model_code'}
             if identity_fields.intersection(self.changed_data) and not cleaned_data.get('identity_change_reason', '').strip():
                 self.add_error('identity_change_reason', '修改资产编码或编码方式时必须填写变更原因。')
+
+        # 资产来源校验（2026-12-02 方案 A 受控建档）
+        # 采购入库必须有采购订单号，否则无法与采购对账，等于凭空造资产。
+        source = cleaned_data.get('source')
+        order_no = (cleaned_data.get('purchase_order_no') or '').strip()
+        if source == Asset.Source.PURCHASE and not order_no:
+            self.add_error(
+                'purchase_order_no',
+                '来源为「采购入库」时必须填写采购订单号，否则无法与采购流程对账。'
+                '如无采购单请改用其他来源。',
+            )
         return cleaned_data
 
 
