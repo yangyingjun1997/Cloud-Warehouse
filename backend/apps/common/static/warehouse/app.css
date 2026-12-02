@@ -2004,3 +2004,47 @@ html:not(.js-enabled) .filter-toggle-row { display: none; }
   @media (max-width: 760px) {
     .type-scene-grid { grid-template-columns: repeat(2, 1fr); }
   }
+
+
+/* ══ 相邻面板统一间距（2026-12-02）══════════════════════════════════
+
+   问题：两个相邻的 <section class="panel"> 直接贴合，视觉上像一个容器。
+   实测全站 10 个页面、20+ 处（工作台/成品设备/盘点/审计/一致性/
+   账权/导入/库存预警/审批/报表）。
+
+   原因：app.css 里没有 .panel 的 margin，也没有相邻间距规则。
+   此前只在「我的审批」手动加过一次 mb-14，属于打补丁。
+
+   现在用相邻兄弟选择器统一处理，模板零改动。
+
+   排除三种情况，避免双重间距：
+   1. grid 容器内部 —— 间距由 gap 负责
+   2. details 内部 —— 折叠区自带视觉分组
+   3. 已带 mt-*/mb-*/my-* 的 —— 尊重模板里显式写的间距
+*/
+
+.panel + .panel:not(.mt-6):not(.mt-8):not(.mt-10):not(.mt-12):not(.mt-14):not(.mt-16):not(.mt-20):not(.mt-22):not(.mb-6):not(.mb-8):not(.mb-10):not(.mb-14):not(.my-8):not(.my-10):not(.my-12) {
+  margin-top: 14px;
+}
+
+/* grid 内部的 panel 不加间距（gap 已处理） */
+.workflow-grid > .panel + .panel,
+.panel-grid > .panel + .panel,
+.report-grid > .panel + .panel,
+.metric-grid > .panel + .panel,
+.managed-body > .panel + .panel,
+.unit-layout .panel + .panel,
+.unit-right > .panel + .panel,
+.lifecycle-grid .panel + .panel {
+  margin-top: 0;
+}
+
+/* details 内部的 panel 不加间距 */
+details .panel + .panel {
+  margin-top: 0;
+}
+
+/* 移动端可折叠区内部的 panel 也不加 */
+.mobile-collapse .panel + .panel {
+  margin-top: 0;
+}
