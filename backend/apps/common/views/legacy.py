@@ -4792,11 +4792,21 @@ def business_dashboard(request):
         purchase_amount__isnull=False,
     ).aggregate(total=Sum('purchase_amount'))['total'] or Decimal('0')
 
-    # 期间出库的金额（按 InventoryTransaction.cost_amount）
-    period_out_value = InventoryTransaction.objects.filter(
+    # 期间出库的金额。
+    # 优先用事务的 cost_amount；为空时回退到关联资产的采购金额
+    # （2026-12-02：实测事务的 cost_amount 大多为空，
+    #  导致「出库价值」永远显示 0，即使资产有采购金额。
+    #  这里做兜底，不改出入库主流程。）
+    period_out_value = Decimal('0')
+    for _txn in InventoryTransaction.objects.filter(
         action__in=OUT_ACTIONS,
         business_date__gte=start_date,
-    ).aggregate(total=Sum('cost_amount'))['total'] or Decimal('0')
+    ).select_related('asset'):
+        _amount = _txn.cost_amount
+        if not _amount and _txn.asset_id and _txn.asset.purchase_amount:
+            _amount = _txn.asset.purchase_amount
+        if _amount:
+            period_out_value += _amount
 
     # 总资产价值（用于算「在用价值占比」）
     total_value = Asset.objects.filter(
