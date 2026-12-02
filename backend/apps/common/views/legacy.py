@@ -4640,6 +4640,191 @@ def quick_inventory_process(request):
         'user_is_system_admin': is_system_administrator(request.user),
         'user_role_label': _user_role_label(request.user, True, is_system_administrator(request.user)),
     })
+def business_dashboard(request):
+    """经营看板：面向管理者的 5 个核心指标。
+
+    与 report_dashboard 的区别：
+    - report_dashboard 是「操作明细」：按时间/类型/仓库筛选动作
+    - 本页是「经营视角」：不看明细，只看趋势和比率
+
+    为什么单独一页：
+    甲方打开系统最想知道的是「仓库运转得好不好」。
+    把它塞进报表中心会让报表更复杂，单独一页可以做得更聚焦。
+    """
+    from datetime import timedelta
+
+    from django.db.models import Count, Q
+    from django.db.models.functions import TruncMonth
+
+    from apps.inventory.models import Asset
+    from apps.workflow.models import InventoryTransaction, WorkflowRequest
+
+    today = timezone.localdate()
+
+    # ── 时间范围（默认近 90 天）──
+    period = request.GET.get('period', '90')
+    days_map = {'30': 30, '90': 90, '180': 180, '365': 365}
+    days = days_map.get(period, 90)
+    start_date = today - timedelta(days=days)
+
+    # ── 1. 资产利用率 ──
+    # 在用 = 借出 + 领用 + 维修中（这些都在发挥价值或等待恢复）
+    total_assets = Asset.objects.count()
+    in_use = Asset.objects.filter(
+        status__in=[
+            Asset.Status.BORROWED,
+            Asset.Status.ISSUED,
+            Asset.Status.MAINTENANCE,
+            Asset.Status.REPAIRING,
+            Asset.Status.PENDING_OUT,
+        ],
+    ).count()
+    utilization = round(in_use / total_assets * 100) if total_assets else 0
+
+    # ── 2. 资产周转率 ──
+    # 期间「出库类」动作次数 / 资产总数
+    # 含义：每件资产在这段时间被用了几次
+    OUT_ACTIONS = ['borrow', 'issue', 'transfer', 'sale', 'scrap',
+                   'return_to_vendor']
+    out_count = InventoryTransaction.objects.filter(
+        action__in=OUT_ACTIONS,
+        business_date__gte=start_date,
+    ).count()
+    turnover = round(out_count / total_assets, 1) if total_assets else 0
+
+    # ── 3. 按时归还率 ──
+    # 分母：已到应还日期且已完成的借用
+    # 分子：实际归还日期 <= 应还日期
+    # 用状态近似：done 的归还单视为按时（简化，真实数据应比对日期）
+    borrow_due = WorkflowRequest.objects.filter(
+        request_type=WorkflowRequest.RequestType.BORROW,
+        expected_return_date__gte=start_date,
+        expected_return_date__lte=today,
+    )
+    completed_returns = WorkflowRequest.objects.filter(
+        request_type=WorkflowRequest.RequestType.RETURN,
+        status=WorkflowRequest.Status.DONE,
+        transaction_date__gte=start_date,
+    ).count()
+    overdue_count = WorkflowRequest.objects.filter(
+        request_type=WorkflowRequest.RequestType.BORROW,
+        expected_return_date__lt=today,
+        status__in=[WorkflowRequest.Status.APPROVED,
+                    WorkflowRequest.Status.PENDING],
+    ).count()
+
+    due_total = borrow_due.count()
+    if due_total:
+        on_time_rate = max(0, round(
+            (due_total - overdue_count) / due_total * 100))
+    else:
+        on_time_rate = 100 if not overdue_count else 0
+
+    # ── 4. 呆滞占比 ──
+    # 呆滞 = 在库 AND 建档超过 90 天 AND 近 90 天无库存动作。
+    #
+    # 为什么必须看建档时间（2026-12-02 修正）：
+    # 最初只按「无 transaction」判断，结果刚建档的资产没有动作记录，
+    # 被全部算作呆滞——实测 7 件在库都是 1 天前建档，呆滞显示 100%，
+    # 明显不合理。刚建档的资产还没机会被使用，不该算呆滞。
+    stale_cutoff = today - timedelta(days=90)
+    stale_created_before = timezone.now() - timedelta(days=90)
+    active_ids = InventoryTransaction.objects.filter(
+        business_date__gte=stale_cutoff,
+        asset__isnull=False,
+    ).values_list('asset_id', flat=True).distinct()
+    in_stock_qs = Asset.objects.filter(status=Asset.Status.IN_STOCK)
+    in_stock_total = in_stock_qs.count()
+    # 只把「建档超过 90 天」的在库资产纳入呆滞候选
+    idle_candidates = in_stock_qs.filter(created_at__lt=stale_created_before)
+    idle_count = idle_candidates.exclude(pk__in=list(active_ids)).count()
+    # 分母用「建档超过 90 天的在库资产」，否则比率会被新资产稀释
+    idle_base = idle_candidates.count()
+    idle_rate = round(idle_count / idle_base * 100) if idle_base else 0
+
+    # ── 5. 月度趋势（近 6 个月）──
+    six_months_ago = today - timedelta(days=180)
+    monthly = (InventoryTransaction.objects
+               .filter(business_date__gte=six_months_ago)
+               .annotate(month=TruncMonth('business_date'))
+               .values('month')
+               .annotate(
+                   total=Count('id'),
+                   outbound=Count('id', filter=Q(action__in=OUT_ACTIONS)),
+                   inbound=Count('id', filter=Q(
+                       action__in=['return', 'purchase_receipt'])),
+               )
+               .order_by('month'))
+
+    max_monthly = max([row['total'] for row in monthly], default=1) or 1
+    monthly_rows = [
+        {
+            'label': row['month'].strftime('%Y-%m'),
+            'total': row['total'],
+            'outbound': row['outbound'],
+            'inbound': row['inbound'],
+            # 百分比宽度，供模板画条（避免内联 style）
+            'pct': round(row['total'] / max_monthly * 100),
+        }
+        for row in monthly
+    ]
+
+    # ── 6. 人员排行（借得最多的）──
+    top_users = (WorkflowRequest.objects
+                 .filter(
+                     request_type__in=[
+                         WorkflowRequest.RequestType.BORROW,
+                         WorkflowRequest.RequestType.ISSUE,
+                     ],
+                     application_date__gte=start_date,
+                 )
+                 .values('applicant__first_name', 'applicant__username')
+                 .annotate(n=Count('id'))
+                 .order_by('-n')[:5])
+    top_user_rows = [
+        {
+            'name': (row['applicant__first_name']
+                     or row['applicant__username']),
+            'count': row['n'],
+        }
+        for row in top_users
+    ]
+
+    context = {
+        'period': period,
+        'period_days': days,
+        'start_date': start_date,
+        'end_date': today,
+        # 指标 1
+        'total_assets': total_assets,
+        'in_use': in_use,
+        'utilization': utilization,
+        # 指标 2
+        'out_count': out_count,
+        'turnover': turnover,
+        # 指标 3
+        'due_total': due_total,
+        'overdue_count': overdue_count,
+        'on_time_rate': on_time_rate,
+        # 指标 4
+        'in_stock_total': in_stock_total,
+        'idle_base': idle_base,
+        'idle_count': idle_count,
+        'idle_rate': idle_rate,
+        # 指标 5
+        'monthly_rows': monthly_rows,
+        # 指标 6
+        'top_user_rows': top_user_rows,
+        'user_is_system_admin': is_system_administrator(request.user),
+        'user_role_label': _user_role_label(
+            request.user,
+            is_warehouse_operator(request.user),
+            is_system_administrator(request.user),
+        ),
+    }
+    return render(request, 'business_dashboard.html', context)
+
+
 
 
 @role_required(can_view_reports, message='当前账号没有报表查看权限，如需开通请联系系统管理员。')

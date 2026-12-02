@@ -78,6 +78,7 @@ urlpatterns = [
     path('approvals/', workflow_web_views.approval_queue, name='approval_queue'),
     path('approvals/batch-action/', workflow_web_views.approval_batch_action, name='approval_batch_action'),
     path('workflow/<uuid:request_id>/', workflow_web_views.workflow_detail, name='workflow_detail'),
+    path('dashboard/', views.business_dashboard, name='business_dashboard'),
     path('reports/', views.report_dashboard, name='report_dashboard'),
     path('reports/transactions.csv', views.transaction_export, name='transaction_export'),
     path('reports/stale-inventory/', views.stale_inventory_report, name='stale_inventory_report'),

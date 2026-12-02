@@ -1,0 +1,123 @@
+{% extends "web_base.html" %}
+
+{% block title %}经营看板 - 售后仓库管理系统{% endblock %}
+{% block crumb %}经营看板{% endblock %}
+
+{% block content %}
+<section class="page-heading">
+  <div>
+    <h1>经营看板</h1>
+    <p class="page-copy">{{ start_date|date:'Y-m-d' }} 至 {{ end_date|date:'Y-m-d' }}，共 {{ period_days }} 天</p>
+  </div>
+  <div class="page-actions">
+    <a class="period-tab{% if period == '30' %} is-active{% endif %}"
+       href="?period=30">近 30 天</a>
+    <a class="period-tab{% if period == '90' %} is-active{% endif %}"
+       href="?period=90">近 90 天</a>
+    <a class="period-tab{% if period == '180' %} is-active{% endif %}"
+       href="?period=180">近 180 天</a>
+    <a class="period-tab{% if period == '365' %} is-active{% endif %}"
+       href="?period=365">近一年</a>
+  </div>
+</section>
+
+{% comment %}
+经营看板（2026-12-02）。
+为什么单独一页：甲方打开系统最想知道「仓库运转得好不好」，
+报表中心是操作明细，这页是经营视角——只看比率和趋势。
+{% endcomment %}
+
+<section class="biz-grid mt-14" aria-label="核心指标">
+  <article class="biz-card">
+    <p class="biz-label">资产利用率</p>
+    <p class="biz-value">{{ utilization }}<small>%</small></p>
+    <p class="biz-note">{{ in_use }} / {{ total_assets }} 件在用</p>
+    <div class="biz-track"><div class="biz-fill{% if utilization >= 70 %} is-good{% elif utilization >= 40 %} is-fair{% else %} is-poor{% endif %}" data-value="{{ utilization }}"></div></div>
+  </article>
+
+  <article class="biz-card">
+    <p class="biz-label">资产周转率</p>
+    <p class="biz-value">{{ turnover }}<small>次</small></p>
+    <p class="biz-note">期间 {{ out_count }} 次出库 / {{ total_assets }} 件资产</p>
+    <p class="biz-hint">每件资产在期间被使用的平均次数</p>
+  </article>
+
+  <article class="biz-card">
+    <p class="biz-label">按时归还率</p>
+    <p class="biz-value">{{ on_time_rate }}<small>%</small></p>
+    <p class="biz-note">逾期未还 {{ overdue_count }} 件{% if due_total %} / 应还 {{ due_total }} 件{% endif %}</p>
+    <div class="biz-track"><div class="biz-fill{% if on_time_rate >= 90 %} is-good{% elif on_time_rate >= 70 %} is-fair{% else %} is-poor{% endif %}" data-value="{{ on_time_rate }}"></div></div>
+  </article>
+
+  <article class="biz-card">
+    <p class="biz-label">呆滞占比</p>
+    <p class="biz-value">{{ idle_rate }}<small>%</small></p>
+    <p class="biz-note">{% if idle_base %}{{ idle_count }} / {{ idle_base }} 件建档超 90 天的在库资产无动作{% else %}暂无建档超 90 天的在库资产{% endif %}</p>
+    <p class="biz-hint">{% if idle_rate >= 50 %}建议清理长期闲置资产{% else %}库存流动性正常{% endif %}</p>
+  </article>
+</section>
+
+<section class="panel mt-14">
+  <div class="panel-head">
+    <h2>月度出入库趋势</h2>
+    <span>近 6 个月</span>
+  </div>
+  {% if monthly_rows %}
+  <div class="biz-bars">
+    {% for row in monthly_rows %}
+    <div class="biz-bar-row">
+      <span class="biz-bar-label">{{ row.label }}</span>
+      <div class="biz-bar-track">
+        <div class="biz-bar-fill" data-value="{{ row.pct }}"></div>
+      </div>
+      <span class="biz-bar-count">{{ row.total }} 笔</span>
+      <span class="biz-bar-detail">出 {{ row.outbound }} / 入 {{ row.inbound }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p>近 6 个月没有出入库记录。</p>
+    <p class="text-muted text-12">出入库单审批通过并由仓库执行后，这里会显示月度趋势。</p>
+  </div>
+  {% endif %}
+</section>
+
+<div class="panel-grid mt-14">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>借用排行</h2>
+      <span>Top 5</span>
+    </div>
+    {% if top_user_rows %}
+    <div class="biz-ranking">
+      {% for row in top_user_rows %}
+      <div class="biz-rank-row">
+        <span class="biz-rank-no">{{ forloop.counter }}</span>
+        <span class="biz-rank-name">{{ row.name }}</span>
+        <span class="biz-rank-count">{{ row.count }} 次</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">期间没有借用或领用记录</div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>指标说明</h2>
+    </div>
+    <dl class="biz-defs">
+      <dt>资产利用率</dt>
+      <dd>借出、领用、维修中的资产占总数比例。越高说明资产在发挥价值。</dd>
+      <dt>资产周转率</dt>
+      <dd>期间出库次数 ÷ 资产总数。数值越高说明资产被反复使用。</dd>
+      <dt>按时归还率</dt>
+      <dd>按期归还的比例。低于 70% 说明催办机制需要加强。</dd>
+      <dt>呆滞占比</dt>
+      <dd>在库超过 90 天没有任何库存动作的比例。过高应清理或调拨。</dd>
+    </dl>
+  </section>
+</div>
+{% endblock %}
