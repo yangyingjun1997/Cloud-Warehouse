@@ -2,7 +2,7 @@
 {% block title %}报表中心 - 售后仓库管理系统{% endblock %}
 {% block crumb %}报表中心{% endblock %}
 {% block content %}
-  <div class="page-heading"><div><h1>报表中心</h1><p class="page-copy">{% if show_financials %}按已执行库存动作统计数量与库存成本价值，历史价值以操作发生时快照为准。{% else %}按已执行库存动作统计数量。{% endif %}</p></div><div class="page-actions"><a class="button button-secondary" href="{% url 'stale_inventory_report' %}">呆滞库存</a><a class="button button-secondary" href="{% url 'transaction_export' %}?{{ request.GET.urlencode }}">导出当前筛选 CSV</a></div></div>
+  <div class="page-heading"><div><h1>报表中心</h1><p class="page-copy">{% if show_financials %}按已执行动作统计数量与成本价值。{% else %}按已执行库存动作统计数量。{% endif %}</p></div><div class="page-actions"><a class="button button-secondary" href="{% url 'stale_inventory_report' %}">呆滞库存</a><a class="button button-secondary" href="{% url 'transaction_export' %}?{{ request.GET.urlencode }}">导出当前筛选 CSV</a></div></div>
   
   {% comment %}
   快捷日期提到首屏（2026-12-01）。

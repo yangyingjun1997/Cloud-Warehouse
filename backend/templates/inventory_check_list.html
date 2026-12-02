@@ -6,9 +6,9 @@
 {% block content %}
 <div class="page-heading">
   <div><h1>盘点任务</h1><p class="page-copy">冻结账面快照，现场扫码核对，管理员复核后才会调整库存。</p></div>
-  {% if can_create_check %}<a class="button button-primary" href="{% url 'inventory_check_create' %}">新建盘点任务</a>{% endif %}
+  <div class="page-actions">{% if can_create_check %}<a class="button button-primary" href="{% url 'inventory_check_create' %}">新建盘点任务</a>{% endif %}</div>
 </div>
-<section class="panel management-filter">
+<section class="panel mt-14 management-filter">
   <section class="filter-bar filter-static" data-filter-bar><div class="filter-toggle-row"><button type="button" class="filter-toggle" data-filter-toggle aria-expanded="false" aria-controls="filter-body-inventory_check_list">筛选<span class="filter-badge" data-filter-badge hidden></span></button></div><div class="filter-body" id="filter-body-inventory_check_list" data-filter-body><form method="get" class="management-filter-form">
     <div class="form-field"><label for="check-status">任务状态</label><select id="check-status" name="status"><option value="">全部状态</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div><div class="filter-actions"><a class="button button-secondary filter-reset" href="?" title="清空全部筛选条件">重置</a><button class="button button-secondary" type="submit">筛选</button></div></form></div></section>
 </section>

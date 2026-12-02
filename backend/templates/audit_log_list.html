@@ -8,7 +8,7 @@
   <span class="tag neutral">当前筛选 {{ audit_logs.paginator.count }} 条</span>
 </section>
 
-<section class="panel management-filter">
+<section class="panel mt-14 management-filter">
   <section class="filter-bar filter-collapsible" data-filter-bar><div class="filter-toggle-row"><button type="button" class="filter-toggle" data-filter-toggle aria-expanded="false" aria-controls="filter-body-audit_log_list">筛选<span class="filter-badge" data-filter-badge hidden></span></button></div><div class="filter-body" id="filter-body-audit_log_list" data-filter-body hidden><form method="get" class="management-filter-form">
     <div class="form-field"><label for="audit-query">关键词</label><input id="audit-query" name="q" value="{{ query }}" placeholder="摘要、动作、对象或操作人"></div>
     <div class="form-field"><label for="audit-actor">操作人</label><select id="audit-actor" name="actor"><option value="">全部操作人</option>{% for actor in actors %}<option value="{{ actor.username }}" {% if selected_actor == actor.username %}selected{% endif %}>{{ actor.username }}</option>{% endfor %}</select></div>

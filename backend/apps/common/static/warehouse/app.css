@@ -2048,3 +2048,118 @@ details .panel + .panel {
 .mobile-collapse .panel + .panel {
   margin-top: 0;
 }
+
+
+/* ══ 筛选容器压缩（2026-12-02）══════════════════════════════════════
+
+   实测问题：筛选栏有两层容器叠加，折叠状态下只显示一个「筛选」按钮，
+   却占约 88px 高度：
+     .panel management-filter  padding 19×2 = 38
+     .filter-bar               padding 10×2 = 20
+     .filter-toggle            高约 30
+   
+   压缩措施：
+   1. 外层 .panel 在承载 filter-bar 时去掉 padding（避免双层面板感）
+   2. filter-bar 自身 padding 降到 8px 12px
+   3. 折叠按钮 padding 降到 5px 12px，字号 12px
+   4. filter-bar 的外边距由父级的 mt-14 负责，这里去掉 margin-bottom
+*/
+
+.panel.management-filter:has(.filter-bar) {
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+
+.filter-bar {
+  margin: 0;
+  padding: 8px 12px;
+}
+
+.filter-toggle {
+  padding: 5px 12px;
+  font-size: 12px;
+}
+
+.filter-toggle-row { gap: 8px; }
+.filter-body { margin-top: 8px; }
+
+/* 展开后字段更紧凑 */
+.filter-bar .management-filter-form {
+  gap: 6px 8px;
+}
+.filter-bar .management-filter-form .form-field {
+  grid-template-rows: 15px 30px;
+  gap: 3px;
+}
+.filter-bar .management-filter-form input,
+.filter-bar .management-filter-form select {
+  height: 30px;
+  min-height: 30px;
+  max-height: 30px;
+  padding: 3px 7px;
+  font-size: 12px;
+}
+
+/* ══ 页面操作按钮统一（2026-12-02）══════════════════════════════════
+
+   实测问题：各页面的操作按钮位置和大小不一致——
+   我的申请/出入库记录/报表中心 有 .page-actions（右上），
+   库存中心/审计日志 没有，按钮散落在页面各处。
+
+   统一规范：
+   - 位置：page-heading 内右侧，与标题同一行
+   - 尺寸：高度 32px，padding 7px 14px，字号 12px
+   - 间距：按钮之间 8px
+*/
+
+.page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.page-heading > div:first-child { min-width: 0; flex: 1; }
+
+.page-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.page-actions .button,
+.page-heading .page-actions .button {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 12px;
+  line-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+/* 页面顶部到第一个区块的间距由标题区负责，避免与 mt-14 叠加 */
+.page-heading + .panel,
+.page-heading + .metric-grid,
+.page-heading + .filter-bar,
+.page-heading + section {
+  margin-top: 14px;
+}
+
+/* 说明文字：压成一行，超出省略 */
+.page-copy {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 680px;
+}
