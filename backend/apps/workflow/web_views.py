@@ -235,7 +235,7 @@ def _can_view_request(user, workflow_request):
 @login_required
 def approval_queue(request):
     if not (can_approve_workflow(request.user) or can_execute_inventory(request.user)):
-        messages.error(request, '当前账号没有仓库审批权限。')
+        messages.error(request, '当前账号没有仓库审批权限，如需开通请联系系统管理员。')
         return redirect('home')
     pending_tasks = ApprovalTask.objects.filter(
         status=ApprovalTask.Status.PENDING,
