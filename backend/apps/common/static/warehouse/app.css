@@ -2412,3 +2412,73 @@ details .panel + .panel {
   color: var(--muted);
   font-size: 11px;
 }
+
+
+/* ══ 库存中心间距统一（2026-12-02）════════════════════════════════════
+
+   问题（实测）：
+     .metric-grid 有 5 处 margin-top（22/14/12/16px），
+     .management-bar 被后面的媒体查询覆盖成 margin-top: 0，
+     导致搜索栏紧贴指标卡，看起来"溢出堆叠"。
+
+   修法：
+     - 指标卡下间距用 --metric-gap 变量统一
+     - 搜索栏恢复自己的 margin-top，不再被覆盖
+     - 用 :where() 降权，不和其他规则打架
+*/
+:root {
+  --metric-gap: 14px;
+}
+
+/* 指标卡与下方搜索栏之间，始终留一个间距 */
+.management-metrics {
+  margin-top: var(--metric-gap);
+  margin-bottom: var(--metric-gap);
+}
+
+/* 搜索栏：紧跟指标卡时不要贴边 */
+.management-metrics + .management-bar,
+.management-metrics + form.management-bar {
+  margin-top: 0;   /* 由上面的 margin-bottom 提供间距 */
+}
+
+/* 若搜索栏前面不是指标卡（如直接用搜索栏的页面），给正常间距 */
+.management-bar {
+  margin-top: var(--metric-gap);
+}
+
+/* ══ 工作台：标题区按钮与下方内容分离（2026-12-02）══════════════════
+
+   问题：右上角三个操作按钮与「资产信息完整度」容器距离过近。
+   修法：给 hero-actions 所在区块和下方容器之间加间距。
+*/
+.hero-actions,
+.page-heading .page-actions {
+  margin-bottom: 2px;
+}
+
+/* 工作台首屏区块与后续容器的分离 */
+.workspace-hero,
+.hero-panel {
+  margin-bottom: 20px;
+}
+
+/* 2026-12-02：工作台首屏底部原来只有 2px padding
+   （.workspace-hero { padding: 4px 0 2px }），
+   导致右上角按钮与下方「资产信息完整度」贴太近。
+   这里显式补足底部间距。 */
+.workspace-hero {
+  padding-bottom: 18px;
+}
+
+/* 首屏概览卡与标题区之间由 padding-bottom 提供间距，不再叠加 margin */
+.workspace-hero + .metric-grid,
+.workspace-hero + .task-summary {
+  margin-top: 0;
+}
+
+/* 资产信息完整度这类首屏卡片，上方留白 */
+.metric-grid:first-of-type,
+.completeness-card {
+  margin-top: 20px;
+}
