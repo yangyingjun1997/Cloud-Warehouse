@@ -4830,6 +4830,32 @@ def business_dashboard(request):
         for row in monthly
     ]
 
+    # ── 5b. 部门维度（2026-12-02 新增）──
+    # 甲方想知道「哪个部门用得多」。
+    # 数据源：申请人的 UserProfile.department。
+    from apps.accounts.models import Department as _Department
+
+    dept_rows = (WorkflowRequest.objects
+                 .filter(
+                     request_type__in=[
+                         WorkflowRequest.RequestType.BORROW,
+                         WorkflowRequest.RequestType.ISSUE,
+                     ],
+                     application_date__gte=start_date,
+                 )
+                 .values('applicant__profile__department__name')
+                 .annotate(n=Count('id'))
+                 .order_by('-n'))
+    dept_total = sum(row['n'] for row in dept_rows) or 1
+    department_rows = [
+        {
+            'name': row['applicant__profile__department__name'] or '未分配部门',
+            'count': row['n'],
+            'pct': round(row['n'] / dept_total * 100),
+        }
+        for row in dept_rows
+    ]
+
     # ── 6. 人员排行（借得最多的）──
     top_users = (WorkflowRequest.objects
                  .filter(
@@ -4839,7 +4865,11 @@ def business_dashboard(request):
                      ],
                      application_date__gte=start_date,
                  )
-                 .values('applicant__first_name', 'applicant__username')
+                 .values(
+                     'applicant__first_name',
+                     'applicant__username',
+                     'applicant__profile__department__name',
+                 )
                  .annotate(n=Count('id'))
                  .order_by('-n')[:5])
     top_user_rows = [
@@ -4847,6 +4877,8 @@ def business_dashboard(request):
             'name': (row['applicant__first_name']
                      or row['applicant__username']),
             'count': row['n'],
+            'department': (row['applicant__profile__department__name']
+                           or '未分配'),
         }
         for row in top_users
     ]
@@ -4881,6 +4913,8 @@ def business_dashboard(request):
         'monthly_rows': monthly_rows,
         # 指标 6
         'top_user_rows': top_user_rows,
+        'department_rows': department_rows,
+        'dept_total': dept_total,
         'user_is_system_admin': is_system_administrator(request.user),
         'user_role_label': _user_role_label(
             request.user,

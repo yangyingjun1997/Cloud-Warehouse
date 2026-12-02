@@ -2359,3 +2359,37 @@ details .panel + .panel {
   letter-spacing: -.02em;
 }
 .biz-value.money small { font-size: 12px; }
+
+
+/* 部门维度（2026-12-02）
+   与月度趋势共用 biz-bar-row，但部门名可能更长，调整第一列宽度。 */
+.biz-dept-row { grid-template-columns: 88px 1fr 68px 52px; }
+.biz-dept-row .biz-bar-fill { background: var(--teal); }
+
+/* 人员排行里的部门小字 */
+.biz-rank-dept {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--muted);
+  background: #f2f5f5;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
+/* 指标说明两列布局（项目变多后单列太长） */
+@media (min-width: 860px) {
+  .biz-defs-cols {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px 28px;
+  }
+  .biz-defs-cols dt { margin-top: 0; }
+}
+
+@media (max-width: 760px) {
+  .biz-dept-row { grid-template-columns: 72px 1fr 56px; }
+  .biz-dept-row .biz-bar-detail { display: none; }
+}
