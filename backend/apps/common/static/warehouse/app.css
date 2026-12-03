@@ -4277,3 +4277,265 @@ body.is-navigating::after {
     overflow-x: hidden;
   }
 }
+
+
+/* ══ 全站容器修复（2026-12-03 Chrome 实测）════════════════════════════
+
+   Chrome 实测发现 5 个容器可见行数过少：
+     离线操作   scroll=119px  可见 1/40 行
+     一致性检查 scroll=108px  可见 1/50 行
+     质保到期   scroll=158px  可见 2/60 行
+     出入库记录 scroll=367px  可见 2/22 行（每行 183px，12 列挤压换行）
+     价格历史   无 page-list
+
+   修复：
+     1. 出入库记录：13 列 → 9 列 + 禁止换行
+     2. 离线操作：本机待同步改 details 折叠（省 153px）
+     3. 质保到期：提醒范围改 details 折叠（省 113px）
+     4. 价格历史：加 page-list 包装
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 1. 出入库记录：紧凑表格 ── */
+@media (min-width: 761px) {
+  .transaction-table {
+    table-layout: auto;
+  }
+  .transaction-table th,
+  .transaction-table td {
+    white-space: nowrap;
+    padding: 6px 8px;
+    font-size: 11.5px;
+    vertical-align: middle;
+  }
+  .transaction-table th {
+    font-size: 10px;
+  }
+  /* 允许物品列稍宽 */
+  .transaction-table td:nth-child(5) {
+    white-space: normal;
+    min-width: 140px;
+    max-width: 260px;
+  }
+  .transaction-table .cell-sub {
+    display: block;
+    font-size: 10px;
+    color: var(--muted);
+    line-height: 1.25;
+  }
+}
+
+/* ── 2. 离线操作：本机待同步折叠 ── */
+@media (min-width: 761px) {
+  .offline-local-panel {
+    flex: 0 0 auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+  .offline-local-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .offline-local-summary::-webkit-details-marker { display: none; }
+  .offline-local-summary::before {
+    content: '\25B8';
+    font-size: 9px;
+    color: var(--muted);
+    transition: transform 150ms ease;
+  }
+  .offline-local-details[open] > .offline-local-summary::before {
+    transform: rotate(90deg);
+  }
+  .offline-local-summary h2 {
+    font-size: 12px;
+    margin: 0;
+  }
+  .offline-local-summary span {
+    font-size: 10px;
+    color: var(--muted);
+    margin-left: auto;
+  }
+  .offline-local-details[open] {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding-bottom: 8px;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+  /* 展开时隐藏重复的标题 */
+  .offline-local-details[open] > .offline-local-summary {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    border-radius: 6px 6px 0 0;
+  }
+}
+
+/* ── 3. 质保到期：提醒范围折叠 ── */
+@media (min-width: 761px) {
+  .warranty-range-panel {
+    flex: 0 0 auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+  .warranty-range-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .warranty-range-summary::-webkit-details-marker { display: none; }
+  .warranty-range-summary::before {
+    content: '\25B8';
+    font-size: 9px;
+    color: var(--muted);
+    transition: transform 150ms ease;
+  }
+  .warranty-range-details[open] > .warranty-range-summary::before {
+    transform: rotate(90deg);
+  }
+  .warranty-range-summary h2 {
+    font-size: 12px;
+    margin: 0;
+  }
+  .warranty-range-summary span {
+    font-size: 10px;
+    color: var(--muted);
+    margin-left: auto;
+  }
+  .warranty-range-details[open] {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding-bottom: 6px;
+  }
+}
+
+/* ── 4. 一致性检查 / 质保：指标卡压缩 ── */
+@media (min-width: 761px) {
+  .page-list > .metric-grid {
+    flex: 0 0 auto;
+    gap: 8px;
+  }
+  .page-list > .metric-grid .metric {
+    padding: 10px 12px;
+  }
+  .page-list > .metric-grid .metric-value {
+    font-size: 20px;
+  }
+  /* 筛选栏压缩 */
+  .page-list > .management-filter {
+    padding: 4px 8px;
+  }
+}
+
+/* ── 5. 价格历史：page-list 布局 ── */
+@media (min-width: 761px) {
+  .page-list > .panel:not(.table-panel) {
+    flex: 0 0 auto;
+  }
+}
+
+
+/* ══ 一致性检查 / 价格历史容器修复（2026-12-03）══════════════════════
+
+   1. 一致性检查：metric-grid 122px + 筛选 127px，表格只剩 119px
+      修复：指标卡紧凑 + 筛选栏折叠
+   2. 价格历史：3 层循环每组一个 panel，没有统一滚动容器
+      修复：加 .price-groups-scroll 统一滚动
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  /* ── 1. 一致性检查指标卡：紧凑横排 ── */
+  .page-list > .consistency-metrics {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 6px;
+  }
+  .page-list > .consistency-metrics .metric {
+    padding: 4px 9px;
+    min-height: 0;
+  }
+  .page-list > .consistency-metrics .metric-label {
+    font-size: 10px;
+    margin: 0;
+  }
+  .page-list > .consistency-metrics .metric-value {
+    font-size: 16px;
+    line-height: 1.05;
+    margin: 0;
+  }
+  .page-list > .consistency-metrics .metric-note {
+    display: none;
+  }
+
+  /* 一致性检查筛选栏：折叠 */
+  .page-list > .consistency-filter {
+    flex: 0 0 auto;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+  .page-list > .consistency-filter .filter-toggle-row {
+    padding: 6px 10px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+
+  /* ── 2. 价格历史：统一滚动容器 ── */
+  .page-list > .price-groups-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 2px;
+  }
+  /* 每个分组的表格不再单独滚动 */
+  .price-groups-scroll .price-group-table {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  /* 分组 panel 紧凑 */
+  .price-groups-scroll > .panel {
+    margin-top: 8px;
+  }
+  .price-groups-scroll > .panel:first-child {
+    margin-top: 0;
+  }
+  .price-groups-scroll .panel-head {
+    padding: 6px 10px;
+  }
+  .price-groups-scroll .panel-head h2 {
+    font-size: 12px;
+  }
+  .price-groups-scroll .data-table th,
+  .price-groups-scroll .data-table td {
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
+
+  /* 价格历史筛选栏固定 */
+  .page-list > .management-filter {
+    flex: 0 0 auto;
+  }
+  .page-list > .page-heading {
+    flex: 0 0 auto;
+  }
+}

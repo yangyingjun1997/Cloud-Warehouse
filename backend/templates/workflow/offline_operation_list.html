@@ -48,14 +48,16 @@
 </section>
 
 {# ── 本机待同步（JS 渲染，保持原结构）── #}
-<section class="panel mt-14">
-  <div class="panel-head">
+<section class="panel mt-14 offline-local-panel">
+  <details class="offline-local-details">
+  <summary class="panel-head offline-local-summary">
     <h2>本机待同步记录</h2>
     <span id="local-offline-summary">正在读取本机队列</span>
-  </div>
+  </summary>
   <div id="local-offline-list" class="compact-record-list">
     <div class="empty-state">正在读取...</div>
   </div>
+  </details>
 </section>
 
 {# ── 服务器复核队列（表格）── #}

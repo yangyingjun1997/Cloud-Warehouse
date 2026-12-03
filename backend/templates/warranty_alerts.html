@@ -33,17 +33,19 @@
   </article>
 </section>
 
-<section class="panel mt-14">
-  <div class="panel-head">
+<section class="panel mt-14 warranty-range-panel">
+  <details class="warranty-range-details">
+  <summary class="panel-head warranty-range-summary">
     <h2>提醒范围</h2>
-    <span>提前 {{ days }} 天</span>
-  </div>
+    <span>提前 {{ days }} 天（点击调整）</span>
+  </summary>
   <div class="page-actions p-10-14">
     {% for choice in day_choices %}
       <a class="text-action{% if choice == days %} is-current{% endif %}"
          href="?days={{ choice }}">提前 {{ choice }} 天</a>
     {% endfor %}
   </div>
+  </details>
 </section>
 
 <section class="panel mt-14 table-panel standalone-table desktop-only">
