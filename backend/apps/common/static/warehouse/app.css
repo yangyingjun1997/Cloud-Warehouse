@@ -71,7 +71,7 @@
        1440px、左右各空 560px。可读性改由内层网格的 auto-fit 保证：
        容器铺满后，卡片/指标会自动增加列数，而不是把单个卡片拉宽。 */
     .content { width: 100%; margin: 0 auto; padding: 28px 34px 42px; }
-    .page-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; }
+    .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
     .workspace-hero { display: flex; align-items: end; justify-content: space-between; gap: 22px; padding: 4px 0 2px; }
     .workspace-hero .eyebrow { margin: 0 0 8px; color: var(--teal); font-size: 11px; font-weight: 700; letter-spacing: .04em; }
     .hero-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
@@ -3576,35 +3576,171 @@ body.is-navigating::after {
     overflow: auto;
   }
 }
-/* ══ 审批队列分区布局（2026-12-03 R14-P1-03）══════════════════════════
 
-   审批页是特殊页面：多个并列区块，不是单一列表。
-   真实结构（5 个区块）：
-     1. 筛选栏            → 固定
-     2. 采购申请审批      → 通常 0 项，较小
-     3. 待我审批          → 最大空间（主要工作）
-     4. 待执行出入库      → 次之
-     5. 我的近期已办      → 固定较矮
+/* ══ 审批队列分区布局（2026-12-03 Chrome 实测修正）══════════════════
 
-   每个区块内部独立滚动，整页不滚动。
+   Chrome 实测发现的问题（视口 1582x748）：
+     待审批 task-list clientH 只有 6px，几乎不可见！
+
+   根因：
+     1. min-height: 140px 与 flex 冲突 —— 固定部分（panel-head +
+        batch-toolbar + padding）本身就有约 100px，
+        min-height 设 140px 时内容区只剩 40px，再被 flex 压缩就没了。
+     2. 三个区块都用 flex-grow，但固定高度区（done-section 180px）
+        占掉了本该给列表的空间。
+
+   正确策略：
+     1. 区块本身不设 min-height（让 flex 完全接管）
+     2. 只给「滚动容器」设 min-height，保证至少能看到几行
+     3. done-section 固定 120px（足够看 3 行，不浪费）
+     4. 待审批 flex:3（主要工作），待执行 flex:2
    ═══════════════════════════════════════════════════════════════════ */
 @media (min-width: 761px) {
+  /* ── 1. 外层 ── */
   .content > .page-list.approval-page {
+    flex: 1 1 auto;
+    min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     overflow: hidden;
   }
 
-  /* 筛选栏固定 */
-  .approval-page > .management-filter {
+  /* 固定区 */
+  .approval-page > .page-heading,
+  .approval-page > .management-filter,
+  .approval-page > form.management-filter {
     flex: 0 0 auto;
   }
 
-  /* 采购申请审批：通常很少，给固定较矮 */
-  .approval-page > .approval-purchase-section {
+  /* page-heading 高度异常修复（Chrome 实测 140px → 正常 ~60px）
+     根因：.page-heading 用 align-items（值异常）+ 内部 div 有 flex:1，
+           导致内部 div 被拉伸到整个可用高度。
+     修复：显式 flex-start + 内部 div 不拉伸。
+  */
+  .approval-page > .page-heading {
+    align-items: flex-start;
+    align-content: flex-start;
     flex: 0 0 auto;
-    max-height: 160px;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+  .approval-page > .page-heading > div:first-child {
+    flex: 0 1 auto;      /* 不拉伸高度，只按内容 */
+    align-self: flex-start;
+    min-width: 0;
+  }
+
+  /* page-heading 保护：明确不允许被拉伸
+     （双保险，即使选择器意外命中也不会撑高） */
+  .approval-page > .page-heading {
+    flex: 0 0 auto !important;
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: space-between !important;
+    align-items: flex-start !important;
+    height: auto !important;
+    gap: 16px !important;
+  }
+
+  /* ── 2. 中间层 1：HTMX 容器 div ──
+     注意：必须精确排除 page-heading！
+     page-heading 也是 .approval-page 的直接子 div，
+     如果被这条规则命中，会变成 flex column + flex:1 1 auto，
+     叠加原有的 justify-content: space-between，
+     单个子元素被推到两端 → 高度被撑到 140px（实测确认）。
+  */
+  .approval-page > div:not(.page-heading):not(.batch-dialog):not(.page-heading-wrap) {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+  }
+
+  /* ── 3. 中间层 2：workflow-grid ── */
+  .approval-page .workflow-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+  }
+
+  /* ── 4. 三个工作区块：只用 flex，不设 min-height ── */
+  .approval-page .approval-pending-section {
+    flex: 3 1 0;          /* 主要工作，占最多 */
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .approval-page .approval-execute-section {
+    flex: 2 1 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  /* ── 5. 区块内部 form 传递 flex ── */
+  .approval-page .approval-pending-section > form,
+  .approval-page .approval-execute-section > form {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* 区块头部固定（h2 标题行） */
+  .approval-page .approval-pending-section > .panel-head,
+  .approval-page .approval-execute-section > .panel-head {
+    flex: 0 0 auto;
+  }
+
+  /* 批量操作栏固定 */
+  .approval-page .batch-toolbar {
+    flex: 0 0 auto;
+  }
+
+  /* ── 6. 滚动容器：给一个合理的最小高度，保证能看到至少 3 行 ── */
+  .approval-page .approval-pending-section .task-list,
+  .approval-page .approval-execute-section .task-list {
+    flex: 1 1 auto;
+    min-height: 140px;      /* 至少 4 行可见 */
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-bottom: 6px;
+  }
+
+  /* ── 7. 我的近期已办：固定较矮（3 行即可）── */
+  .approval-page .approval-done-section {
+    flex: 0 0 auto;
+    height: 96px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .approval-page .approval-done-section > .panel-head {
+    flex: 0 0 auto;
+  }
+  .approval-page .approval-done-section .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+
+  /* ── 8. 采购申请审批（通常 0 项）── */
+  .approval-page .approval-purchase-section {
+    flex: 0 0 auto;
+    max-height: 140px;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -3616,156 +3752,88 @@ body.is-navigating::after {
     overflow-y: auto;
   }
 
-  /* 待我审批：最大空间 */
-  .approval-page > .approval-pending-section {
-    flex: 2 1 0;
-    min-height: 150px;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
+  /* ── 9. 滚动条样式（让用户看出可以滚）── */
+  .approval-page .task-list::-webkit-scrollbar {
+    width: 8px;
   }
-  .approval-page .approval-pending-section .task-list {
-    flex: 1 1 auto;
-    min-height: 0;
-    max-height: none;
-    overflow-y: auto;
+  .approval-page .task-list::-webkit-scrollbar-track {
+    background: #f0f4f4;
   }
-
-  /* 待执行出入库：次之 */
-  .approval-page > .approval-execute-section {
-    flex: 1 1 0;
-    min-height: 110px;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
+  .approval-page .task-list::-webkit-scrollbar-thumb {
+    background: #b8cbc8;
+    border-radius: 4px;
   }
-  .approval-page .approval-execute-section .task-list {
-    flex: 1 1 auto;
-    min-height: 0;
-    max-height: none;
-    overflow-y: auto;
-  }
-
-  /* 我的近期已办：固定较矮 */
-  .approval-page > .approval-done-section {
-    flex: 0 0 auto;
-    max-height: 190px;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-  .approval-page .approval-done-section .table-scroll {
-    max-height: 140px;
-    overflow-y: auto;
+  .approval-page .task-list::-webkit-scrollbar-thumb:hover {
+    background: #8ea9a5;
   }
 }
 
 
-/* ══ 通知中心表格（2026-12-03 R14-P1-03）══════════════════════════════
+/* ══ 库存中心 flex 链路修复（2026-12-03 Chrome 实测）══════════════════
 
-   用户反馈：卡片式排版已读/未读容器大小不一致，看起来乱。
-   改为标准表格，已读未读只改视觉样式，行高完全一致。
-   ═══════════════════════════════════════════════════════════════════ */
-.notification-table td,
-.notification-table th {
-  vertical-align: middle;
-}
+   Chrome 实测发现：库存中心 .table-scroll 高度 4140px，完全不滚动。
 
-/* 列宽固定 */
-.notification-table .col-time {
-  width: 90px;
-  white-space: nowrap;
-  color: var(--muted);
-  font-size: 11px;
-}
-.notification-table .col-title {
-  width: 200px;
-  font-size: 12px;
-}
-.notification-table .col-status {
-  width: 70px;
-  white-space: nowrap;
-}
+   DOM 链（比预期多两层）：
+     content
+       └ .page-list
+           └ div.management-page          ← 多一层
+               └ form.mt-14               ← 多一层（包裹整个列表）
+                   └ section.panel.table-panel
+                       └ div.table-scroll  ← 没拿到约束
 
-/* 内容列：单行省略，不撑高行 */
-.notification-table .cell-content {
-  max-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: #52666c;
-  font-size: 12px;
-}
-
-/* 未读行：加粗 + 左侧色条（不改变行高） */
-.notification-table tr.is-unread-row {
-  background: #f8fbfb;
-}
-.notification-table tr.is-unread-row .col-title {
-  font-weight: 600;
-  color: var(--ink);
-}
-.notification-table tr.is-unread-row .cell-content {
-  color: var(--ink);
-}
-.notification-table tr.is-unread-row > td:first-child {
-  box-shadow: inset 3px 0 0 var(--teal);
-}
-
-/* 已读行：常规字重、灰色 */
-.notification-table tr.is-read-row .col-title,
-.notification-table tr.is-read-row .cell-content {
-  color: var(--muted);
-  font-weight: 400;
-}
-
-/* 悬停 */
-.notification-table tbody tr:hover {
-  background: #f4f9f8;
-}
-.notification-table tbody tr.is-unread-row:hover {
-  background: #eef7f5;
-}
-
-
-/* ══ 长表单提交按钮吸附底部（2026-12-03 R14-P1-03）════════════════════
-
-   新建申请（243 行）和快速出入库（188 行）表单很长，
-   提交按钮在最底部，用户填完必须滚到底才能提交。
-
-   做法：给 .form-actions 加 is-sticky-bottom，
-   滚动到页面底部时吸附在视口底部，随时可提交。
-   （不用重构 DOM —— 这两个页面有 50+ 个 div，强行包装风险高）
+   修复：给中间层也加 flex 传递，让 table-scroll 能撑满剩余高度。
    ═══════════════════════════════════════════════════════════════════ */
 @media (min-width: 761px) {
-  .form-actions.is-sticky-bottom {
-    position: sticky;
-    bottom: 0;
-    z-index: 5;
-    margin-top: 16px;
-    padding: 12px 16px;
-    background: var(--surface);
-    border-top: 1px solid var(--line);
-    box-shadow: 0 -4px 12px rgba(23, 50, 57, 0.06);
+  /* 中间层 1：management-page */
+  .page-list .management-page {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
-}
 
+  /* 中间层 2：包裹列表的 form（库存中心用 form 做批量选择的容器） */
+  .page-list .management-page > form {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
 
-/* ══ 报表中心 / 账权管理表格滚动（2026-12-03 R14-P1-03）══════════════
-   补齐最后两个缺滚动容器的表格，保持全站一致。
-   ═══════════════════════════════════════════════════════════════════ */
-@media (min-width: 761px) {
-  /* 账权管理的账号表容器：内部滚动 */
-  .page-list .account-table-wrap {
+  /* 中间层 3：table-panel */
+  .page-list .management-page > form > .table-panel,
+  .page-list .management-page .table-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* 最终滚动容器 */
+  .page-list .management-page .table-scroll {
     flex: 1 1 auto;
     min-height: 0;
     max-height: none;
     overflow-y: auto;
+    overflow-x: auto;
   }
-  .page-list .account-table-wrap thead th {
+
+  /* 表头 sticky */
+  .page-list .management-page .table-scroll thead th {
     position: sticky;
     top: 0;
     z-index: 2;
     background: #f6f8f7;
+  }
+
+  /* 库存中心里的非列表区块（工具栏、视图切换等）不伸缩 */
+  .page-list .management-page > .warehouse-toolbar,
+  .page-list .management-page > .view-switch,
+  .page-list .management-page > .page-heading,
+  .page-list .management-page > .management-bar {
+    flex: 0 0 auto;
   }
 }
