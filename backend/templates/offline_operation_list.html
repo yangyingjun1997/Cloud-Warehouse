@@ -6,7 +6,9 @@
 
 {% block content %}
   <div class="page-heading">
-    <div><h1>离线操作</h1><p class="page-copy">本机离线记录联网后先送达这里，经复核才会真正修改库存。</p><div class="page-actions"><a class="button button-primary" href="{% url 'quick_inventory_process' %}">直接办理出入库</a></div></div>
+    <div><h1>离线操作</h1><p class="page-copy">本机离线记录联网后先送达这里，经复核才会真正修改库存。</p></div>
+    <div class="page-actions"><a class="button button-primary" href="{% url 'quick_inventory_process' %}">直接办理出入库</a></div>
+  
   </div>
 
   <section class="panel management-filter">

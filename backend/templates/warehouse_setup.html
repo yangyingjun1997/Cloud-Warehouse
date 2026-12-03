@@ -4,18 +4,16 @@
 {% block crumb %}仓库管理 / {{ section_title }}{% endblock %}
 
 {% block content %}
-  <div class="page-heading"><div><h1>{{ section_title }}</h1><p class="page-copy">基础资料由仓库管理员维护。</p><div class="page-actions">{% comment %}
-  基础资料页操作区（2026-12-02）
-  用户要求：从「系统配置」直接进到这里，不要中间的全览页。
-  所以这里补上「全部配置」入口（需要看全貌时用），
-  以及 Django 维护后台入口（仅超级管理员，带风险提示）。
-{% endcomment %}
-<a class="button button-secondary" href="{% url 'system_setup_center' %}">全部配置</a>
-{% if user_is_system_admin %}
-<a class="button button-secondary" href="/admin/" target="_blank" rel="noopener"
-   title="标准后台，绕过业务权限与审计日志。仅用于批量修正数据。">Django 维护后台</a>
-{% endif %}
-<a class="button button-primary" href="{% url 'warehouse_setup_create' section %}">新建{{ section_title }}</a></div></div></div>
+  <div class="page-heading"><div><h1>{{ section_title }}</h1><p class="page-copy">基础资料由仓库管理员维护。</p></div>
+    <div class="page-actions">
+  {% comment %}
+    基础资料页操作区（2026-12-03 精简）
+    用户要求：删掉「全部配置」和「Django 维护后台」按钮。
+    理由：中间全览页多余；admin 只在个人中心放一个入口即可。
+  {% endcomment %}
+  <a class="button button-primary" href="{% url 'warehouse_setup_create' section %}">新建{{ section_title }}</a>
+</div>
+  </div>
   <nav class="management-tabs" aria-label="基础资料分类">{% for key, title in setup_sections %}<a class="management-tab {% if section == key %}active{% endif %}" href="{% url 'warehouse_setup' key %}">{{ title }}</a>{% endfor %}</nav>
   <section class="panel mt-14"><div class="table-scroll"><table class="data-table">
     <thead>

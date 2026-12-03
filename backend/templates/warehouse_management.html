@@ -101,6 +101,12 @@
       <a class="view-switch-btn {% if asset_view == 'list' %}is-active{% endif %}"
          href="?tab=assets&view=list{% if query %}&q={{ query|urlencode }}{% endif %}"
          title="平铺列表">内容列表</a>
+      <a class="view-switch-btn {% if asset_view == 'group' %}is-active{% endif %}"
+         href="?tab=assets&view=group{% if query %}&q={{ query|urlencode }}{% endif %}"
+         title="按类型分组">按类型分组</a>
+    </div>
+  </div>
+
     {% if asset_view == 'group' %}
         {% comment %}
           类型卡片网格（2026-12-03 重做）
@@ -232,6 +238,7 @@
     {% endif %}
 
   {# ══════════ 耗材 tab ══════════ #}
+
   {% else %}
     <section class="panel table-panel mt-14">
       <div class="table-scroll">

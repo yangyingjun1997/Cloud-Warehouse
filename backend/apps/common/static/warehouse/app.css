@@ -3011,3 +3011,36 @@ details .panel + .panel {
 .asset-row.has-row-arrow {
   cursor: pointer;
 }
+
+
+/* 个人资料页的系统维护入口（2026-12-03） */
+.maintenance-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.maintenance-link {
+  display: block;
+  padding: 12px 14px;
+  background: #fafcfc;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  text-decoration: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.maintenance-link:hover {
+  background: #f4f9f8;
+  border-color: #8ebbb6;
+}
+.maintenance-link strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--ink);
+  font-size: 13px;
+}
+.maintenance-link span {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
