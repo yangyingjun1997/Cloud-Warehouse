@@ -19,7 +19,14 @@
   const findActionElement = (node, attr) => {
     let cursor = node;
     while (cursor && cursor !== document) {
-      if (cursor.nodeType === 1 && cursor.hasAttribute(attr)) return cursor;
+      if (cursor.nodeType === 1 && cursor.hasAttribute(attr)) {
+        // 2026-12-03：如果点击目标（或祖先）标记了 data-no-row-nav，
+        // 说明这是行内的交互元素（复选框、按钮、链接），
+        // 不应该触发整行跳转。常用于「点击行进入详情」的表格。
+        const blocker = node.closest?.('[data-no-row-nav]');
+        if (blocker) return null;
+        return cursor;
+      }
       cursor = cursor.parentElement;
     }
     return null;

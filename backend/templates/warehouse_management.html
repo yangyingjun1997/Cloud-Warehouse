@@ -126,7 +126,7 @@
               <table class="data-table asset-table" id="asset-group-table">
                 <thead>
                   <tr>
-                    <th class="cell-select"><input type="checkbox" id="select-all-assets" aria-label="全选"></th>
+                    <th class="cell-select"><input type="checkbox" id="select-all-assets" data-no-row-nav aria-label="全选"></th>
                     <th>名称</th>
                     <th>资产编码</th>
                     <th>SN</th>
@@ -153,7 +153,7 @@
                   <tr class="asset-row" data-group-body="{{ forloop.parentloop.counter0 }}"
                       data-href="{% url 'warehouse_asset_edit' asset.id %}?next={{ request.get_full_path|urlencode }}"
                       tabindex="0">
-                    <td class="cell-select"><input class="asset-selector" type="checkbox" name="asset_ids" value="{{ asset.id }}" aria-label="选择 {{ asset.name }}"></td>
+                    <td class="cell-select"><input class="asset-selector" type="checkbox" data-no-row-nav name="asset_ids" value="{{ asset.id }}" aria-label="选择 {{ asset.name }}"></td>
                     <td><strong>{{ asset.name }}</strong>{% if asset.model %}<small class="cell-sub">{{ asset.manufacturer }} {{ asset.model }}</small>{% endif %}</td>
                     <td class="code">{% if asset.asset_code %}{{ asset.asset_code }}{% else %}<span class="tag pending">暂未赋码</span>{% endif %}</td>
                     <td class="code">{{ asset.serial_number|default:'—' }}</td>
@@ -185,7 +185,7 @@
             <table class="data-table asset-table">
               <thead>
                 <tr>
-                  <th class="cell-select"><input type="checkbox" id="select-all-assets" aria-label="全选当前页"></th>
+                  <th class="cell-select"><input type="checkbox" id="select-all-assets" data-no-row-nav aria-label="全选当前页"></th>
                   <th>名称</th>
                   <th>资产编码</th>
                   <th>SN</th>
@@ -199,7 +199,7 @@
                 <tr class="asset-row"
                     data-href="{% url 'warehouse_asset_edit' asset.id %}?next={{ request.get_full_path|urlencode }}"
                     tabindex="0">
-                  <td class="cell-select"><input class="asset-selector" type="checkbox" name="asset_ids" value="{{ asset.id }}" aria-label="选择 {{ asset.name }}"></td>
+                  <td class="cell-select"><input class="asset-selector" type="checkbox" data-no-row-nav name="asset_ids" value="{{ asset.id }}" aria-label="选择 {{ asset.name }}"></td>
                   <td>
                     <strong>{{ asset.name }}</strong>
                     {% if asset.model %}<small class="cell-sub">{{ asset.manufacturer }} {{ asset.model }}</small>{% endif %}
@@ -262,22 +262,22 @@
               <th>当前库存</th>
               <th>最低库存提醒值</th>
               <th>仓库 / 库位</th>
-              <th class="cell-action">操作</th>
             </tr>
           </thead>
           <tbody>
             {% for item in stock_items %}
-            <tr>
+            <tr class="asset-row stock-row"
+                data-href="{% url 'warehouse_stock_item_edit' item.id %}"
+                tabindex="0">
               <td class="code">{{ item.code }}</td>
               <td><strong>{{ item.name }}</strong></td>
               <td>{{ item.item_type.name }}</td>
               <td>{{ item.quantity }} {{ item.unit }}</td>
               <td>{{ item.safety_stock }}</td>
               <td>{{ item.warehouse.name|default:'未定位' }}{% if item.location %} / {{ item.location.code }}{% endif %}</td>
-              <td class="cell-action"><a href="{% url 'warehouse_stock_item_edit' item.id %}">查看 / 编辑</a></td>
             </tr>
             {% empty %}
-            <tr><td colspan="7"><div class="empty-state">没有匹配的耗材配件。</div></td></tr>
+            <tr><td colspan="6"><div class="empty-state">没有匹配的耗材配件。</div></td></tr>
             {% endfor %}
           </tbody>
         </table>

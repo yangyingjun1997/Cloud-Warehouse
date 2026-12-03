@@ -64,14 +64,33 @@
       }
     }
 
+    // 用 id 判断而不是对象引用比较（2026-12-03）
+    // 原因：selectAll 是脚本加载时 getElementById 的结果，
+    // 若该元素当时不存在（如分组视图动态渲染），引用为 null，
+    // 用 target === selectAll 永远不成立，全选框就没反应。
     document.addEventListener('change', (event) => {
       const target = event.target;
+      if (!target || target.tagName !== 'INPUT') return;
       if (target.classList?.contains('asset-selector')) {
         sync();
-      } else if (target === selectAll) {
-        boxes().forEach((box) => { box.checked = selectAll.checked; });
+      } else if (target.id === 'select-all-assets') {
+        const checked = target.checked;
+        boxes().forEach((box) => { box.checked = checked; });
         sync();
       }
+    });
+
+    // 兜底：全选框的 click 也直接处理一次，
+    // 避免某些浏览器/环境下 change 不触发。
+    document.addEventListener('click', (event) => {
+      const target = event.target;
+      if (target?.id !== 'select-all-assets') return;
+      // 等浏览器切换 checked 后再同步
+      window.setTimeout(() => {
+        const checked = target.checked;
+        boxes().forEach((box) => { box.checked = checked; });
+        sync();
+      }, 0);
     });
 
     clearBtn?.addEventListener('click', () => {
