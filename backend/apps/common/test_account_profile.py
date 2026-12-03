@@ -21,9 +21,16 @@ class AccountProfilePageTests(TestCase):
         self.client = Client()
         self.client.force_login(self.user)
 
-    def test_profile_page_updates_only_display_name(self):
+    def test_profile_page_updates_display_name_and_phone(self):
+        """个人资料页可维护姓名和手机号（2026-12-03 新增手机号）。
+
+        为什么加手机号：
+        借用/领用需要联系人电话，此前页面没有输入框，
+        用户无处登记，借用时会报「缺少联系电话」。
+        """
         response = self.client.post('/account/profile/', {
             'display_name': '  张三  ',
+            'phone': '13800138000',
             'username': 'should-not-change',
         })
 
@@ -31,8 +38,12 @@ class AccountProfilePageTests(TestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.get_full_name(), '张三')
         self.assertEqual(self.user.username, 'profile-user')
+        # 手机号已保存
+        self.user.profile.refresh_from_db()
+        self.assertEqual(self.user.profile.phone, '13800138000')
+        # 审计记录（action 已合并为 account_profile_updated）
         self.assertTrue(OperationAuditLog.objects.filter(
-            action='account_display_name_updated',
+            action='account_profile_updated',
             actor=self.user,
         ).exists())
 
@@ -45,6 +56,23 @@ class AccountProfilePageTests(TestCase):
         page = self.client.get('/')
         self.assertContains(page, '张三')
         self.assertContains(page, '个人资料')
+
+    def test_profile_rejects_invalid_phone(self):
+        """手机号格式非法时应拒绝保存并提示。"""
+        response = self.client.post('/account/profile/', {
+            'display_name': '张三',
+            'phone': '<script>alert(1)</script>',
+        })
+        self.assertRedirects(response, '/account/profile/')
+        self.user.profile.refresh_from_db()
+        # 手机号未被写入
+        self.assertNotEqual(self.user.profile.phone, '<script>alert(1)</script>')
+
+    def test_profile_page_renders_phone_field(self):
+        """个人资料页应渲染手机号输入框，并显示当前值。"""
+        page = self.client.get('/account/profile/')
+        self.assertContains(page, 'name="phone"')
+        self.assertContains(page, '手机号')
 
     def test_account_fields_are_read_only_and_not_submittable(self):
         """账号、工号、部门、钉钉状态不可由本人提交修改。"""

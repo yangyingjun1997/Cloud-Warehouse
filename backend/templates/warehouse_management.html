@@ -105,8 +105,10 @@
          href="?tab=assets&view=group{% if query %}&q={{ query|urlencode }}{% endif %}"
          title="按类型分组">按类型分组</a>
     </div>
+    {% endif %}
   </div>
 
+    {% if active_tab == 'assets' %}
     {% if asset_view == 'group' %}
         {% comment %}
           类型卡片网格（2026-12-03 重做）
@@ -276,5 +278,5 @@
 
 </div>
 
-<script src="{% static 'warehouse/warehouse-management.js' %}" defer></script>
+<script src="{% static 'warehouse/warehouse-management.js' %}?v=20261203-1" defer></script>
 {% endblock %}

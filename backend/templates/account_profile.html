@@ -34,7 +34,7 @@
 {% block crumb %}个人资料{% endblock %}
 {% block content %}
 <div class="page-heading">
-  <div><h1>个人资料</h1><p class="page-copy">维护系统中显示的中文姓名，方便仓库单据识别操作人。</p></div>
+  <div><h1>个人资料</h1><p class="page-copy">维护中文姓名和手机号，方便仓库单据识别操作人、联系借用人。</p></div>
 </div>
 
 <section class="panel max-720 mt-20">
@@ -43,6 +43,7 @@
     <div><dt>登录账号</dt><dd>{{ request.user.username }}</dd></div>
     <div><dt>员工工号</dt><dd>{{ profile.employee_no|default:'未设置' }}</dd></div>
     <div><dt>所属部门</dt><dd>{{ profile.department.name|default:'未设置' }}</dd></div>
+    <div><dt>手机号</dt><dd>{% if phone %}{{ phone }}{% else %}<span class="text-muted">未填写（借用时需要）</span>{% endif %}</dd></div>
     <div><dt>钉钉绑定</dt><dd>{% if dingtalk_bound %}已绑定{% else %}未绑定{% endif %}</dd></div>
   </dl>
 </section>
@@ -52,6 +53,7 @@
   <form method="post" class="form-grid">
     {% csrf_token %}
     <div class="form-field form-field-wide"><label for="display-name">中文姓名</label><input id="display-name" name="display_name" maxlength="50" value="{{ display_name }}" placeholder="例如：张三"><small class="muted">留空时显示登录账号。</small></div>
+    <div class="form-field form-field-wide"><label for="profile-phone">手机号</label><input id="profile-phone" name="phone" type="tel" maxlength="32" value="{{ phone }}" placeholder="例如：13800138000"><small class="muted">借用、领用时会作为联系人电话，建议填写。</small></div>
     <div class="form-actions form-field-wide"><button class="button button-primary" type="submit">保存</button><a class="button button-secondary" href="{% url 'password_change' %}">修改密码</a></div>
   </form>
 </section>

@@ -64,33 +64,30 @@
       }
     }
 
-    // 用 id 判断而不是对象引用比较（2026-12-03）
-    // 原因：selectAll 是脚本加载时 getElementById 的结果，
-    // 若该元素当时不存在（如分组视图动态渲染），引用为 null，
-    // 用 target === selectAll 永远不成立，全选框就没反应。
+    // 全选 / 单选联动（2026-12-03 重写）
+    //
+    // 之前的写法有两个问题：
+    //   1) 同时监听 change 和 click，click 里的 setTimeout 可能在
+    //      change 之后又覆盖一次，造成状态错乱
+    //   2) 用 target.id 判断，但分组视图的行是动态的，
+    //      事件委托到 document 时 target 可能是任意元素
+    //
+    // 现在只用 change（标准做法），并做防御性判断。
     document.addEventListener('change', (event) => {
       const target = event.target;
       if (!target || target.tagName !== 'INPUT') return;
-      if (target.classList?.contains('asset-selector')) {
-        sync();
-      } else if (target.id === 'select-all-assets') {
-        const checked = target.checked;
-        boxes().forEach((box) => { box.checked = checked; });
-        sync();
-      }
-    });
+      if (target.type !== 'checkbox') return;
 
-    // 兜底：全选框的 click 也直接处理一次，
-    // 避免某些浏览器/环境下 change 不触发。
-    document.addEventListener('click', (event) => {
-      const target = event.target;
-      if (target?.id !== 'select-all-assets') return;
-      // 等浏览器切换 checked 后再同步
-      window.setTimeout(() => {
+      const isRowBox = target.classList.contains('asset-selector');
+      const isSelectAll = target.id === 'select-all-assets';
+
+      if (!isRowBox && !isSelectAll) return;
+
+      if (isSelectAll) {
         const checked = target.checked;
         boxes().forEach((box) => { box.checked = checked; });
-        sync();
-      }, 0);
+      }
+      sync();
     });
 
     clearBtn?.addEventListener('click', () => {

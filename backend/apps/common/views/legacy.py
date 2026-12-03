@@ -1,3 +1,4 @@
+import re
 """售后仓库系统的 Web 页面视图集合。
 
 说明：本文件按业务域分区（锚点注释 `# region`），后续如继续膨胀可按分区
@@ -639,27 +640,50 @@ def account_profile(request):
     profile = UserProfile.objects.filter(user=request.user).select_related('department').first()
     if request.method == 'POST':
         display_name = ' '.join(request.POST.get('display_name', '').split())
+        # 手机号（2026-12-03）：借用/领用需要联系人电话，
+        # 此前页面没有输入框，用户无处登记。
+        phone = ' '.join(request.POST.get('phone', '').split())
         if len(display_name) > 50:
             messages.error(request, '中文姓名最多填写 50 个字符。')
             return redirect('account_profile')
+        if phone and not re.fullmatch(r'[0-9+\-() ]{5,32}', phone):
+            messages.error(
+                request,
+                '手机号格式不正确，只能包含数字、+、-、() 和空格，长度 5-32 位。',
+            )
+            return redirect('account_profile')
+
         before_name = request.user.get_full_name()
         request.user.first_name = display_name
         request.user.last_name = ''
         request.user.save(update_fields=['first_name', 'last_name'])
+
+        changed = []
         if before_name != display_name:
+            changed.append(f'姓名 {before_name or "(空)"} → {display_name}')
+
+        if profile:
+            before_phone = profile.phone or ''
+            if before_phone != phone:
+                profile.phone = phone
+                profile.save(update_fields=['phone'])
+                changed.append(f'手机号 {before_phone or "(空)"} → {phone or "(空)"}')
+
+        if changed:
             record_operation(
                 request.user,
-                'account_display_name_updated',
+                'account_profile_updated',
                 request.user,
-                summary='用户更新个人显示姓名',
+                summary='用户更新个人资料：' + '；'.join(changed),
                 before={'display_name': before_name},
                 after={'display_name': display_name},
             )
-        messages.success(request, '个人显示姓名已保存。')
+        messages.success(request, '个人资料已保存。')
         return redirect('account_profile')
     return render(request, 'account_profile.html', {
         'profile': profile,
         'display_name': request.user.get_full_name().strip(),
+        'phone': profile.phone if profile else '',
         'dingtalk_bound': bool(profile and profile.is_dingtalk_bound and profile.dingtalk_user_id),
         'dingtalk_bound_at': profile.dingtalk_bound_at if profile else None,
     })

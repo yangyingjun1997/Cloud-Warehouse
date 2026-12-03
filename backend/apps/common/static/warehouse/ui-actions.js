@@ -16,15 +16,23 @@
  * 使用捕获阶段监听，保证在 htmx 等库绑定前就能拦截并阻止默认行为。
  */
 (() => {
+  // 交互元素：点击它们时不应该触发整行的 data-href 跳转。
+  // 2026-12-03：之前用 data-no-row-nav 标记，但仍出现点复选框跳走的问题。
+  // 改为直接排除这些标签，不依赖模板标记，更可靠。
+  const INTERACTIVE_TAGS = new Set([
+    'INPUT', 'BUTTON', 'A', 'SELECT', 'TEXTAREA', 'LABEL',
+  ]);
+
   const findActionElement = (node, attr) => {
+    // 如果点击发生在交互元素内部，直接返回 null，不触发任何 data-* 行为
+    const interactive = node.closest?.(
+      'input, button, a, select, textarea, label'
+    );
+    if (interactive) return null;
+
     let cursor = node;
     while (cursor && cursor !== document) {
       if (cursor.nodeType === 1 && cursor.hasAttribute(attr)) {
-        // 2026-12-03：如果点击目标（或祖先）标记了 data-no-row-nav，
-        // 说明这是行内的交互元素（复选框、按钮、链接），
-        // 不应该触发整行跳转。常用于「点击行进入详情」的表格。
-        const blocker = node.closest?.('[data-no-row-nav]');
-        if (blocker) return null;
         return cursor;
       }
       cursor = cursor.parentElement;
