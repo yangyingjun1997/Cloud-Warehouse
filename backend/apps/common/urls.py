@@ -43,6 +43,7 @@ urlpatterns = [
     path('reports/supplier-reconciliation.csv', views.supplier_reconciliation_export, name='supplier_reconciliation_export'),
     path('warehouse/conversions/', views.inventory_conversion, name='inventory_conversion'),
     path('warehouse/composite-units/', views.composite_unit_management, name='composite_unit_management'),
+    path('warehouse/composite-units/<uuid:unit_id>/', views.composite_unit_detail, name='composite_unit_detail'),
     path('warehouse/import/', views.inventory_import, name='inventory_import'),
     path('warehouse/import/<uuid:batch_id>/rollback/', views.inventory_import_rollback, name='inventory_import_rollback'),
     path('warehouse/export/v3/', views.inventory_v3_export, name='inventory_v3_export'),

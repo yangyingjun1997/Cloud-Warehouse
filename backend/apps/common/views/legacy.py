@@ -3030,19 +3030,16 @@ def purchase_draft_delete(request, purchase_id):
 
 @role_required(can_manage_inventory, message='当前账号没有成品设备管理权限，如需开通请联系系统管理员。')
 def composite_unit_management(request):
-    """成品设备管理：创建空壳、装入/拆出组件、拆散整机。
+    """成品设备列表（2026-12-03 拆分为列表 + 详情）。
 
-    借用/售出/归还走申请审批流（成品出库/归还通过服务层发起 WorkflowRequest）。
+    列表页只负责：
+      - 展示成品列表
+      - 新建空壳
+      - BOM 批量导入
+
+    组件的装入/拆出/拆散/删除全部移到详情页
+    /warehouse/composite-units/<unit_id>/。
     """
-    query = request.GET.get('q', '').strip()
-    status_filter = request.GET.get('status', '')
-    selected = None
-    unit_id = request.GET.get('unit') or request.POST.get('unit_id')
-    if unit_id:
-        selected = CompositeUnit.objects.select_related('customer').prefetch_related(
-            'component_links__asset__item_type', 'component_links__asset__warehouse',
-        ).filter(pk=unit_id).first()
-
     if request.GET.get('download') == 'bom_template':
         response = HttpResponse(
             build_bom_template().getvalue(),
@@ -3075,19 +3072,79 @@ def composite_unit_management(request):
                     remarks=request.POST.get('remarks', ''),
                 )
                 messages.success(request, f'成品设备已创建：{unit}，请继续装入组件。')
-                # 2026-12-03：用 reopen 参数让页面加载后自动重开弹窗，
-                # 用户看到的是"弹窗内容更新"而不是"闪退"。
-                return redirect(
-                    f'{reverse("composite_unit_management")}'
-                    f'?reopen={unit.id}&unit={unit.id}'
-                )
+                # 直接进入详情页
+                return redirect('composite_unit_detail', unit_id=unit.id)
 
-            if selected is None:
-                raise AssemblyError('请先选择要操作的成品设备。')
+            raise AssemblyError('未知操作。')
+        except AssemblyError as exc:
+            messages.error(request, str(exc))
+        except BomImportError as exc:
+            messages.error(request, f'BOM 导入失败，未写入任何数据。{exc}')
 
+    query = request.GET.get('q', '').strip()
+    status_filter = request.GET.get('status', '')
+
+    units = CompositeUnit.objects.select_related('customer').prefetch_related(
+        'component_links',
+    ).annotate(
+        active_component_count=Count(
+            'component_links',
+            filter=Q(component_links__disassembled_at__isnull=True),
+        ),
+    )
+    if status_filter in dict(CompositeUnit.Status.choices):
+        units = units.filter(status=status_filter)
+    else:
+        units = units.exclude(status=CompositeUnit.Status.DISASSEMBLED)
+    if query:
+        units = units.filter(
+            Q(name__icontains=query)
+            | Q(unit_code__icontains=query)
+            | Q(model__icontains=query)
+        )
+    units = units.order_by('-created_at')[:100]
+
+    return render(request, 'composite_unit.html', {
+        'units': units,
+        'status_choices': CompositeUnit.Status.choices,
+        'status_filter': status_filter,
+        'query': query,
+        'user_can_use_admin': is_system_administrator(request.user),
+        'user_is_operator': True,
+        'user_is_system_admin': is_system_administrator(request.user),
+        'user_role_label': _user_role_label(
+            request.user, True, is_system_administrator(request.user),
+        ),
+    })
+
+
+@role_required(
+    can_manage_inventory,
+    message='当前账号没有成品设备管理权限，如需开通请联系系统管理员。',
+)
+def composite_unit_detail(request, unit_id):
+    """成品设备详情页（2026-12-03 新增）。
+
+    取代原来的弹窗方案。为什么：
+      弹窗内的表单提交会整页跳转，导致弹窗消失（用户感觉"闪退"）；
+      输入框回车也会触发提交。独立页面没有这个问题。
+
+    所有操作（装入/拆出/拆散/删除）后 redirect 回本页，
+    页面完整刷新，用户看到最新状态。
+    """
+    unit = CompositeUnit.objects.select_related('customer').prefetch_related(
+        'component_links__asset__item_type',
+        'component_links__asset__warehouse',
+    ).filter(pk=unit_id).first()
+    if not unit:
+        raise Http404('未找到该成品设备。')
+
+    if request.method == 'POST':
+        action = request.POST.get('action', '')
+        try:
             if action == 'add_components':
                 links = add_components(
-                    unit=selected,
+                    unit=unit,
                     asset_ids=request.POST.getlist('asset_ids'),
                     actor=request.user,
                     note=request.POST.get('note', ''),
@@ -3095,102 +3152,83 @@ def composite_unit_management(request):
                 messages.success(request, f'已装入 {len(links)} 件组件。')
             elif action == 'remove_component':
                 asset = remove_component(
-                    unit=selected,
+                    unit=unit,
                     asset_id=request.POST.get('asset_id'),
                     actor=request.user,
                     note=request.POST.get('note', ''),
                 )
-                messages.success(request, f'已拆出组件 {asset.asset_code or asset.name}，回到在库。')
+                messages.success(
+                    request,
+                    f'已拆出组件 {asset.asset_code or asset.name}，回到在库。',
+                )
             elif action == 'disassemble':
-                disassemble_unit(unit=selected, actor=request.user, reason=request.POST.get('reason', ''))
-                messages.success(request, f'成品设备 {selected} 已拆散，组件已全部回到在库。')
+                disassemble_unit(
+                    unit=unit, actor=request.user,
+                    reason=request.POST.get('reason', ''),
+                )
+                messages.success(request, f'成品设备 {unit} 已拆散，组件已全部回到在库。')
                 return redirect('composite_unit_management')
             elif action == 'delete':
-                force_delete = request.POST.get('force') == '1' and is_system_administrator(request.user)
+                force_delete = (
+                    request.POST.get('force') == '1'
+                    and is_system_administrator(request.user)
+                )
                 label = delete_unit(
-                    unit=selected,
+                    unit=unit,
                     actor=request.user,
                     reason=request.POST.get('reason', ''),
                     force=force_delete,
                 )
                 if force_delete:
-                    messages.success(request, f'成品设备 {label} 已强制删除（含历史履历），在装组件已释放回在库。')
+                    messages.success(
+                        request,
+                        f'成品设备 {label} 已强制删除（含历史履历），在装组件已释放回在库。',
+                    )
                 else:
                     messages.success(request, f'成品设备 {label} 已删除。')
                 return redirect('composite_unit_management')
             else:
                 raise AssemblyError('未知操作。')
-            # 操作成功：重开同一个弹窗，避免用户感觉"闪退"
-            return redirect(
-                f'{reverse("composite_unit_management")}'
-                f'?reopen={selected.id}&unit={selected.id}'
-            )
         except AssemblyError as exc:
             messages.error(request, str(exc))
-        except BomImportError as exc:
-            messages.error(request, f'BOM 导入失败，未写入任何数据。{exc}')
+        return redirect('composite_unit_detail', unit_id=unit.id)
 
-    units = CompositeUnit.objects.select_related('customer').prefetch_related('component_links').annotate(
-        # 列表"组件数"只统计仍在装的组件；已拆出的历史履历不计入，与详情页口径一致。
-        active_component_count=Count('component_links', filter=Q(component_links__disassembled_at__isnull=True)),
-    )
-    if status_filter in dict(CompositeUnit.Status.choices):
-        units = units.filter(status=status_filter)
-    else:
-        # 默认隐藏已拆散的历史成品，避免污染列表；需查看时主动筛选"已拆散"。
-        units = units.exclude(status=CompositeUnit.Status.DISASSEMBLED)
-    if query:
-        units = units.filter(
-            Q(name__icontains=query) | Q(unit_code__icontains=query) | Q(model__icontains=query)
-        )
-    units = units.order_by('-created_at')[:100]
-
-    # 组件筛选用独立参数 aq，避免与列表搜索 q 互相干扰。
+    # 组件筛选
     asset_query = request.GET.get('aq', '').strip()
     candidate_assets = None
     candidate_total = 0
-    if selected and selected.status in {CompositeUnit.Status.DRAFT, CompositeUnit.Status.ASSEMBLED}:
-        base_qs = Asset.objects.select_related('item_type', 'warehouse', 'location').filter(
-            available_asset_filter(),
-        ).order_by('item_type__name', 'asset_code')
+    if unit.status in {CompositeUnit.Status.DRAFT, CompositeUnit.Status.ASSEMBLED}:
+        base_qs = Asset.objects.select_related(
+            'item_type', 'warehouse', 'location',
+        ).filter(available_asset_filter()).order_by('item_type__name', 'asset_code')
         if asset_query:
             base_qs = base_qs.filter(asset_search_query(asset_query)).distinct()
         candidate_total = base_qs.count()
-        # 候选资产可能上千，全部平铺会把页面撑到几千像素；未筛选时只展示前 30 条并引导筛选。
         candidate_assets = base_qs[:30 if not asset_query else 200]
 
-    active_links = []
-    inactive_links = []
-    if selected:
-        all_links = sorted(selected.component_links.all(), key=lambda l: l.assembled_at, reverse=True)
-        active_links = [link for link in all_links if link.disassembled_at is None]
-        inactive_links = [link for link in all_links if link.disassembled_at is not None]
+    all_links = sorted(
+        unit.component_links.all(), key=lambda link: link.assembled_at, reverse=True,
+    )
+    active_links = [link for link in all_links if link.disassembled_at is None]
+    inactive_links = [link for link in all_links if link.disassembled_at is not None]
 
-    return render(request, 'composite_unit.html', {
-        'units': units,
-        'selected': selected,
+    return render(request, 'composite_unit_detail.html', {
+        'unit': unit,
         'active_links': active_links,
         'inactive_links': inactive_links,
         'can_force_delete': is_system_administrator(request.user),
         'candidate_assets': candidate_assets,
         'candidate_total': candidate_total,
-        'status_choices': CompositeUnit.Status.choices,
-        'status_filter': status_filter,
-        'query': query,
-        # 点击表格行要带回去的筛选参数：模板用相对路径拼 ?unit=… 时若不追加
-        # 这些参数，已筛选好的列表会在点行后整片复位，看起来像“点一下就乱跳”。
-        'unit_list_query': _preserved_query(request, exclude={'unit'}),
-        # 页面加载后自动重开的弹窗（操作成功后用）
-        'reopen_id': request.GET.get('reopen', ''),
         'asset_query': asset_query,
         'user_can_use_admin': is_system_administrator(request.user),
         'user_is_operator': True,
         'user_is_system_admin': is_system_administrator(request.user),
-        'user_role_label': _user_role_label(request.user, True, is_system_administrator(request.user)),
+        'user_role_label': _user_role_label(
+            request.user, True, is_system_administrator(request.user),
+        ),
     })
 
 
-@role_required(can_manage_inventory, message='当前账号没有库存转换权限，如需开通请联系系统管理员。')
 def inventory_conversion(request):
     direction = request.GET.get('direction') or request.POST.get('direction') or InventoryConversion.Direction.STOCK_TO_ASSET
     if direction not in dict(InventoryConversion.Direction.choices):

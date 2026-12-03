@@ -5,22 +5,16 @@
 
 {% block content %}
 {% comment %}
-成品设备页（2026-12-03 重设计）
+成品设备列表页（2026-12-03 拆分）
 
-用户反馈：
-  1. 筛选容器、筛选框、重置/筛选按钮放一栏，节省空间
-  2. 左侧容器底部留空、右侧列表底部留空
-  3. 点击列表项应弹窗显示详情
+改动：去掉弹窗方案，改为独立详情页。
+  点行 → 跳转 /warehouse/composite-units/<id>/
 
-设计：
-  - 单栏布局（去掉左右分栏），与资产页一致
-  - 筛选一栏紧凑：搜索 + 状态 + 筛选 + 重置
-  - 表格撑满剩余高度
-  - 「+ 新建成品」→ 弹窗（手工创建 / BOM 导入 两个 tab）
-  - 点击成品行 → 详情弹窗（组件列表 + 操作）
-
-  后端逻辑完全不变，只重组 HTML 结构与交互方式。
-  所有表单的 action 和字段名保持原样。
+为什么放弃弹窗（用户反馈）：
+  1. 弹窗内表单提交会整页跳转，弹窗消失（"闪退"）
+  2. 输入框回车触发提交，同样跳出
+  3. 点筛选按钮也强制退出
+  弹窗方案与服务端表单提交天然冲突。
 {% endcomment %}
 
 <div class="page-heading">
@@ -29,11 +23,52 @@
     <p class="page-copy">共 {{ units|length }} 台 · 多个资产组装成整机，拆散后组件回到在库。</p>
   </div>
   <div class="page-actions">
-    <button type="button" class="button button-primary" data-dialog-open="unit-create-dialog">+ 新建成品</button>
+    <button type="button" class="button button-primary" data-collapse-toggle
+            aria-expanded="false" aria-controls="unit-create-body">+ 新建成品</button>
   </div>
 </div>
 
-{# ── 筛选栏：一栏紧凑 ── #}
+{# ── 新建区（可折叠）── #}
+<div id="unit-create-body" data-collapse-body hidden class="panel mt-14 unit-create-panel">
+  <div class="unit-create-tabs" role="tablist">
+    <button type="button" class="unit-create-tab is-active" role="tab"
+            aria-selected="true" data-create-tab="single">手工创建</button>
+    <button type="button" class="unit-create-tab" role="tab"
+            aria-selected="false" data-create-tab="bom">BOM 批量导入</button>
+  </div>
+
+  <div data-create-panel="single">
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create_unit">
+      <div class="form-grid">
+        <div class="form-field full"><label>成品名称 <span class="required">*</span></label><input name="name" required maxlength="120" placeholder="例如：G1 巡检整机"></div>
+        <div class="form-field full"><label>成品编码</label><input name="unit_code" maxlength="80" placeholder="行政赋码后填写，可留空"></div>
+        <div class="form-field full"><label>型号</label><input name="model" maxlength="120"></div>
+        <div class="form-field full"><label>备注</label><input name="remarks" maxlength="255"></div>
+      </div>
+      <div class="form-actions">
+        <button class="button button-secondary" type="button" data-collapse-close>取消</button>
+        <button class="button button-primary" type="submit">创建</button>
+      </div>
+    </form>
+  </div>
+
+  <div data-create-panel="bom" hidden>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="import_bom">
+      <div class="form-field"><label>Excel 文件（.xlsx，≤10MB）</label><input type="file" name="workbook" accept=".xlsx" required></div>
+      <p class="field-help my-8">同一成品名称的连续多行视为同一台设备的多个组件；组件资产编码须已在库。导入整体成功或整体回滚。<a href="?download=bom_template">下载模板</a></p>
+      <div class="form-actions">
+        <button class="button button-secondary" type="button" data-collapse-close>取消</button>
+        <button class="button button-secondary" type="submit">导入 BOM</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{# ── 筛选栏 ── #}
 <form method="get" class="management-bar mt-14">
   <input class="management-search" name="q" value="{{ query }}"
          placeholder="搜索成品名称、编码或型号" aria-label="搜索成品设备">
@@ -65,8 +100,7 @@
       <tbody>
         {% for unit in units %}
         <tr class="unit-row has-row-arrow cursor-pointer"
-            data-href="?unit={{ unit.id }}{{ unit_list_query }}" tabindex="0"
-            data-unit-name="{{ unit.name }}">
+            data-href="{% url 'composite_unit_detail' unit.id %}" tabindex="0">
           <td class="code">{{ unit.unit_code|default:'未赋码' }}</td>
           <td>{{ unit.name }}</td>
           <td>{{ unit.model|default:'—' }}</td>
@@ -82,7 +116,7 @@
               <p>还没有成品设备。</p>
               <p class="text-muted text-12">成品设备由多个在库组件组装而成，先创建空壳再装入组件。</p>
               <div class="form-actions justify-center">
-                <button type="button" class="button button-primary" data-dialog-open="unit-create-dialog">+ 新建第一台成品</button>
+                <button type="button" class="button button-primary" data-collapse-open="unit-create-body">+ 新建第一台成品</button>
               </div>
             </div>
           </td>
@@ -92,226 +126,6 @@
     </table>
   </div>
 </section>
-
-{# ══════════ 新建成品弹窗 ══════════ #}
-<dialog class="account-dialog unit-dialog" id="unit-create-dialog">
-  <div class="account-dialog-form">
-    <header class="account-dialog-head">
-      <div>
-        <h2>新建成品</h2>
-        <p>先建空壳，再装入组件。</p>
-      </div>
-      <button type="button" class="unit-dialog-x" data-dialog-close aria-label="关闭">
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8"
-                stroke-linecap="round" fill="none"/>
-        </svg>
-      </button>
-    </header>
-
-    <div class="account-dialog-body">
-      <div class="unit-create-tabs" role="tablist">
-        <button type="button" class="unit-create-tab is-active" role="tab"
-                aria-selected="true" data-create-tab="single">手工创建</button>
-        <button type="button" class="unit-create-tab" role="tab"
-                aria-selected="false" data-create-tab="bom">BOM 批量导入</button>
-      </div>
-
-      <div data-create-panel="single">
-        <form method="post">
-          {% csrf_token %}
-          <input type="hidden" name="action" value="create_unit">
-          <div class="form-grid">
-            <div class="form-field full"><label>成品名称 <span class="required">*</span></label><input name="name" required maxlength="120" placeholder="例如：G1 巡检整机"></div>
-            <div class="form-field full"><label>成品编码</label><input name="unit_code" maxlength="80" placeholder="行政赋码后填写，可留空"></div>
-            <div class="form-field full"><label>型号</label><input name="model" maxlength="120"></div>
-            <div class="form-field full"><label>备注</label><input name="remarks" maxlength="255"></div>
-          </div>
-          <div class="form-actions">
-            <button class="button button-secondary" type="button" data-dialog-close>取消</button>
-            <button class="button button-primary" type="submit">创建</button>
-          </div>
-        </form>
-      </div>
-
-      <div data-create-panel="bom" hidden>
-        <form method="post" enctype="multipart/form-data">
-          {% csrf_token %}
-          <input type="hidden" name="action" value="import_bom">
-          <div class="form-field"><label>Excel 文件（.xlsx，≤10MB）</label><input type="file" name="workbook" accept=".xlsx" required></div>
-          <p class="field-help my-8">同一成品名称的连续多行视为同一台设备的多个组件；组件资产编码须已在库。导入整体成功或整体回滚。<a href="?download=bom_template">下载模板</a></p>
-          <div class="form-actions">
-            <button class="button button-secondary" type="button" data-dialog-close>取消</button>
-            <button class="button button-secondary" type="submit">导入 BOM</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-</dialog>
-
-{# ══════════ 成品详情（当前选择）══════════ #}
-{% if selected %}
-{% comment %}
-  详情区（2026-12-03）
-
-  用户希望「点击行弹窗显示详情」。
-  实现方式：点击行 → 跳转 ?unit=<id> → 页面渲染此区域并自动打开弹窗。
-  这样后端逻辑完全不变（还是服务端渲染），只是呈现方式改为弹窗。
-{% endcomment %}
-<dialog class="account-dialog unit-dialog unit-detail-dialog" id="unit-detail-dialog">
-  <div class="account-dialog-form">
-    <header class="account-dialog-head">
-      <div>
-        <h2>{{ selected.name }}</h2>
-        <p>
-          <span class="code">{{ selected.unit_code|default:'未赋码' }}</span>
-          · {{ selected.get_status_display }}
-          {% if selected.model %} · {{ selected.model }}{% endif %}
-        </p>
-      </div>
-      <a class="unit-dialog-x" href="?{{ unit_list_query|default:'' }}"
-         aria-label="关闭">
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8"
-                stroke-linecap="round" fill="none"/>
-        </svg>
-      </a>
-    </header>
-
-    <div class="account-dialog-body">
-      {% if selected.remarks %}
-      <div class="notice info">{{ selected.remarks }}</div>
-      {% endif %}
-
-      <h3 class="unit-section-title">当前组件（{{ active_links|length }} 件）</h3>
-      <div class="table-scroll">
-        <table class="data-table">
-          <thead>
-            <tr><th>资产编码</th><th>名称</th><th>SN</th><th>仓库/库位</th><th>装入时间</th><th>履历</th><th>操作</th></tr>
-          </thead>
-          <tbody>
-            {% for link in active_links %}
-            <tr>
-              <td class="code">{{ link.asset.asset_code|default:'未编号' }}</td>
-              <td>{{ link.asset.name }}</td>
-              <td>{{ link.asset.serial_number|default:'—' }}</td>
-              <td>{{ link.asset.warehouse.name|default:'未定位' }}/{{ link.asset.location.code|default:'未定位' }}</td>
-              <td>{{ link.assembled_at|date:'Y-m-d H:i' }}</td>
-              <td><a class="text-action" href="{% url 'asset_lifecycle' link.asset_id %}">履历</a></td>
-              <td>
-                {% if selected.status == 'draft' or selected.status == 'assembled' %}
-                <form class="d-inline" method="post" data-confirm="确认把该组件拆出回到在库吗？">
-                  {% csrf_token %}
-                  <input type="hidden" name="action" value="remove_component">
-                  <input type="hidden" name="unit_id" value="{{ selected.id }}">
-                  <input type="hidden" name="asset_id" value="{{ link.asset_id }}">
-                  <button class="text-action danger" type="submit">拆出</button>
-                </form>
-                {% else %}—{% endif %}
-              </td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="7"><div class="empty-state">尚未装入组件</div></td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-
-      {% if inactive_links %}
-      <div class="mt-12">
-        <span class="history-toggle" data-action="toggle-history"><b>▸</b> 历史组件履历（{{ inactive_links|length }} 条，曾装入后拆出）</span>
-        <div class="d-none mt-8" id="history-links">
-          <div class="table-scroll"><table class="data-table"><thead><tr><th>资产编码</th><th>名称</th><th>SN</th><th>装入时间</th><th>拆出时间</th><th>备注</th><th>履历</th></tr></thead><tbody>
-            {% for link in inactive_links %}<tr>
-              <td class="code">{{ link.asset.asset_code|default:'未编号' }}</td><td>{{ link.asset.name }}</td><td>{{ link.asset.serial_number|default:'—' }}</td>
-              <td>{{ link.assembled_at|date:'Y-m-d H:i' }}</td><td>{{ link.disassembled_at|date:'Y-m-d H:i' }}</td>
-              <td>{{ link.note|default:'—' }}</td>
-              <td><a class="text-action" href="{% url 'asset_lifecycle' link.asset_id %}">履历</a></td>
-            </tr>{% endfor %}
-          </tbody></table></div>
-        </div>
-      </div>
-      {% endif %}
-
-      {% if candidate_assets is not None %}
-      <details class="unit-dialog-section mt-16" open>
-        <summary class="unit-section-title">装入组件（只有在库资产可选）</summary>
-        {% if not asset_query and candidate_total > candidate_assets|length %}
-        <div class="notice info mb-8">在库资产共 {{ candidate_total }} 件，此处仅显示前 {{ candidate_assets|length }} 件；请先用下方筛选缩小范围再勾选。</div>
-        {% endif %}
-        <form method="get" class="inline-filter-form">
-          <input type="hidden" name="unit" value="{{ selected.id }}">
-          <div class="form-field"><label for="asset-query">筛选组件</label><input id="asset-query" name="aq" value="{{ asset_query }}" placeholder="名称 / 编号 / 类型 / SN / 厂家 / 备注"></div>
-          <button class="button button-secondary" type="submit">筛选</button>
-          {% if asset_query %}<a class="text-action pb-9" href="?unit={{ selected.id }}">清除</a>{% endif %}
-        </form>
-        <form method="post" class="form-card management-form mt-10">
-          {% csrf_token %}
-          <input type="hidden" name="action" value="add_components">
-          <input type="hidden" name="unit_id" value="{{ selected.id }}">
-          <div class="compact-choice-list">
-            {% for asset in candidate_assets %}<label class="compact-choice"><input type="checkbox" name="asset_ids" value="{{ asset.id }}"><span><strong>{{ asset.name }}</strong><small>{{ asset.asset_code|default:'未编号' }} · {{ asset.item_type.name }} · {{ asset.warehouse.name|default:'未定位' }}/{{ asset.location.code|default:'未定位' }}{% if asset.serial_number %} · SN {{ asset.serial_number }}{% endif %}</small></span></label>{% empty %}<div class="empty-state">没有匹配的在库资产</div>{% endfor %}
-          </div>
-          <div class="form-grid mt-10"><div class="form-field full"><label>装入备注</label><input name="note" maxlength="255" placeholder="选填"></div></div>
-          <div class="form-actions"><button class="button button-primary" type="submit">装入所选组件</button></div>
-        </form>
-      </details>
-      {% endif %}
-
-      {% comment %}
-      危险操作单独分区（2026-12-01），保持原有设计。
-      {% endcomment %}
-      <details class="unit-dialog-section unit-dialog-danger mt-16">
-        <summary class="unit-section-title unit-section-danger">
-          危险操作
-          <span>会改变成品状态或删除记录，均写入审计</span>
-        </summary>
-        <div class="danger-zone-body">
-          {% if selected.status == 'draft' or selected.status == 'assembled' %}
-          <form method="post" data-confirm="确认拆散整台成品设备吗？全部组件将回到在库，成品编码作废。">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="disassemble">
-            <input type="hidden" name="unit_id" value="{{ selected.id }}">
-            <div class="inline-filter-form">
-              <div class="form-field"><label>拆散原因（选填）</label><input name="reason" placeholder="将写入审计"></div>
-              <button class="button button-secondary" type="submit">拆散整机</button>
-            </div>
-          </form>
-          {% endif %}
-
-          {% if selected.status == 'draft' or selected.status == 'disassembled' %}
-          <form class="mt-12" method="post" data-confirm="确认删除该成品设备吗？此操作不可恢复，会写入操作审计。">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="delete">
-            <input type="hidden" name="unit_id" value="{{ selected.id }}">
-            <div class="inline-filter-form">
-              <div class="form-field"><label>删除原因（选填）</label><input name="reason" placeholder="将写入审计"></div>
-              <button class="text-action danger pb-9" type="submit">删除该成品</button>
-            </div>
-          </form>
-          {% else %}
-          <div class="notice info mt-12">该成品已出库，组件配置冻结，不可删除。归还请在「新建申请」发起「归还」审批。</div>
-          {% endif %}
-
-          {% if can_force_delete %}
-          <form class="mt-12" method="post" data-confirm="管理员强制删除：将删除该成品及全部组件履历，仍在装的组件会释放回在库，关联申请单保留但解除关联。确定继续吗？">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="delete">
-            <input type="hidden" name="unit_id" value="{{ selected.id }}">
-            <input type="hidden" name="force" value="1">
-            <div class="inline-filter-form">
-              <div class="form-field"><label class="text-danger">管理员专区 · 强制删除原因（建议填写，将写入审计）</label><input name="reason"></div>
-              <button class="text-action danger pb-9" type="submit">强制删除（含履历）</button>
-            </div>
-          </form>
-          {% endif %}
-        </div>
-      </details>
-    </div>
-  </div>
-</dialog>
-{% endif %}
 
 <script src="{% static 'warehouse/composite-unit.js' %}" defer></script>
 {% endblock %}

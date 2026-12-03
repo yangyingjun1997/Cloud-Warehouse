@@ -751,6 +751,16 @@ class CompositeUnitAssemblyTests(TestCase):
         unit.refresh_from_db()
         return unit
 
+    def _empty_unit(self):
+        """创建一个空壳成品（无组件），供详情页测试用。"""
+        from apps.inventory.models import CompositeUnit
+        return CompositeUnit.objects.create(
+            name='测试成品设备',
+            unit_code=f'UNIT-TEST-{CompositeUnit.objects.count() + 1}',
+            model='TEST-MODEL',
+            status=CompositeUnit.Status.DRAFT,
+        )
+
     def test_create_shell_then_add_components(self):
         from apps.inventory.models import ComponentLink, CompositeUnit
         unit = self._create_unit(actor=self.employee, name='空壳成品', unit_code='DZSB-C-002')
@@ -889,15 +899,14 @@ class CompositeUnitAssemblyTests(TestCase):
         self.assertEqual(units[0].component_links.count(), 3)
 
     def test_unit_page_single_column_layout(self):
-        """成品设备页单栏布局（2026-12-03 重设计）。
+        """成品设备列表页：单栏 + 无弹窗（2026-12-03 改独立详情页）。
 
-        改动原因：
-        用户反馈旧的左右分栏有多处留空，且点击列表项应弹窗显示详情。
+        演进：
+          左右分栏 → 单栏+弹窗 → 单栏+独立详情页（当前）
 
-        新设计：
-          - 单栏：标题 → 紧凑筛选栏 → 列表表格 → 弹窗
-          - 去掉 unit-layout / unit-sticky / unit-right 三个分栏容器
-          - 新建和详情改为 <dialog> 弹窗
+        为什么放弃弹窗：
+          弹窗内表单提交/回车会整页跳转，弹窗消失（用户"闪退"）。
+          独立页面没这个问题。
         """
         self.client.force_login(self.operator)
         response = self.client.get('/warehouse/composite-units/')
@@ -909,18 +918,51 @@ class CompositeUnitAssemblyTests(TestCase):
         self.assertNotIn('unit-sticky', html)
         self.assertNotIn('unit-right', html)
 
-        # 2. 筛选栏在列表之前
-        i_filter = html.find('搜索成品名称')
-        i_list = html.find('成品编码')
-        self.assertTrue(i_filter > 0 and i_list > 0)
-        self.assertLess(i_filter, i_list)
+        # 2. 不再有 dialog 弹窗（弹窗方案已废弃）
+        self.assertNotIn('<dialog', html)
 
-        # 3. 有新建弹窗和触发按钮
-        self.assertIn('unit-create-dialog', html)
-        self.assertIn('data-dialog-open="unit-create-dialog"', html)
+        # 3. 筛选栏和列表都存在
+        self.assertIn('搜索成品名称', html)
+        self.assertIn('成品编码', html)
 
-        # 4. 表格撑满剩余高度
+        # 4. 新建区可折叠
+        self.assertIn('unit-create-body', html)
+        self.assertIn('data-collapse-toggle', html)
+
+        # 5. 表格撑满剩余高度
         self.assertIn('unit-table-panel', html)
+
+    def test_unit_detail_page_renders_sections(self):
+        """成品设备详情页：独立页面，含组件/装入/危险操作三个区块。"""
+        self.client.force_login(self.operator)
+        unit = self._empty_unit()
+        response = self.client.get(f'/warehouse/composite-units/{unit.id}/')
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode('utf-8')
+
+        # 页面标题区
+        self.assertIn(unit.name, html)
+        self.assertIn('返回列表', html)
+
+        # 三个主要区块
+        self.assertIn('当前组件', html)
+        self.assertIn('危险操作', html)
+
+        # 无弹窗
+        self.assertNotIn('<dialog', html)
+
+    def test_unit_row_links_to_detail_page(self):
+        """列表行点击应跳转到独立详情页，不是弹窗或 URL 参数。"""
+        self.client.force_login(self.operator)
+        unit = self._empty_unit()
+        response = self.client.get('/warehouse/composite-units/')
+        html = response.content.decode('utf-8')
+
+        expected = f'/warehouse/composite-units/{unit.id}/'
+        self.assertIn(expected, html)
+        # 不再用 ?unit= 参数
+        self.assertNotIn(f'?unit={unit.id}', html)
+
 
     def test_unit_borrow_via_request_create_page(self):
         """从新建申请页选成品借用：自动展开组件、关联 composite_unit、状态流转。"""

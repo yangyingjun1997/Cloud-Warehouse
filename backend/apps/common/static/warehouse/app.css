@@ -3228,3 +3228,106 @@ body.is-navigating::after {
   font-weight: 600;
   border-bottom-color: var(--teal);
 }
+
+
+/* ══ 成品设备列表 + 详情（2026-12-03 改独立页）════════════════════════
+
+   弹窗方案已废弃，改为独立详情页。
+   原因：弹窗内表单提交/回车会整页跳转，弹窗消失（用户"闪退"）。
+*/
+.unit-create-panel {
+  padding: 16px 18px;
+}
+.unit-table-panel {
+  min-height: calc(100vh - 300px);
+}
+.management-bar .management-bar-select {
+  flex: 0 0 auto;
+  min-width: 180px;
+  height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.unit-row.cursor-pointer {
+  cursor: pointer;
+}
+
+/* 详情页的可折叠区块（历史组件 / 危险操作） */
+.unit-section > summary {
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.unit-section > summary::-webkit-details-marker {
+  display: none;
+}
+.unit-section-summary {
+  position: relative;
+  padding-left: 22px;
+}
+.unit-section-summary::before {
+  content: '\25B8';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--muted);
+  transition: transform 150ms ease;
+}
+.unit-section[open] > .unit-section-summary::before {
+  transform: translateY(-50%) rotate(90deg);
+}
+.unit-danger-panel {
+  border-color: #f0d5d0;
+}
+.unit-danger-body {
+  padding: 4px 18px 18px;
+}
+.unit-danger-panel .text-danger {
+  color: var(--coral);
+}
+
+/* 行点击跳转的加载态 */
+body.is-navigating .unit-row {
+  opacity: 0.6;
+  pointer-events: none;
+}
+body.is-navigating::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: rgba(255, 255, 255, .35);
+  cursor: progress;
+}
+
+/* 新建区的 tab */
+.unit-create-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.unit-create-tab {
+  padding: 8px 14px;
+  font-size: 13px;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+.unit-create-tab:hover {
+  color: var(--ink);
+}
+.unit-create-tab.is-active {
+  color: var(--teal);
+  font-weight: 600;
+  border-bottom-color: var(--teal);
+}

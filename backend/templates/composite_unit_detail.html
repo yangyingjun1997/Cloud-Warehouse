@@ -1,0 +1,220 @@
+{% extends "web_base.html" %}
+{% block title %}{{ unit.name }} - 成品设备 - 售后仓库管理系统{% endblock %}
+{% block crumb %}仓库管理 / 成品设备 / {{ unit.name }}{% endblock %}
+
+{% block content %}
+{% comment %}
+成品设备详情页（2026-12-03 新增，取代弹窗）
+
+为什么改成独立页而不是弹窗：
+  弹窗内的表单提交会整页跳转，弹窗消失（用户感觉"闪退"）；
+  输入框回车也会触发提交跳转。
+  独立页面没有这个问题 —— 提交后就是正常刷新本页。
+
+页面结构（从上到下）：
+  1. 标题区：名称 + 编码 + 状态 + 返回列表
+  2. 基本信息卡
+  3. 当前组件表（含拆出操作）
+  4. 装入组件（可折叠，默认展开）
+  5. 历史组件履历（可折叠，默认收起）
+  6. 危险操作（可折叠，默认收起）
+{% endcomment %}
+
+<div class="page-heading">
+  <div>
+    <h1>{{ unit.name }}</h1>
+    <p class="page-copy">
+      <span class="code">{{ unit.unit_code|default:'未赋码' }}</span>
+      · {{ unit.get_status_display }}
+      {% if unit.model %} · {{ unit.model }}{% endif %}
+      {% if unit.customer %} · 客户 {{ unit.customer.name }}{% endif %}
+    </p>
+  </div>
+  <div class="page-actions">
+    <a class="button button-secondary" href="{% url 'composite_unit_management' %}">返回列表</a>
+  </div>
+</div>
+
+{% if unit.remarks %}
+<div class="notice info mt-14">备注：{{ unit.remarks }}</div>
+{% endif %}
+
+{# ── 当前组件 ── #}
+<section class="panel table-panel mt-14">
+  <div class="panel-head">
+    <h2>当前组件</h2>
+    <span>{{ active_links|length }} 件在装</span>
+  </div>
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>资产编码</th>
+          <th>名称</th>
+          <th>SN</th>
+          <th>仓库 / 库位</th>
+          <th>装入时间</th>
+          <th>履历</th>
+          <th class="cell-action">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for link in active_links %}
+        <tr>
+          <td class="code">{{ link.asset.asset_code|default:'未编号' }}</td>
+          <td>{{ link.asset.name }}</td>
+          <td>{{ link.asset.serial_number|default:'—' }}</td>
+          <td>{{ link.asset.warehouse.name|default:'未定位' }} / {{ link.asset.location.code|default:'未定位' }}</td>
+          <td>{{ link.assembled_at|date:'Y-m-d H:i' }}</td>
+          <td><a class="text-action" href="{% url 'asset_lifecycle' link.asset_id %}">履历</a></td>
+          <td class="cell-action">
+            {% if unit.status == 'draft' or unit.status == 'assembled' %}
+            <form method="post" class="d-inline" data-confirm="确认把该组件拆出回到在库吗？">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="remove_component">
+              <input type="hidden" name="asset_id" value="{{ link.asset_id }}">
+              <button class="text-action danger" type="submit">拆出</button>
+            </form>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7"><div class="empty-state">
+          <p>还没有装入组件。</p>
+          <p class="text-muted text-12">从下方「装入组件」区选择在库资产。</p>
+        </div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{# ── 装入组件 ── #}
+{% if candidate_assets is not None %}
+<section class="panel mt-14">
+  <div class="panel-head">
+    <h2>装入组件</h2>
+    <span>只有在库资产可选</span>
+  </div>
+
+  <form method="get" class="management-bar">
+    <input class="management-search" name="aq" value="{{ asset_query }}"
+           placeholder="筛选组件：名称 / 编号 / 类型 / SN / 厂家 / 备注"
+           aria-label="筛选组件">
+    <button class="button button-primary" type="submit">筛选</button>
+    {% if asset_query %}
+    <a class="button button-secondary" href="{% url 'composite_unit_detail' unit.id %}">清除</a>
+    {% endif %}
+  </form>
+
+  {% if not asset_query and candidate_total > candidate_assets|length %}
+  <div class="notice info mt-10">在库资产共 {{ candidate_total }} 件，此处仅显示前 {{ candidate_assets|length }} 件；请先用上方筛选缩小范围。</div>
+  {% endif %}
+
+  <form method="post" class="mt-10">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="add_components">
+    <div class="compact-choice-list">
+      {% for asset in candidate_assets %}
+      <label class="compact-choice">
+        <input type="checkbox" name="asset_ids" value="{{ asset.id }}">
+        <span>
+          <strong>{{ asset.name }}</strong>
+          <small>{{ asset.asset_code|default:'未编号' }} · {{ asset.item_type.name }} · {{ asset.warehouse.name|default:'未定位' }}/{{ asset.location.code|default:'未定位' }}{% if asset.serial_number %} · SN {{ asset.serial_number }}{% endif %}</small>
+        </span>
+      </label>
+      {% empty %}
+      <div class="empty-state">没有匹配的在库资产</div>
+      {% endfor %}
+    </div>
+    <div class="form-grid mt-10">
+      <div class="form-field full"><label>装入备注</label><input name="note" maxlength="255" placeholder="选填"></div>
+    </div>
+    <div class="form-actions">
+      <button class="button button-primary" type="submit">装入所选组件</button>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+{# ── 历史组件 ── #}
+{% if inactive_links %}
+<section class="panel mt-14">
+  <details class="unit-section">
+    <summary class="panel-head unit-section-summary">
+      <h2>历史组件履历</h2>
+      <span>{{ inactive_links|length }} 条（曾装入后拆出）</span>
+    </summary>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr><th>资产编码</th><th>名称</th><th>SN</th><th>装入时间</th><th>拆出时间</th><th>备注</th><th>履历</th></tr>
+        </thead>
+        <tbody>
+          {% for link in inactive_links %}
+          <tr>
+            <td class="code">{{ link.asset.asset_code|default:'未编号' }}</td>
+            <td>{{ link.asset.name }}</td>
+            <td>{{ link.asset.serial_number|default:'—' }}</td>
+            <td>{{ link.assembled_at|date:'Y-m-d H:i' }}</td>
+            <td>{{ link.disassembled_at|date:'Y-m-d H:i' }}</td>
+            <td>{{ link.note|default:'—' }}</td>
+            <td><a class="text-action" href="{% url 'asset_lifecycle' link.asset_id %}">履历</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+</section>
+{% endif %}
+
+{# ── 危险操作 ── #}
+<section class="panel mt-14 unit-danger-panel">
+  <details class="unit-section">
+    <summary class="panel-head unit-section-summary">
+      <h2 class="text-danger">危险操作</h2>
+      <span>会改变成品状态或删除记录，均写入审计</span>
+    </summary>
+    <div class="unit-danger-body">
+
+      {% if unit.status == 'draft' or unit.status == 'assembled' %}
+      <form method="post" data-confirm="确认拆散整台成品设备吗？全部组件将回到在库，成品编码作废。">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="disassemble">
+        <div class="inline-filter-form">
+          <div class="form-field"><label>拆散原因（选填）</label><input name="reason" placeholder="将写入审计"></div>
+          <button class="button button-secondary" type="submit">拆散整机</button>
+        </div>
+      </form>
+      {% endif %}
+
+      {% if unit.status == 'draft' or unit.status == 'disassembled' %}
+      <form class="mt-12" method="post" data-confirm="确认删除该成品设备吗？此操作不可恢复，会写入操作审计。">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="delete">
+        <div class="inline-filter-form">
+          <div class="form-field"><label>删除原因（选填）</label><input name="reason" placeholder="将写入审计"></div>
+          <button class="text-action danger" type="submit">删除该成品</button>
+        </div>
+      </form>
+      {% else %}
+      <div class="notice info mt-12">该成品已出库，组件配置冻结，不可删除。归还请在「新建申请」发起「归还」审批。</div>
+      {% endif %}
+
+      {% if can_force_delete %}
+      <form class="mt-12" method="post" data-confirm="管理员强制删除：将删除该成品及全部组件履历，仍在装的组件会释放回在库，关联申请单保留但解除关联。确定继续吗？">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="delete">
+        <input type="hidden" name="force" value="1">
+        <div class="inline-filter-form">
+          <div class="form-field"><label class="text-danger">管理员专区 · 强制删除原因（建议填写）</label><input name="reason"></div>
+          <button class="text-action danger" type="submit">强制删除（含履历）</button>
+        </div>
+      </form>
+      {% endif %}
+
+    </div>
+  </details>
+</section>
+{% endblock %}
