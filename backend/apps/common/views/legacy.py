@@ -907,7 +907,19 @@ def _attach_request_candidate_state(assets, stock_items, user, *, quick=False):
                     WorkflowRequest.RequestType.SCRAP,
                 ])
         elif asset.current_holder_id == user.id and asset.status in RETURNABLE_ASSET_STATUSES:
+            # 员工对自己的资产（2026-12-03 修正）
+            #
+            # 之前的 bug：这里只有 RETURN，导致员工无法提交维修/报损，
+            # 但 permissions.EMPLOYEE_REQUEST_TYPES 和 request_create 的
+            # allowed_types 都允许 repair/damage，三处不一致。
+            #
+            # 业务上员工应该能对名下资产：
+            #   归还 —— 不用了还回去
+            #   维修 —— 东西坏了要修
+            #   报损 —— 东西废了要上报
             allowed.append(WorkflowRequest.RequestType.RETURN)
+            allowed.append(WorkflowRequest.RequestType.REPAIR)
+            allowed.append(WorkflowRequest.RequestType.DAMAGE)
         asset.allowed_request_types = ','.join(dict.fromkeys(allowed))
     for stock_item in stock_items:
         held_quantity = holding_map.get(str(stock_item.id), 0)
@@ -5573,6 +5585,13 @@ def transaction_export(request):
 
 @login_required
 def request_create(request, request_id=None):
+    # 员工自助可提交的类型（2026-12-03 修正）
+    #
+    # 与 common/permissions.py 的 EMPLOYEE_REQUEST_TYPES 必须保持一致：
+    #   borrow 借用 / return 归还 / issue 领用 / repair 维修 / damage 报损
+    #
+    # 之前的 bug：这里少了 DAMAGE，但模板渲染了「报损」，
+    # 用户点报损后报「请选择有效的申请类型」，前后端不一致。
     allowed_types = {
         WorkflowRequest.RequestType.BORROW,
         WorkflowRequest.RequestType.RETURN,
@@ -5580,6 +5599,8 @@ def request_create(request, request_id=None):
         # 报修：员工自助提交，走审批后才进入维修中。
         # 审批通过后由执行环节调用 ensure_maintenance_from_workflow 生成维修单。
         WorkflowRequest.RequestType.REPAIR,
+        # 报损：设备损坏由员工上报，审批后由仓库处置。
+        WorkflowRequest.RequestType.DAMAGE,
     }
     draft = None
     if request_id:
@@ -5677,7 +5698,15 @@ def request_create(request, request_id=None):
             if request.POST.get('designated_approver') and not designated_approver:
                 raise WorkflowError('指定审批人不存在或没有仓库审批权限，请重新选择。')
             if request_type not in allowed_types:
-                raise WorkflowError('请选择有效的申请类型。')
+                # 报错信息带上实际收到的值，便于排查前后端不一致
+                _type_label = dict(
+                    WorkflowRequest.RequestType.choices
+                ).get(request_type, request_type or '(空)')
+                raise WorkflowError(
+                    f'当前账号不能提交「{_type_label}」类型的申请。'
+                    '普通员工可提交借用、归还、领用、维修、报损。'
+                    '如需办理其他类型，请联系仓库管理员。'
+                )
             if application_date_text:
                 application_date = _query_date(application_date_text)
                 if not application_date:

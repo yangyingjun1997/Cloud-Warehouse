@@ -131,6 +131,32 @@
     });
   });
 
+  // 外部按钮直接展开指定折叠区（2026-12-03 新增）
+  //
+  // 为什么需要：
+  // 「+ 新建第一台成品」按钮在空状态里，用 data-collapse-open="unit-create-body"，
+  // 但之前只处理了 data-collapse-toggle，这个按钮点了没反应。
+  document.querySelectorAll('[data-collapse-open]').forEach((opener) => {
+    opener.addEventListener('click', () => {
+      const id = opener.getAttribute('data-collapse-open');
+      const body = id ? document.getElementById(id) : null;
+      if (!body) return;
+      body.hidden = false;
+      // 同步对应的 toggle 按钮状态
+      document.querySelectorAll('[data-collapse-toggle]').forEach((btn) => {
+        if (btn.getAttribute('aria-controls') === id) {
+          btn.setAttribute('aria-expanded', 'true');
+        }
+      });
+      const first = body.querySelector('input, select, textarea');
+      if (first) first.focus({preventScroll: true});
+      // 滚动到可视区
+      if (typeof body.scrollIntoView === 'function') {
+        body.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+      }
+    });
+  });
+
   // tab 切换
   document.querySelectorAll('[data-create-tab]').forEach((tab) => {
     tab.addEventListener('click', () => {

@@ -62,15 +62,11 @@
     {% if has_active_filters %}
     <a class="button button-secondary" href="?{{ asset_reset_filter_query }}">重置</a>
     {% endif %}
-    {% if active_tab == 'assets' %}
-    {% if global_can_print_asset_labels %}
-    <button class="button button-secondary" type="submit"
-            formaction="{% url 'warehouse_qr_labels' %}?{{ asset_filter_query }}"
-            title="打印勾选资产的标签">打印选中标签</button>
-    {% endif %}
-    <a class="button button-secondary"
-       href="{% url 'warehouse_asset_export' %}?{{ asset_filter_query }}">导出 CSV</a>
-    {% endif %}
+    {% comment %}
+      2026-12-03：删除搜索栏的「打印选中标签」「导出 CSV」。
+      用户反馈：勾选资产后底部已浮出批量操作条，
+      搜索栏里的两个按钮重复了，视觉冗余。
+    {% endcomment %}
     <details class="management-advanced">
       <summary>高级筛选{% if advanced_count %}<span class="filter-badge">{{ advanced_count }}</span>{% endif %}</summary>
       <div class="management-advanced-body">

@@ -99,7 +99,10 @@ class PrintAllFilteredTests(TestCase):
         response = self.client.get('/warehouse/?tab=assets')
         self.assertEqual(response.status_code, 200)
         body = response.content.decode('utf-8')
-        self.assertIn('打印选中标签', body, '台账页应有「打印选中标签」入口')
+        # 2026-12-03：打印按钮从搜索栏移到底部浮动批量操作条
+        # （用户要求：勾选后浮出，避免搜索栏重复）
+        self.assertIn('bulk-bar', body, '台账页应有底部批量操作条')
+        self.assertIn('打印标签', body, '批量条应有打印按钮')
         self.assertIn('/warehouse/qr-labels/', body, '打印按钮应提交到标签任务接口')
 
         # 后端「打印全部筛选结果」能力仍在（all_filtered=1）
