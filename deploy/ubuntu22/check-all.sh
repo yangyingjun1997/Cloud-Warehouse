@@ -246,6 +246,13 @@ fi
 # 模板注释格式（2026-12-01）
 # Django 的 {# #} 只支持单行，跨行会被原样输出到页面。
 # 这个问题在多轮改造中反复出现，加自动检查防止重犯。
+step "HTML 结构检查"
+if "$PY" "$BACKEND/scripts/check_html_structure.py" >/dev/null 2>&1; then
+  ok "模板 HTML 结构完整"
+else
+  bad "模板 HTML 结构有问题（标签不闭合会导致页面错乱）"
+fi
+
 step "模板编译检查"
 if "$PY" "$BACKEND/scripts/check_templates.py" >/dev/null 2>&1; then
   ok "全部模板可编译"
