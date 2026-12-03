@@ -180,9 +180,9 @@
       });
     })();
   </script>
-  <script src="{% static 'warehouse/filter-bar.js' %}?v=20261203-1"></script>
-  <script src="{% static 'warehouse/ui-actions.js' %}?v=20261203-1"></script>
-<script src="{% static 'warehouse/offline.js' %}?v=20261203-1"></script>
+  <script src="{% static 'warehouse/filter-bar.js' %}?v={{ js_v_filter_bar }}"></script>
+  <script src="{% static 'warehouse/ui-actions.js' %}?v={{ js_v_ui_actions }}"></script>
+<script src="{% static 'warehouse/offline.js' %}?v={{ js_v_offline }}"></script>
   {# 全局扫码：页面空闲时捕获扫码枪；业务输入框由各页面自行累加处理 #}
   <script src="{% static 'warehouse/scanner.js' %}?v=20261105-3"></script>
   <script nonce="{{ csp_nonce }}">

@@ -88,6 +88,40 @@ def _app_css_version() -> str:
         return '1'
 
 
+# JS 文件版本号（2026-12-03）
+#
+# 为什么需要自动版本号：
+#   之前给 JS 加的是手工版本号 ?v=20261203-1，
+#   但改了 filter-bar.js 后忘了改版本号，
+#   浏览器一直用旧缓存，用户点按钮没反应。
+#   手工版本号漏一次就出问题，改为按文件 mtime 自动生成。
+_JS_VERSION_CACHE: dict = {}
+
+
+def _static_js_version(static_path: str) -> str:
+    """返回静态 JS 文件的版本标识（基于 mtime + 大小）。
+
+    取不到文件时返回固定值，保证模板不崩。
+    """
+    try:
+        from django.contrib.staticfiles import finders
+
+        path = finders.find(static_path)
+        if not path:
+            return '1'
+        stat = Path(path).stat()
+        key = (static_path, stat.st_mtime_ns, stat.st_size)
+        cached = _JS_VERSION_CACHE.get(static_path)
+        if cached and cached[0] == key:
+            return cached[1]
+        # mtime_ns 末 10 位 + 文件大小的十六进制，短且唯一
+        version = f'{stat.st_mtime_ns % 10**10:x}{stat.st_size:x}'
+        _JS_VERSION_CACHE[static_path] = (key, version)
+        return version
+    except Exception:
+        return '1'
+
+
 def web_navigation(request):
     site_settings = SiteSettings.load()
     domain_alert = _domain_expiry_alert(site_settings)
@@ -98,6 +132,11 @@ def web_navigation(request):
     base_context = {
         'csp_nonce': getattr(request, 'csp_nonce', ''),
         'app_css_version': _app_css_version(),
+        # 核心 JS 版本号（按 mtime 自动生成，2026-12-03）
+        'js_v_filter_bar': _static_js_version('warehouse/filter-bar.js'),
+        'js_v_ui_actions': _static_js_version('warehouse/ui-actions.js'),
+        'js_v_offline': _static_js_version('warehouse/offline.js'),
+        'js_v_warehouse_management': _static_js_version('warehouse/warehouse-management.js'),
     }
     if not request.user.is_authenticated:
         return {

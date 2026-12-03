@@ -3044,3 +3044,65 @@ details .panel + .panel {
   font-size: 11px;
   line-height: 1.5;
 }
+
+
+/* ══ 成品设备页（2026-12-03 重设计）════════════════════════════════════
+
+   改动：
+     1. 去掉左右分栏，改单栏（与资产页一致）
+     2. 筛选栏一栏紧凑，节省垂直空间
+     3. 表格撑满剩余高度，消除底部空白
+     4. 新建/详情改弹窗
+*/
+.unit-table-panel {
+  /* 撑满剩余高度，不留空 */
+  min-height: calc(100vh - 320px);
+}
+
+/* 筛选栏里的下拉框，与搜索框等高 */
+.management-bar .management-bar-select {
+  flex: 0 0 auto;
+  min-width: 180px;
+  height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+
+/* 成品列表行的箭头提示复用 .has-row-arrow（已在资产页统一定义） */
+.unit-row.cursor-pointer {
+  cursor: pointer;
+}
+
+/* 弹窗尺寸：成品弹窗比账号弹窗宽一些（有表格） */
+.unit-dialog {
+  width: min(920px, 92vw);
+  max-height: 88vh;
+}
+.unit-detail-dialog {
+  width: min(1040px, 94vw);
+}
+
+.unit-dialog .account-dialog-body {
+  max-height: calc(88vh - 120px);
+  overflow-y: auto;
+}
+
+/* 详情弹窗内的区块标题 */
+.unit-section-title {
+  margin: 16px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.unit-section-title:first-child {
+  margin-top: 0;
+}
+
+/* 新建弹窗内的 tab（复用已有的 unit-create-tabs 样式，仅调整间距） */
+.unit-dialog .unit-create-tabs {
+  margin-bottom: 14px;
+}

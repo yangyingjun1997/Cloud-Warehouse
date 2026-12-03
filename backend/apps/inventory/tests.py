@@ -888,19 +888,39 @@ class CompositeUnitAssemblyTests(TestCase):
         self.assertEqual(units[0].active_component_count, 0)
         self.assertEqual(units[0].component_links.count(), 3)
 
-    def test_unit_page_layout_filter_and_list_in_right_column(self):
-        """筛选面板与成品列表必须同处右列容器，避免网格自动换行把列表排到左列。"""
+    def test_unit_page_single_column_layout(self):
+        """成品设备页单栏布局（2026-12-03 重设计）。
+
+        改动原因：
+        用户反馈旧的左右分栏有多处留空，且点击列表项应弹窗显示详情。
+
+        新设计：
+          - 单栏：标题 → 紧凑筛选栏 → 列表表格 → 弹窗
+          - 去掉 unit-layout / unit-sticky / unit-right 三个分栏容器
+          - 新建和详情改为 <dialog> 弹窗
+        """
         self.client.force_login(self.operator)
         response = self.client.get('/warehouse/composite-units/')
         self.assertEqual(response.status_code, 200)
         html = response.content.decode('utf-8')
-        i_layout = html.find('unit-layout')
-        i_sticky = html.find('unit-sticky')
-        i_right = html.find('unit-right')
-        i_filter = html.find('筛选成品设备')
-        i_list = html.find('成品设备列表')
-        # DOM 顺序：unit-layout > 左列(unit-sticky 新建) > 右列(unit-right) 内依次 筛选、列表
-        self.assertTrue(i_layout < i_sticky < i_right < i_filter < i_list)
+
+        # 1. 不再有左右分栏容器
+        self.assertNotIn('unit-layout', html)
+        self.assertNotIn('unit-sticky', html)
+        self.assertNotIn('unit-right', html)
+
+        # 2. 筛选栏在列表之前
+        i_filter = html.find('搜索成品名称')
+        i_list = html.find('成品编码')
+        self.assertTrue(i_filter > 0 and i_list > 0)
+        self.assertLess(i_filter, i_list)
+
+        # 3. 有新建弹窗和触发按钮
+        self.assertIn('unit-create-dialog', html)
+        self.assertIn('data-dialog-open="unit-create-dialog"', html)
+
+        # 4. 表格撑满剩余高度
+        self.assertIn('unit-table-panel', html)
 
     def test_unit_borrow_via_request_create_page(self):
         """从新建申请页选成品借用：自动展开组件、关联 composite_unit、状态流转。"""
