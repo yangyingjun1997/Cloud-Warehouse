@@ -62,6 +62,15 @@
     {% if has_active_filters %}
     <a class="button button-secondary" href="?{{ asset_reset_filter_query }}">重置</a>
     {% endif %}
+    {% if active_tab == 'assets' %}
+    {% if global_can_print_asset_labels %}
+    <button class="button button-secondary" type="submit"
+            formaction="{% url 'warehouse_qr_labels' %}?{{ asset_filter_query }}"
+            title="打印勾选资产的标签">打印选中标签</button>
+    {% endif %}
+    <a class="button button-secondary"
+       href="{% url 'warehouse_asset_export' %}?{{ asset_filter_query }}">导出 CSV</a>
+    {% endif %}
     <details class="management-advanced">
       <summary>高级筛选{% if advanced_count %}<span class="filter-badge">{{ advanced_count }}</span>{% endif %}</summary>
       <div class="management-advanced-body">
@@ -83,20 +92,11 @@
   <div class="warehouse-toolbar">
     <div class="management-tabs" role="tablist">
       <a class="management-tab {% if active_tab == 'assets' %}active{% endif %}"
-         href="?tab=assets{% if query %}&q={{ query|urlencode }}{% endif %}">资产</a>
+         href="?tab=assets{% if query %}&q={{ query|urlencode }}{% endif %}">资产 <span class="tab-count">{{ asset_count }}</span></a>
       <a class="management-tab {% if active_tab == 'stock' %}active{% endif %}"
-         href="?tab=stock{% if query %}&q={{ query|urlencode }}{% endif %}">耗材</a>
+         href="?tab=stock{% if query %}&q={{ query|urlencode }}{% endif %}">耗材 <span class="tab-count">{{ stock_item_count }}</span></a>
     </div>
     {% if active_tab == 'assets' %}
-    <div class="warehouse-toolbar-actions">
-      {% if global_can_print_asset_labels %}
-      <a class="button button-secondary"
-         href="{% url 'warehouse_qr_labels' %}?all_filtered=1&amp;{{ asset_filter_query }}"
-         title="按当前筛选打印全部资产标签">打印全部标签</a>
-      {% endif %}
-      <a class="button button-secondary"
-         href="{% url 'warehouse_asset_export' %}?{{ asset_filter_query }}">导出 CSV</a>
-    </div>
     <div class="view-switch" role="group" aria-label="显示方式">
       <a class="view-switch-btn {% if asset_view == 'list' %}is-active{% endif %}"
          href="?tab=assets&view=list{% if query %}&q={{ query|urlencode }}{% endif %}"
@@ -112,65 +112,71 @@
   {% if active_tab == 'assets' %}
 
     {% if asset_view == 'group' %}
-      {# ── 分组视图：按物品类型折叠，组内是明细 ── #}
-      {% for group in grouped_assets %}
-      <details class="asset-group" open>
-        <summary class="asset-group-head">
-          <span class="asset-group-name">
-            {{ group.item_type.name }}
-            {% if group.code %}<code>{{ group.code }}</code>{% endif %}
-          </span>
-          <span class="asset-group-count">{{ group.total }} 件</span>
-          <span class="asset-group-stats">
-            在库 {{ group.in_stock }}
-            {% if group.unavailable %}· 不在库 {{ group.unavailable }}{% endif %}
-            {% if group.safety_stock %}· 最低 {{ group.safety_stock }}{% endif %}
-          </span>
-        </summary>
-        <div class="table-scroll">
-          <table class="data-table asset-table">
-            <thead>
-              <tr>
-                <th class="cell-select"></th>
-                <th>名称</th>
-                <th>资产编码</th>
-                <th>SN</th>
-                <th>状态</th>
-                <th>位置</th>
-                <th>持有人</th>
-                <th class="cell-action">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for asset in group.assets %}
-              <tr>
-                <td class="cell-select"><input class="asset-selector" type="checkbox" name="asset_ids" value="{{ asset.id }}" aria-label="选择 {{ asset.name }}"></td>
-                <td>
-                  <strong>{{ asset.name }}</strong>
-                  {% if asset.model %}<small class="cell-sub">{{ asset.manufacturer }} {{ asset.model }}</small>{% endif %}
-                </td>
-                <td class="code">{% if asset.asset_code %}{{ asset.asset_code }}{% else %}<span class="tag pending">暂未赋码</span>{% endif %}</td>
-                <td class="code">{{ asset.serial_number|default:'—' }}</td>
-                <td><span class="tag {{ asset.status }}">{{ asset.get_status_display }}</span></td>
-                <td>{{ asset.warehouse.name|default:'未入库' }}{% if asset.location %} / {{ asset.location.code }}{% endif %}</td>
-                <td>{% if asset.current_holder %}{{ asset.current_holder.get_full_name|default:asset.current_holder.username }}{% elif asset.external_holder_name %}{{ asset.external_holder_name }}{% else %}—{% endif %}</td>
-                <td class="cell-action"><a href="{% url 'warehouse_asset_edit' asset.id %}?next={{ request.get_full_path|urlencode }}">{% if user_is_system_admin %}查看 / 编辑{% else %}查看{% endif %}</a></td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </details>
-      {% empty %}
-      <section class="panel mt-14">
-        <div class="empty-state">
-          <p>没有匹配的资产。</p>
-          <p class="text-muted text-12">试试清空搜索或筛选条件。</p>
-        </div>
-      </section>
-      {% endfor %}
+        {% comment %}
+          分组视图（2026-12-02 改为单表格）
 
-    {% else %}
+          原来每个分组一个 table，8 列平分宽度后内容堆叠，
+          而且组间列宽不对齐。
+          现在改成一个表格 + 分组行，所有分组共用列宽。
+        {% endcomment %}
+        <form method="post" action="{% url 'warehouse_qr_labels' %}" class="mt-14">
+          {% csrf_token %}
+          <section class="panel table-panel">
+            <div class="table-scroll">
+              <table class="data-table asset-table" id="asset-group-table">
+                <thead>
+                  <tr>
+                    <th class="cell-select"><input type="checkbox" id="select-all-assets" aria-label="全选"></th>
+                    <th>名称</th>
+                    <th>资产编码</th>
+                    <th>SN</th>
+                    <th>状态</th>
+                    <th>位置</th>
+                    <th>持有人</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for group in grouped_assets %}
+                  <tr class="asset-group-row">
+                    <td colspan="7">
+                      <button type="button" class="asset-group-toggle"
+                              data-group-toggle aria-expanded="true">
+                        <span class="asset-group-caret">▾</span>
+                        <strong>{{ group.item_type.name }}</strong>
+                        {% if group.code %}<code>{{ group.code }}</code>{% endif %}
+                        <span class="asset-group-count">{{ group.total }} 件</span>
+                        <span class="asset-group-stats">在库 {{ group.in_stock }}{% if group.unavailable %} · 不在库 {{ group.unavailable }}{% endif %}{% if group.safety_stock %} · 最低 {{ group.safety_stock }}{% endif %}</span>
+                      </button>
+                    </td>
+                  </tr>
+                  {% for asset in group.assets %}
+                  <tr class="asset-row" data-group-body="{{ forloop.parentloop.counter0 }}"
+                      data-href="{% url 'warehouse_asset_edit' asset.id %}?next={{ request.get_full_path|urlencode }}"
+                      tabindex="0">
+                    <td class="cell-select"><input class="asset-selector" type="checkbox" name="asset_ids" value="{{ asset.id }}" aria-label="选择 {{ asset.name }}"></td>
+                    <td><strong>{{ asset.name }}</strong>{% if asset.model %}<small class="cell-sub">{{ asset.manufacturer }} {{ asset.model }}</small>{% endif %}</td>
+                    <td class="code">{% if asset.asset_code %}{{ asset.asset_code }}{% else %}<span class="tag pending">暂未赋码</span>{% endif %}</td>
+                    <td class="code">{{ asset.serial_number|default:'—' }}</td>
+                    <td><span class="tag {{ asset.status }}">{{ asset.get_status_display }}</span></td>
+                    <td>{{ asset.warehouse.name|default:'未入库' }}{% if asset.location %} / {{ asset.location.code }}{% endif %}</td>
+                    <td>{% if asset.current_holder %}{{ asset.current_holder.get_full_name|default:asset.current_holder.username }}{% elif asset.external_holder_name %}{{ asset.external_holder_name }}{% else %}—{% endif %}</td>
+                  </tr>
+                  {% endfor %}
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="bulk-bar" id="bulk-bar" hidden>
+            <span class="bulk-bar-count">已选 <strong id="bulk-count">0</strong> 项</span>
+            <button class="button button-primary" type="submit">打印选中标签</button>
+            <a class="button button-secondary" href="{% url 'warehouse_asset_export' %}?{{ asset_filter_query }}">导出 CSV</a>
+            <button class="button button-secondary" type="button" id="bulk-clear">取消选择</button>
+          </div>
+        </form>
+
+      {% else %}
       {# ── 列表视图：平铺明细 ── #}
       <form method="post" action="{% url 'warehouse_qr_labels' %}" class="mt-14">
         {% csrf_token %}
@@ -186,12 +192,13 @@
                   <th>状态</th>
                   <th>位置</th>
                   <th>持有人</th>
-                  <th class="cell-action">操作</th>
                 </tr>
               </thead>
               <tbody>
                 {% for asset in assets %}
-                <tr>
+                <tr class="asset-row"
+                    data-href="{% url 'warehouse_asset_edit' asset.id %}?next={{ request.get_full_path|urlencode }}"
+                    tabindex="0">
                   <td class="cell-select"><input class="asset-selector" type="checkbox" name="asset_ids" value="{{ asset.id }}" aria-label="选择 {{ asset.name }}"></td>
                   <td>
                     <strong>{{ asset.name }}</strong>
@@ -202,11 +209,10 @@
                   <td><span class="tag {{ asset.status }}">{{ asset.get_status_display }}</span></td>
                   <td>{{ asset.warehouse.name|default:'未入库' }}{% if asset.location %} / {{ asset.location.code }}{% endif %}</td>
                   <td>{% if asset.current_holder %}{{ asset.current_holder.get_full_name|default:asset.current_holder.username }}{% elif asset.external_holder_name %}{{ asset.external_holder_name }}{% else %}—{% endif %}</td>
-                  <td class="cell-action"><a href="{% url 'warehouse_asset_edit' asset.id %}?next={{ request.get_full_path|urlencode }}">{% if user_is_system_admin %}查看 / 编辑{% else %}查看{% endif %}</a></td>
                 </tr>
                 {% empty %}
                 <tr>
-                  <td colspan="8">
+                  <td colspan="7">
                     <div class="empty-state">
                       <p>没有匹配的资产。</p>
                       <p class="text-muted text-12">试试清空搜索或筛选条件。</p>

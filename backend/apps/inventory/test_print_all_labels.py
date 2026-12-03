@@ -7,6 +7,7 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.test import TestCase
+from django.urls import reverse
 
 from apps.inventory.models import Asset, Category, ItemType, Location, Warehouse
 
@@ -85,11 +86,27 @@ class PrintAllFilteredTests(TestCase):
                          '筛选无结果时应重定向并提示，而非报错')
 
     def test_button_rendered_on_inventory_page(self):
+        """2026-12-02：打印入口从「打印全部标签」改为「打印选中标签」。
+
+        用户要求：不要「一键打印全部」，改成打印勾选的资产。
+        按钮现在会带着当前筛选条件提交到 warehouse_qr_labels，
+        选中项通过 asset_ids 传（由 JS 收集）。
+
+        后端 all_filtered 能力保留（供其他入口/API 使用），
+        所以下面仍验证该参数可用。
+        """
         self.client.force_login(self.printer)
         response = self.client.get('/warehouse/?tab=assets')
         self.assertEqual(response.status_code, 200)
         body = response.content.decode('utf-8')
-        self.assertIn('all_filtered=1', body, '台账页应有「打印全部标签」入口')
+        self.assertIn('打印选中标签', body, '台账页应有「打印选中标签」入口')
+        self.assertIn('/warehouse/qr-labels/', body, '打印按钮应提交到标签任务接口')
+
+        # 后端「打印全部筛选结果」能力仍在（all_filtered=1）
+        resp = self.client.post(
+            reverse('warehouse_qr_labels') + '?all_filtered=1', {},
+        )
+        self.assertIn(resp.status_code, (200, 302))
 
 
 class PrintAllCapTests(TestCase):

@@ -2723,3 +2723,127 @@ details .panel + .panel {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+
+
+/* ══ 资产表格列宽修复（2026-12-02）════════════════════════════════════
+
+   bug：全局 .data-table 用 table-layout: fixed，
+        但 .asset-table 没设列宽，8 列平分后每格几十 px，
+        内容换行堆叠，完全看不清。
+
+   修法：asset-table 改回 auto 布局（按内容分配），
+        给关键列设 min-width 兜底。
+*/
+.asset-table {
+  table-layout: auto;
+}
+.asset-table th:nth-child(1),
+.asset-table td:nth-child(1) { width: 36px; }          /* 复选框 */
+.asset-table th:nth-child(2),
+.asset-table td:nth-child(2) { min-width: 180px; }     /* 名称 */
+.asset-table th:nth-child(3),
+.asset-table td:nth-child(3) { min-width: 110px; }     /* 资产编码 */
+.asset-table th:nth-child(4),
+.asset-table td:nth-child(4) { min-width: 150px; }     /* SN */
+.asset-table th:nth-child(5),
+.asset-table td:nth-child(5) { width: 90px; }          /* 状态 */
+.asset-table th:nth-child(6),
+.asset-table td:nth-child(6) { min-width: 130px; }     /* 位置 */
+.asset-table th:nth-child(7),
+.asset-table td:nth-child(7) { min-width: 90px; }      /* 持有人 */
+
+/* 行可点击进入详情 */
+.asset-row {
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+.asset-row:hover {
+  background: #f4f9f8;
+}
+.asset-row:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+}
+/* 行内复选框和链接保持自己的点击行为，不触发跳转 */
+.asset-row .cell-select { cursor: default; }
+
+/* 分组行（单表格里的分组头） */
+.asset-group-row > td {
+  padding: 0 !important;
+  background: #fafcfc;
+  border-top: 2px solid var(--line);
+}
+.asset-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+.asset-group-toggle:hover {
+  background: #f4f9f8;
+}
+.asset-group-toggle strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+.asset-group-toggle code {
+  padding: 1px 5px;
+  font-size: 10px;
+  color: var(--muted);
+  background: #eef3f2;
+  border-radius: 3px;
+}
+.asset-group-caret {
+  display: inline-block;
+  font-size: 10px;
+  color: var(--muted);
+  transition: transform 160ms ease;
+}
+.asset-group-toggle[aria-expanded="false"] .asset-group-caret {
+  transform: rotate(-90deg);
+}
+.asset-group-count {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.asset-group-stats {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* tab 上的数量徽标 */
+.tab-count {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 4px;
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--muted);
+  text-align: center;
+  background: #eef3f2;
+  border-radius: 8px;
+}
+.management-tab.active .tab-count {
+  color: #fff;
+  background: var(--teal);
+}
+
+/* 搜索栏里的功能按钮靠右 */
+.management-bar .management-search {
+  flex: 1 1 auto;
+}
+.management-bar > .button:first-of-type {
+  margin-left: auto;
+}
