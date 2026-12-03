@@ -3331,3 +3331,91 @@ body.is-navigating::after {
   font-weight: 600;
   border-bottom-color: var(--teal);
 }
+
+
+/* ══ 我的申请 / 我的借用改表格（2026-12-03）════════════════════════════
+
+   用户反馈：
+     已审批和未审批的行高不一致（待审批多一个撤回按钮，差 69%），
+     几百条时看起来乱七八糟。
+
+   根因：
+     用 <article> 卡片做行，高度由内容撑开；
+     <form> 嵌在 <a> 里，HTML 语义无效。
+
+   修法：改标准表格
+     - 行高固定，有无操作按钮不影响
+     - form 在 td 里（合法）
+     - 与全站 13 个列表页一致
+*/
+.request-table td,
+.request-table th {
+  vertical-align: middle;
+}
+
+/* 操作列固定宽度，避免按钮长短影响行高 */
+.request-table .cell-action {
+  width: 100px;
+  white-space: nowrap;
+}
+
+/* 逾期行高亮（借用页） */
+.data-table tr.is-overdue {
+  background: #fff8f6;
+}
+.data-table tr.is-overdue:hover {
+  background: #fdf0ec;
+}
+
+/* 行内折叠延期表单：不撑高行（details 收起时只占一行） */
+.loan-extension-inline {
+  font-size: 12px;
+}
+.loan-extension-inline > summary {
+  cursor: pointer;
+  color: var(--teal);
+  list-style: none;
+  white-space: nowrap;
+}
+.loan-extension-inline > summary::-webkit-details-marker {
+  display: none;
+}
+.loan-extension-inline > summary::before {
+  content: '\25B8';
+  display: inline-block;
+  margin-right: 3px;
+  font-size: 9px;
+  color: var(--muted);
+  transition: transform 150ms ease;
+}
+.loan-extension-inline[open] > summary::before {
+  transform: rotate(90deg);
+}
+.loan-extension-form {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 8px;
+  background: #fafcfc;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  min-width: 200px;
+}
+.loan-extension-form input {
+  height: 28px;
+  padding: 0 7px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.loan-extension-form .button-sm {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+/* 表格单元格里的次要信息 */
+.cell-sub.text-danger {
+  color: var(--coral);
+}

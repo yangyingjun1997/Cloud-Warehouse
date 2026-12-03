@@ -908,7 +908,15 @@ class DashboardAndAdminTests(TestCase):
 
         self.assertContains(notification_response, 'notification-item is-read')
         self.assertContains(notification_response, 'notification-item is-unread')
-        self.assertContains(request_response, 'request-row is-closed')
+        # 2026-12-03：我的申请从卡片改表格，不再有 is-closed 概念。
+        # 改为断言表格结构 + 两种状态都正确显示。
+        self.assertContains(request_response, 'request-table')
+        # 已完成的申请显示「已完成」标签
+        self.assertContains(request_response, '已完成')
+        # 待审批的申请显示「待审批」标签
+        self.assertContains(request_response, '待审批')
+        # 不再用卡片式容器
+        self.assertNotContains(request_response, 'request-row')
 
     def test_request_form_requires_traceability_fields(self):
         """缺少可追溯信息时不允许提交。
