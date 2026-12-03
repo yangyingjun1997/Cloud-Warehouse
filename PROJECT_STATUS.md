@@ -2,19 +2,31 @@
 # 机器可读状态块（2026-11-23 加入）
 # 目的：接手者 3 秒内知道「当前停在哪」，不必读完 690 行正文。
 # 更新规则：每次部署或状态变更后同步此块；正文可以落后，此块不能落后。
-git_base: 7fbd89f
-working_tree: dirty（审查报告合并与冗余清理）
-release_deployed: 20261123-175416-7fbd89f
-release_working_tree_dirty: false
-tests: 938 passed / 8 skipped
-migrations_applied: [inventory.0032, workflow.0022, workflow.0023]
+git_base: 4c0569e
+working_tree: dirty（R14-P2-01 修复未提交）
+release_deployed: 未复核（NUC 192.168.123.101 不可达）
+release_working_tree_dirty: 未复核
+tests: 943 passed / 8 skipped
+migrations_applied: [inventory.0033]
 blocking: []
-open_issues: [R12-P2-10]
+open_issues: [R14-P2-01]
 issue_index: ISSUES.md
-updated: 2026-11-23T18:20+08:00
+updated: 2026-12-03T18:55+08:00
 ---
 
 # Project Status
+
+更新时间：2026-12-03
+
+### 2026-12-03 R14-P2-01 工作台指标口径不一致
+
+- **三态基线**：Git 已提交基线 `4c0569e2583838286fe2f2c0a15c09d4249cb2b2`（阶段 2 完成）；本地工作区含本轮 R14-P2-01 修改的 `backend/apps/common/views/legacy.py` 和 `backend/templates/home.html`；NUC `192.168.123.101` **不可达，release 未复核**。
+- **问题**：工作台「我的在用资产」统计 `current_holder=user` 的全部资产（含 `issued` 已领用），但卡片链接到「我的借用」页，该页只查 `status=BORROWED`。实测 zhangwei：工作台显示 2（1 borrowed + 1 issued），借用页只显示 1，用户认为数据不准。
+- **代码实现**：`home` 视图 `my_assets` 增加 `status=Asset.Status.BORROWED` 过滤，与 `my_loans` 视图口径对齐；模板文案「我的在用资产」改为「待归还资产」、「登记在本人名下」改为「借用中，需归还」。
+- **全站指标彻查**：另核对 6 个指标，均准确 —— 待处理申请 7=7、我的申请 15=15、未读通知 12=12、待我处理 8=6+2、在库可用资产 2（6 件 in_stock 中 4 件被预占）、借出/领用 5=5。
+- **自动化**：Django 全量 943 通过 / 8 跳过。`check_templates.py` 64/64、`check_html_structure.py` 64/64。
+- **现场验收和部署**：未执行。NUC 不可达，未做 PostgreSQL 快照、迁移或部署。
+- **问题状态**：R14-P2-01 = **已修**（代码实现 + 自动化通过），未部署、未现场验收。
 
 更新时间：2026-11-23
 

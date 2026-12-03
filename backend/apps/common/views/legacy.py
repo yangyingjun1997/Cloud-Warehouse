@@ -1027,7 +1027,20 @@ def home(request):
     my_requests = WorkflowRequest.objects.filter(applicant=request.user, is_hidden_by_applicant=False).select_related(
         'department'
     ).order_by('-created_at')
-    my_assets = Asset.objects.filter(current_holder=request.user).select_related(
+    # 我的资产（2026-12-03 修正口径 R14-P2-01）
+    #
+    # 原实现不过滤状态，统计 current_holder 的全部资产（含 issued 已领用）。
+    # 但卡片链接到「我的借用」页，该页只查 status=BORROWED，
+    # 导致工作台显示 2、借用页只有 1，用户认为数据不准。
+    #
+    # 「在用」和「借用」是两个概念：
+    #   issued（已领用）= 长期使用，不需要归还
+    #   borrowed（已借出）= 需要归还
+    # 卡片链接到借用页，数字就必须是「待归还」口径。
+    my_assets = Asset.objects.filter(
+        current_holder=request.user,
+        status=Asset.Status.BORROWED,
+    ).select_related(
         'item_type'
     ).order_by('-updated_at')
     notifications = Notification.objects.filter(recipient=request.user).select_related(
