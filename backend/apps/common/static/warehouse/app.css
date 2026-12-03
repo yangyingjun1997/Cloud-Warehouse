@@ -4539,3 +4539,108 @@ body.is-navigating::after {
     flex: 0 0 auto;
   }
 }
+
+
+/* ══ 小屏优化（2026-12-03 Chrome 多分辨率实测）══════════════════════
+
+   1366×768 实测发现：
+     质保到期   h=254  可见 2/60 行
+     一致性检查 h=209  可见 2/50 行
+
+   原因：小屏下 page-heading 56px + metric-grid 122px 占比过高
+        （合计 178px，占 550px 可用空间的 32%）
+
+   优化：< 1500px 时压缩头部和指标卡
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) and (max-width: 1499px) {
+  /* 页面标题压缩 */
+  .page-list > .page-heading {
+    gap: 8px;
+  }
+  .page-list > .page-heading h1 {
+    font-size: 17px;
+    line-height: 1.2;
+  }
+  .page-list > .page-heading .page-copy {
+    display: none;
+  }
+
+  /* 指标卡：单行紧凑，只留数值 */
+  .page-list > .metric-grid {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+  }
+  .page-list > .metric-grid .metric {
+    flex: 1 1 0;
+    min-width: 90px;
+    padding: 5px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .page-list > .metric-grid .metric-label {
+    font-size: 9.5px;
+    line-height: 1.2;
+    margin: 0;
+  }
+  .page-list > .metric-grid .metric-value {
+    font-size: 17px;
+    line-height: 1.1;
+    margin: 0;
+  }
+  .page-list > .metric-grid .metric-note {
+    display: none;
+  }
+
+  /* 筛选栏压缩成一行 */
+  .page-list > .management-filter {
+    padding: 3px 8px;
+  }
+  .page-list > .management-filter .filter-toggle-row {
+    padding: 0;
+    min-height: 0;
+  }
+
+  /* 表格行更紧凑 */
+  .page-list .data-table th,
+  .page-list .data-table td {
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+  .page-list .data-table thead th {
+    font-size: 9.5px;
+  }
+
+  /* 审批页 Tab 栏压缩 */
+  .approval-tab {
+    padding: 4px 10px;
+    font-size: 11.5px;
+  }
+  .approval-tab-badge {
+    height: 15px;
+    font-size: 9.5px;
+    min-width: 17px;
+  }
+  /* 审批页 task-row 再压 */
+  .approval-page .task-row-compact {
+    padding: 2px 0;
+  }
+  .approval-page .task-row-compact .task-main-line > strong {
+    font-size: 11.5px;
+  }
+  .approval-page .task-row-compact .task-meta-inline,
+  .approval-page .task-row-compact .task-sub-line {
+    font-size: 10px;
+  }
+}
+
+/* ══ 质保到期专项：指标卡在中等屏改为行内 badge ═══════════════════ */
+@media (min-width: 761px) and (max-width: 1499px) {
+  .page-list > .metric-grid.warranty-metrics {
+    flex-wrap: wrap;
+    max-height: 52px;
+    overflow: hidden;
+  }
+}
