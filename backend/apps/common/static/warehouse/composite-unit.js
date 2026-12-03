@@ -6,6 +6,17 @@
 //   3. 详情弹窗点击背板关闭
 
 (() => {
+  // ── 详情弹窗自动打开（2026-12-03 修复）──
+  //
+  // 为什么这样写：
+  //   <dialog open> 只是把 dialog 变成普通块级元素，不是模态弹窗。
+  //   真正的弹窗必须调 showModal()，才有背板、居中、Esc 关闭。
+  //   服务端渲染时无法调用 JS，所以改为页面加载后自动打开。
+  const detailDialog = document.getElementById('unit-detail-dialog');
+  if (detailDialog) {
+    detailDialog.showModal();
+  }
+
   // ── 弹窗开关 ──
   document.querySelectorAll('[data-dialog-open]').forEach((btn) => {
     btn.addEventListener('click', () => {
