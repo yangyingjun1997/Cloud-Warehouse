@@ -101,6 +101,16 @@ def offline_operation_list(request):
                 raise WorkflowError('不支持的离线操作。')
         except WorkflowError as exc:
             messages.error(request, str(exc))
+        except OperationalError as exc:
+            # 并发冲突兜底（2026-12-03 R14-P1-04）
+            #
+            # 多人同时审批同一条申请时，SQLite 写锁冲突，
+            # retry_database_operation 重试 3 次后仍失败会抛 OperationalError。
+            # 之前只捕获 WorkflowError，导致这种情况直接 500。
+            messages.warning(
+                request,
+                '系统繁忙：该申请正在被其他同事处理，请刷新页面确认最新状态后重试。',
+            )
         return redirect('offline_operation_list')
 
     operations = OfflineOperation.objects.select_related(
