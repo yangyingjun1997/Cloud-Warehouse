@@ -22,11 +22,16 @@ class InventoryTypeSummaryTests(WarehouseTestFixture, TestCase):
         self.client.force_login(self.admin)
 
     def test_type_mode_shows_counts_and_single_asset_link(self):
-        """分组视图（2026-12-02 重做）。
+        """分组视图（2026-12-03 改为类型卡片网格）。
 
-        原来叫 view=group，是 9 列统计表；现在叫 view=group，
-        按物品类型折叠，组头显示总数和在库数，组内是明细行。
-        业务含义不变：按类型汇总能看到数量。
+        演进：
+          早期：9 列统计表（view=types）
+          2026-12-02：单表格 + 可折叠分组
+          2026-12-03：类型卡片网格
+                     列表视图 = 查具体资产
+                     分组视图 = 看各类总体情况
+
+        业务含义不变：按类型能看到数量和状态分布。
         """
         response = self.client.get('/warehouse/', {'view': 'group'})
         self.assertEqual(response.status_code, 200)
@@ -37,8 +42,13 @@ class InventoryTypeSummaryTests(WarehouseTestFixture, TestCase):
         self.assertEqual(group.available_count, 1)
         self.assertEqual(group.safety_stock, 2)
 
-        # 新分组视图：有分组容器、组头显示件数、组内有明细
-        self.assertContains(response, 'asset-group')
+        # 分组视图 = 类型卡片网格
+        self.assertContains(response, 'type-card-grid')
+        self.assertContains(response, 'type-card')
+        # 卡片链接带上 item_type 筛选，点击进入该类明细
+        self.assertContains(response, f'item_type={self.item_type.id}')
+
+        # grouped_assets context 仍提供分组数据
         self.assertIn('grouped_assets', response.context)
         grouped = response.context['grouped_assets']
         matched = [g for g in grouped if g['item_type'].id == self.item_type.id]
