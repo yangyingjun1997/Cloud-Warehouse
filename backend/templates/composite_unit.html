@@ -65,7 +65,8 @@
       <tbody>
         {% for unit in units %}
         <tr class="unit-row has-row-arrow cursor-pointer"
-            data-href="?unit={{ unit.id }}{{ unit_list_query }}" tabindex="0">
+            data-href="?unit={{ unit.id }}{{ unit_list_query }}" tabindex="0"
+            data-unit-name="{{ unit.name }}">
           <td class="code">{{ unit.unit_code|default:'未赋码' }}</td>
           <td>{{ unit.name }}</td>
           <td>{{ unit.model|default:'—' }}</td>
@@ -100,7 +101,12 @@
         <h2>新建成品</h2>
         <p>先建空壳，再装入组件。</p>
       </div>
-      <button type="button" class="account-dialog-close" data-dialog-close aria-label="关闭">×</button>
+      <button type="button" class="unit-dialog-x" data-dialog-close aria-label="关闭">
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" fill="none"/>
+        </svg>
+      </button>
     </header>
 
     <div class="account-dialog-body">
@@ -164,8 +170,13 @@
           {% if selected.model %} · {{ selected.model }}{% endif %}
         </p>
       </div>
-      <a class="account-dialog-close" href="?{{ unit_list_query|default:'' }}#"
-         aria-label="关闭">×</a>
+      <a class="unit-dialog-x" href="?{{ unit_list_query|default:'' }}"
+         aria-label="关闭">
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" fill="none"/>
+        </svg>
+      </a>
     </header>
 
     <div class="account-dialog-body">
@@ -224,8 +235,8 @@
       {% endif %}
 
       {% if candidate_assets is not None %}
-      <div class="mt-16">
-        <h3 class="unit-section-title">装入组件（只有在库资产可选）</h3>
+      <details class="unit-dialog-section mt-16" open>
+        <summary class="unit-section-title">装入组件（只有在库资产可选）</summary>
         {% if not asset_query and candidate_total > candidate_assets|length %}
         <div class="notice info mb-8">在库资产共 {{ candidate_total }} 件，此处仅显示前 {{ candidate_assets|length }} 件；请先用下方筛选缩小范围再勾选。</div>
         {% endif %}
@@ -245,17 +256,17 @@
           <div class="form-grid mt-10"><div class="form-field full"><label>装入备注</label><input name="note" maxlength="255" placeholder="选填"></div></div>
           <div class="form-actions"><button class="button button-primary" type="submit">装入所选组件</button></div>
         </form>
-      </div>
+      </details>
       {% endif %}
 
       {% comment %}
       危险操作单独分区（2026-12-01），保持原有设计。
       {% endcomment %}
-      <div class="danger-zone mt-16">
-        <div class="danger-zone-head">
-          <strong>危险操作</strong>
-          <span>以下操作会改变成品状态或删除记录，均写入审计</span>
-        </div>
+      <details class="unit-dialog-section unit-dialog-danger mt-16">
+        <summary class="unit-section-title unit-section-danger">
+          危险操作
+          <span>会改变成品状态或删除记录，均写入审计</span>
+        </summary>
         <div class="danger-zone-body">
           {% if selected.status == 'draft' or selected.status == 'assembled' %}
           <form method="post" data-confirm="确认拆散整台成品设备吗？全部组件将回到在库，成品编码作废。">
@@ -296,7 +307,7 @@
           </form>
           {% endif %}
         </div>
-      </div>
+      </details>
     </div>
   </div>
 </dialog>

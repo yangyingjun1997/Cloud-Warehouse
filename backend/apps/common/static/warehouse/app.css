@@ -3106,3 +3106,125 @@ details .panel + .panel {
 .unit-dialog .unit-create-tabs {
   margin-bottom: 14px;
 }
+
+
+/* ══ 成品设备弹窗重构（2026-12-03）════════════════════════════════════
+
+   问题：
+     1. X 按钮用 × 字符，部分字体下渲染成异形
+     2. 弹窗内容全堆在一起，没有层次
+
+   修法：
+     1. X 按钮改用内联 SVG，不依赖字体
+     2. 内容用 details 分区折叠，降低信息密度
+*/
+.unit-dialog-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+.unit-dialog-x:hover {
+  color: var(--ink);
+  background: #f0f4f4;
+}
+.unit-dialog-x svg {
+  display: block;
+}
+
+/* 弹窗内的可折叠分区 */
+.unit-dialog-section {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.unit-dialog-section > summary {
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.unit-dialog-section > summary::-webkit-details-marker {
+  display: none;
+}
+.unit-dialog-section > summary::before {
+  content: '\25B8';
+  font-size: 10px;
+  color: var(--muted);
+  transition: transform 150ms ease;
+}
+.unit-dialog-section[open] > summary::before {
+  transform: rotate(90deg);
+}
+.unit-dialog-section > summary span {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.unit-section-danger {
+  color: var(--coral);
+}
+.unit-section-danger span {
+  color: var(--muted);
+}
+
+/* 弹窗内表格紧凑一些 */
+.unit-detail-dialog .data-table th,
+.unit-detail-dialog .data-table td {
+  padding: 7px 9px;
+  font-size: 12px;
+}
+.unit-detail-dialog .data-table thead th {
+  font-size: 10px;
+}
+
+/* 行点击跳转时的加载态 */
+body.is-navigating .unit-row {
+  opacity: 0.6;
+  pointer-events: none;
+}
+body.is-navigating::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: rgba(255, 255, 255, .35);
+  cursor: progress;
+}
+
+/* 新建弹窗的 tab 样式 */
+.unit-create-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.unit-create-tab {
+  padding: 8px 14px;
+  font-size: 13px;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+.unit-create-tab:hover {
+  color: var(--ink);
+}
+.unit-create-tab.is-active {
+  color: var(--teal);
+  font-weight: 600;
+  border-bottom-color: var(--teal);
+}

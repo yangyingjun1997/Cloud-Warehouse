@@ -3075,7 +3075,12 @@ def composite_unit_management(request):
                     remarks=request.POST.get('remarks', ''),
                 )
                 messages.success(request, f'成品设备已创建：{unit}，请继续装入组件。')
-                return redirect(f'{reverse("composite_unit_management")}?unit={unit.id}')
+                # 2026-12-03：用 reopen 参数让页面加载后自动重开弹窗，
+                # 用户看到的是"弹窗内容更新"而不是"闪退"。
+                return redirect(
+                    f'{reverse("composite_unit_management")}'
+                    f'?reopen={unit.id}&unit={unit.id}'
+                )
 
             if selected is None:
                 raise AssemblyError('请先选择要操作的成品设备。')
@@ -3115,7 +3120,11 @@ def composite_unit_management(request):
                 return redirect('composite_unit_management')
             else:
                 raise AssemblyError('未知操作。')
-            return redirect(f'{reverse("composite_unit_management")}?unit={selected.id}')
+            # 操作成功：重开同一个弹窗，避免用户感觉"闪退"
+            return redirect(
+                f'{reverse("composite_unit_management")}'
+                f'?reopen={selected.id}&unit={selected.id}'
+            )
         except AssemblyError as exc:
             messages.error(request, str(exc))
         except BomImportError as exc:
@@ -3171,6 +3180,8 @@ def composite_unit_management(request):
         # 点击表格行要带回去的筛选参数：模板用相对路径拼 ?unit=… 时若不追加
         # 这些参数，已筛选好的列表会在点行后整片复位，看起来像“点一下就乱跳”。
         'unit_list_query': _preserved_query(request, exclude={'unit'}),
+        # 页面加载后自动重开的弹窗（操作成功后用）
+        'reopen_id': request.GET.get('reopen', ''),
         'asset_query': asset_query,
         'user_can_use_admin': is_system_administrator(request.user),
         'user_is_operator': True,

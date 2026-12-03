@@ -1,23 +1,37 @@
-// 成品设备页交互（2026-12-03 重设计时新增）
+// 成品设备页交互（2026-12-03 重构）
 //
 // 职责：
-//   1. 弹窗打开/关闭（data-dialog-open / data-dialog-close）
-//   2. 新建弹窗内的 tab 切换（手工创建 / BOM 导入）
-//   3. 详情弹窗点击背板关闭
+//   1. 处理 ?reopen= / ?unit= 参数：自动打开对应弹窗
+//   2. 新建/详情弹窗开关
+//   3. 弹窗内 tab 切换
+//   4. 行点击加载提示
 
 (() => {
-  // ── 详情弹窗自动打开（2026-12-03 修复）──
+  // ── 1. 自动打开弹窗 ──
   //
-  // 为什么这样写：
-  //   <dialog open> 只是把 dialog 变成普通块级元素，不是模态弹窗。
-  //   真正的弹窗必须调 showModal()，才有背板、居中、Esc 关闭。
-  //   服务端渲染时无法调用 JS，所以改为页面加载后自动打开。
-  const detailDialog = document.getElementById('unit-detail-dialog');
-  if (detailDialog) {
-    detailDialog.showModal();
+  // 为什么需要：
+  //   弹窗内的表单提交（装入组件、拆散、删除等）会整页刷新，
+  //   刷新后弹窗消失，用户感觉"闪退"。
+  //   服务端 redirect 时带 ?reopen=<unit_id>，
+  //   这里检测到就自动打开对应弹窗，用户看到的是"内容更新了"。
+  const params = new URLSearchParams(window.location.search);
+  const reopenId = params.get('reopen');
+  const unitId = params.get('unit');
+
+  if (reopenId || unitId) {
+    const dialog = document.getElementById('unit-detail-dialog');
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+    }
+    if (reopenId) {
+      params.delete('reopen');
+      const cleanUrl = window.location.pathname
+        + (params.toString() ? '?' + params.toString() : '');
+      window.history.replaceState({}, '', cleanUrl);
+    }
   }
 
-  // ── 弹窗开关 ──
+  // ── 2. 弹窗开关 ──
   document.querySelectorAll('[data-dialog-open]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.getAttribute('data-dialog-open');
@@ -34,23 +48,14 @@
     });
   });
 
-  // 背板点击关闭（事件目标是 dialog 自身时才视为点背板）
+  // 背板点击关闭
   document.querySelectorAll('dialog.unit-dialog').forEach((dialog) => {
     dialog.addEventListener('click', (event) => {
       if (event.target === dialog) dialog.close();
     });
-    // 关闭后如果是详情弹窗，回到列表（去掉 ?unit= 参数）
-    dialog.addEventListener('close', () => {
-      if (dialog.id === 'unit-detail-dialog') {
-        const url = new URL(window.location.href);
-        url.searchParams.delete('unit');
-        url.searchParams.delete('aq');
-        window.location.href = url.toString();
-      }
-    });
   });
 
-  // ── 新建弹窗的 tab 切换 ──
+  // ── 3. tab 切换 ──
   document.querySelectorAll('[data-create-tab]').forEach((tab) => {
     tab.addEventListener('click', () => {
       const name = tab.getAttribute('data-create-tab');
@@ -66,11 +71,21 @@
     });
   });
 
-  // ── 行点击：键盘回车也进详情（无障碍）──
+  // ── 4. 行点击：加载提示 + 键盘支持 ──
   document.querySelectorAll('.unit-row[data-href]').forEach((row) => {
+    const go = () => {
+      document.body.classList.add('is-navigating');
+      window.location.href = row.getAttribute('data-href');
+    };
+
+    row.addEventListener('click', (event) => {
+      if (event.target.closest('a, button, input, select, textarea, label')) return;
+      go();
+    });
+
     row.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter') return;
-      window.location.href = row.getAttribute('data-href');
+      go();
     });
   });
 })();
