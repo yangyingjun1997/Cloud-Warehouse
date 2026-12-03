@@ -4,6 +4,8 @@
 {% block crumb %}盘点任务{% endblock %}
 
 {% block content %}
+<div class="page-list">
+
 <div class="page-heading">
   <div><h1>盘点任务</h1><p class="page-copy">冻结账面快照，现场扫码核对，管理员复核后才会调整库存。</p></div>
     <div class="page-actions">{% if can_create_check %}<a class="button button-primary" href="{% url 'inventory_check_create' %}">新建盘点任务</a>{% endif %}</div>
@@ -33,4 +35,6 @@
         </div></td></tr>{% endfor %}
   </tbody></table></div>
 </section>
+
+</div>{# /.page-list #}
 {% endblock %}

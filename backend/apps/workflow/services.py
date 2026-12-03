@@ -523,7 +523,57 @@ def submit_request(request_obj: WorkflowRequest, actor, comment=''):
     return request_obj
 
 
+# ══════════════════════════════════════════════════════════
+# 审批任务自愈（2026-12-03 新增）
+#
+# 背景：审批队列按 ApprovalTask 查询，而 approve_request() 强制要求
+#      task 存在。若申请处于非终态但没有 ApprovalTask（历史数据、
+#      外部导入、异常回滚），它在审批队列里完全不可见，也永远无法审批 ——
+#      这种「静默卡死」是最危险的故障模式。
+#
+# 做法：查询前先补建缺失的任务，保证队列能看到所有待处理申请。
+# ══════════════════════════════════════════════════════════
+
+_NON_TERMINAL_STATUSES = (
+    WorkflowRequest.Status.PENDING,
+    WorkflowRequest.Status.WAITING_WAREHOUSE,
+    WorkflowRequest.Status.APPROVED,
+)
+
+# 申请状态 -> 缺失时应该补建的 task 状态
+_STATUS_TO_TASK_STATUS = {
+    WorkflowRequest.Status.PENDING: ApprovalTask.Status.PENDING,
+    WorkflowRequest.Status.WAITING_WAREHOUSE: ApprovalTask.Status.APPROVED,
+    WorkflowRequest.Status.APPROVED: ApprovalTask.Status.APPROVED,
+}
+
+
 @transaction.atomic
+def ensure_approval_tasks():
+    """补建缺失的审批任务，返回补建数量。
+
+    只处理非终态申请。幂等：已有 task 的申请不受影响。
+    """
+    fixed = 0
+    candidates = (
+        WorkflowRequest.objects
+        .filter(status__in=_NON_TERMINAL_STATUSES)
+        .exclude(approval_tasks__isnull=False)
+        .select_related('designated_approver')
+    )
+    for request_obj in candidates:
+        want = _STATUS_TO_TASK_STATUS.get(request_obj.status)
+        if not want:
+            continue
+        ApprovalTask.objects.get_or_create(
+            request=request_obj,
+            status=want,
+            defaults={'assigned_to': request_obj.designated_approver},
+        )
+        fixed += 1
+    return fixed
+
+
 def approve_request(request_obj: WorkflowRequest, actor, comment=''):
     if not can_approve_workflow(actor):
         raise WorkflowError('只有仓库人员或管理员可以审核申请。')

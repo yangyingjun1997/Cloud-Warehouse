@@ -4,21 +4,96 @@
 {% block crumb %}通知中心{% endblock %}
 
 {% block content %}
+{% comment %}
+通知中心（2026-12-03 R14-P1-03 改表格）
+
+用户反馈：
+  1. 卡片式排版，已读/未读容器大小不一致，看起来乱
+  2. 复用了申请单的排版样式，审美逻辑混乱
+  3. 150 条通知时页面极长
+
+修法（用户确认的方案）：
+  - 统一表格：时间 / 标题 / 内容 / 状态
+  - 已读未读只改字体粗细和左侧色条，行高完全一致
+  - 加分页（每页 50 条）
+  - 整页不滚动，表格内部滚动
+{% endcomment %}
+
+<div class="page-list">
   <div class="page-heading">
-    <div><h1>通知中心</h1><p class="page-copy">未读 {{ unread_count }} 条</p></div>
-    {% if unread_count %}<form method="post">{% csrf_token %}<button class="button button-secondary" type="submit">全部标记为已读</button></form>{% endif %}
+    <div>
+      <h1>通知中心</h1>
+      <p class="page-copy">
+        共 {{ total_count }} 条，未读 {{ unread_count }} 条
+      </p>
+    </div>
+    <div class="page-actions">
+      {% if unread_count %}
+      <form method="post">
+        {% csrf_token %}
+        <button class="button button-secondary" type="submit">全部标记为已读</button>
+      </form>
+      {% endif %}
+    </div>
   </div>
-  <section class="notification-list">
-    {% for notice in notifications %}
-      <a class="notification-item {% if notice.is_read %}is-read{% else %}is-unread{% endif %}" href="{% url 'notification_open' notice.id %}">
-        <div><h2>{{ notice.title }}</h2><p>{{ notice.content }}</p><span>{{ notice.created_at|date:'Y-m-d H:i' }}</span></div>
-        <span class="tag {{ notice.level }}">{% if notice.is_read %}已读{% else %}未读{% endif %}</span>
-      </a>
-    {% empty %}
-      <div class="empty-state">
-          <p>暂无通知。</p>
-          <p class="text-muted text-12">审批结果、借用到期、库存预警都会在这里提醒你。</p>
-        </div>
-    {% endfor %}
+
+  <section class="panel table-panel mt-14">
+    <div class="panel-head">
+      <h2>通知列表</h2>
+      <span>未读通知用加粗显示</span>
+    </div>
+    <div class="table-scroll">
+      <table class="data-table notification-table">
+        <thead>
+          <tr>
+            <th class="col-time">时间</th>
+            <th class="col-title">标题</th>
+            <th>内容</th>
+            <th class="col-status">状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for notice in notifications %}
+          <tr class="{% if not notice.is_read %}is-unread-row{% else %}is-read-row{% endif %}"
+              data-href="{% url 'notification_open' notice.id %}" tabindex="0">
+            <td class="col-time">{{ notice.created_at|date:'m-d H:i' }}</td>
+            <td class="col-title">{{ notice.title }}</td>
+            <td class="cell-content">{{ notice.content }}</td>
+            <td class="col-status">
+              {% if notice.is_read %}
+              <span class="tag neutral">已读</span>
+              {% else %}
+              <span class="tag pending">未读</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="4">
+              <div class="empty-state">
+                <p>暂无通知。</p>
+                <p class="text-muted text-12">审批结果、借用到期、库存预警都会在这里提醒你。</p>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </section>
+
+  {% if page_obj.paginator.num_pages > 1 %}
+  <nav class="pagination mt-14" aria-label="分页">
+    {% if page_obj.has_previous %}
+    <a class="button button-secondary" href="?page=1">首页</a>
+    <a class="button button-secondary" href="?page={{ page_obj.previous_page_number }}">上一页</a>
+    {% endif %}
+    <span class="pagination-info">第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页，共 {{ page_obj.paginator.count }} 条</span>
+    {% if page_obj.has_next %}
+    <a class="button button-secondary" href="?page={{ page_obj.next_page_number }}">下一页</a>
+    <a class="button button-secondary" href="?page={{ page_obj.paginator.num_pages }}">末页</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+</div>{# /.page-list #}
 {% endblock %}

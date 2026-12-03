@@ -1263,13 +1263,29 @@ def asset_lookup(request):
 
 @login_required
 def notification_center(request):
-    notifications = Notification.objects.filter(recipient=request.user).order_by('-created_at')
+    # 通知中心（2026-12-03 R14-P1-03 改表格 + 分页）
+    #
+    # 原实现写死 notifications[:100]：
+    #   1. 超过 100 条的通知永远看不到（没有分页入口）
+    #   2. 卡片式排版，已读/未读容器高度不一致
+    # 改为标准表格 + 分页。
+    notifications = Notification.objects.filter(
+        recipient=request.user,
+    ).select_related('recipient').order_by('-created_at')
     if request.method == 'POST':
         notifications.filter(is_read=False).update(is_read=True)
         return redirect('notification_center')
+
+    page_size = 50
+    paginator = Paginator(notifications, page_size)
+    page_obj = paginator.get_page(request.GET.get('page', '1'))
+
     return render(request, 'notification_center.html', {
-        'notifications': notifications[:100],
+        'notifications': page_obj.object_list,
+        'page_obj': page_obj,
+        'paginator': paginator,
         'unread_count': notifications.filter(is_read=False).count(),
+        'total_count': paginator.count,
         'user_can_use_admin': is_system_administrator(request.user),
         'user_is_operator': is_warehouse_operator(request.user),
         'user_is_system_admin': is_system_administrator(request.user),
@@ -1918,6 +1934,7 @@ def warehouse_management(request):
     selected_statuses = [value for value in status.split(',') if value]
     # 资产过滤逻辑与 CSV 导出共用 _warehouse_filtered_assets，保证口径一致。
     assets = _warehouse_filtered_assets(request)
+
     stock_items = StockItem.objects.select_related('item_type', 'warehouse', 'location').order_by('name')
     if query:
         stock_items = stock_items.filter(
@@ -2045,6 +2062,37 @@ def warehouse_management(request):
             'warehouse__name', 'location__code', 'asset_code', 'system_asset_no',
         )
     asset_page = Paginator(assets, page_size).get_page(request.GET.get('asset_page'))
+
+    # 标记每个资产的预占状态（2026-12-03 R14-P2-02）
+    #
+    # 为什么需要：
+    #   工作台「在库可用资产」统计排除预占后的数量（2），
+    #   而资产页筛「在库」得到 status=in_stock 全部（6）。
+    #   用户看到不同数字会困惑。给预占资产加标识后可自解释。
+    #
+    # 注意：必须放在 Paginator 之后 ——
+    #   assets 在前面被多次重新赋值（order_by / annotate），
+    #   只有在 asset_page.object_list 上标记才能传到模板。
+    #
+    # 用一次批量查询避免 N+1。
+    try:
+        # 注意：InventoryReservation 已在模块顶部 import（L268），
+        # 这里不要再写局部 import —— 否则 Python 会把它当成局部变量，
+        # 导致函数前面 L1967 的引用报 UnboundLocalError。
+        _page_assets = list(asset_page.object_list)
+        if _page_assets:
+            _reserved_ids = set(
+                InventoryReservation.objects.filter(
+                    status=InventoryReservation.Status.ACTIVE,
+                    asset__in=_page_assets,
+                ).values_list('asset_id', flat=True)
+            )
+            for _a in _page_assets:
+                _a.is_reserved = _a.id in _reserved_ids
+    except Exception:
+        # 预占标记是增强信息，失败不能影响页面渲染
+        pass
+
 
     # 分组视图数据（2026-12-02）
     # 不只给统计数，还要给每个类型的明细行，这样组头可折叠、组内可操作。

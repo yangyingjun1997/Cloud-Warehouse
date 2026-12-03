@@ -4,6 +4,8 @@
 {% block crumb %}仓库管理 / 成品设备{% endblock %}
 
 {% block content %}
+<div class="page-list">
+
 {% comment %}
 成品设备列表页（2026-12-03 拆分）
 
@@ -128,4 +130,6 @@
 </section>
 
 <script src="{% static 'warehouse/composite-unit.js' %}" defer></script>
+
+</div>{# /.page-list #}
 {% endblock %}

@@ -5,6 +5,8 @@
 {% block crumb %}出入库 / 离线操作{% endblock %}
 
 {% block content %}
+<div class="page-list">
+
 {% comment %}
 离线操作（2026-12-03 改表格）
 
@@ -141,4 +143,6 @@
 </section>
 
 <script src="{% static 'warehouse/offline-operations-wf.js' %}" defer></script>
+
+</div>{# /.page-list #}
 {% endblock %}

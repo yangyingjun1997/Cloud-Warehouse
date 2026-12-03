@@ -22,6 +22,7 @@ from .offline_services import (
     reject_offline_operation,
 )
 from .services import (
+    ensure_approval_tasks,
     WorkflowError, approve_request, close_request_and_release_reservations,
     create_loan_extension_request, extend_request_reservation,
     hide_request_for_applicant, process_request, reject_request,
@@ -234,6 +235,9 @@ def _can_view_request(user, workflow_request):
 
 @login_required
 def approval_queue(request):
+    # 自愈：补建缺失的审批任务（2026-12-03 R14-P1-02）
+    # 避免申请因缺 ApprovalTask 而在队列中静默消失。
+    ensure_approval_tasks()
     if not (can_approve_workflow(request.user) or can_execute_inventory(request.user)):
         messages.error(request, '当前账号没有仓库审批权限，如需开通请联系系统管理员。')
         return redirect('home')

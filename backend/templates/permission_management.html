@@ -3,6 +3,8 @@
 {% block title %}账号与权限 - 售后仓库管理系统{% endblock %}
 {% block crumb %}账号与权限{% endblock %}
 {% block content %}
+<div class="page-list">
+
 <div class="page-heading"><div><h1>账号与权限</h1><p class="page-copy">管理员在这里创建账号、分配业务权限和维护钉钉绑定。</p></div><span class="tag neutral">{{ user_rows|length }} 个账号</span></div>
 
 <details class="account-create panel" open>
@@ -59,4 +61,6 @@
 </template>
 {% load static %}
 <script src="{% static 'warehouse/permission-dialogs.js' %}" defer></script>
+
+</div>{# /.page-list #}
 {% endblock %}

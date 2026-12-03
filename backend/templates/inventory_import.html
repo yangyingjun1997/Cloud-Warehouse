@@ -3,6 +3,8 @@
 {% block title %}Excel 导入 - 售后仓库管理系统{% endblock %}
 {% block crumb %}仓库管理 / Excel 导入{% endblock %}
 {% block content %}
+<div class="page-list">
+
   <style nonce="{{ csp_nonce }}">
     /* 影响预估面板：执行前把「新增/更新/停用」摊开给用户看。
        全量基准的停用是破坏性动作，必须视觉上明确区别于普通提示。 */
@@ -44,4 +46,6 @@
   apply.addEventListener('change', syncMode);
   syncMode();
 </script>
+
+</div>{# /.page-list #}
 {% endblock %}

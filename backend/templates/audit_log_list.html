@@ -3,6 +3,8 @@
 {% block title %}审计日志 - 售后仓库管理系统{% endblock %}
 {% block crumb %}系统设置 / 审计日志{% endblock %}
 {% block content %}
+<div class="page-list">
+
 <div class="page-heading">
   <div><h1>审计日志</h1><p class="page-copy">查看账号、单据和库存操作的留痕。</p></div>
   <span class="tag neutral">当前筛选 {{ audit_logs.paginator.count }} 条</span>
@@ -36,4 +38,6 @@
     <div class="form-actions"><a class="button button-secondary" {% if audit_logs.has_previous %}href="?q={{ query|urlencode }}&actor={{ selected_actor|urlencode }}&action={{ selected_action|urlencode }}&target_model={{ selected_target_model|urlencode }}&target_id={{ target_id|urlencode }}&start_date={{ start_date }}&end_date={{ end_date }}&page={{ audit_logs.previous_page_number }}"{% else %}aria-disabled="true"{% endif %}>上一页</a><span>第 {{ audit_logs.number }} / {{ audit_logs.paginator.num_pages }} 页</span><a class="button button-secondary" {% if audit_logs.has_next %}href="?q={{ query|urlencode }}&actor={{ selected_actor|urlencode }}&action={{ selected_action|urlencode }}&target_model={{ selected_target_model|urlencode }}&target_id={{ target_id|urlencode }}&start_date={{ start_date }}&end_date={{ end_date }}&page={{ audit_logs.next_page_number }}"{% else %}aria-disabled="true"{% endif %}>下一页</a></div>
   {% endif %}
 </section>
+
+</div>{# /.page-list #}
 {% endblock %}

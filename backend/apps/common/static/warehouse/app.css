@@ -913,11 +913,9 @@
     .reservation-page .management-filter { margin-top: 10px; padding: 12px 16px; }
     .reservation-page > .panel { margin-top: 10px !important; padding: 14px 18px; }
     .reservation-page > .panel .panel-head { margin-bottom: 10px; }
-    .reservation-page > .panel .table-scroll { max-height: 220px; overflow: auto; }
     .reservation-bottom-grid { margin-top: 10px; }
     .reservation-bottom-grid .panel { padding: 14px 18px; }
     .reservation-bottom-grid .panel-head { margin-bottom: 10px; }
-    .reservation-bottom-grid .task-list, .reservation-bottom-grid .table-scroll { max-height: 155px; overflow: auto; }
     .filter-advanced { position: relative; }
     .filter-advanced summary { display: flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 12px; color: var(--teal); background: #fff; border: 1px solid #a7cbc7; border-radius: 5px; cursor: pointer; font-size: 12px; font-weight: 650; list-style: none; }
     .filter-advanced summary::-webkit-details-marker { display: none; }
@@ -3418,4 +3416,356 @@ body.is-navigating::after {
 /* 表格单元格里的次要信息 */
 .cell-sub.text-danger {
   color: var(--coral);
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   视口自适应布局（2026-12-03 R14-P1-03）
+
+   目标：页面框架固定，只有数据区内部滚动。
+   任何屏幕尺寸自适应，一页看全，不滚动整页。
+
+   为什么这样写：
+     1. .app-shell 必须 height:100vh（不是 min-height），
+        否则侧边栏和内容区会随内容被拉长，整页滚动。
+     2. 每一层 flex 子容器都要 min-height:0。
+        flex 子元素默认 min-height:auto，不会收缩到内容高度以下；
+        不加 min-height:0，overflow 永远不触发，表格会撑破容器。
+     3. .table-scroll 用 flex:1 吃掉剩余空间，
+        而不是写死 max-height（不同屏幕会溢出或浪费）。
+
+   移动端（<=760px）不启用，保持整页滚动：
+     手机屏幕小，容器内滚动嵌套页面滚动体验差，
+     主流 App 都是整页滚动。
+   ══════════════════════════════════════════════════════════════════════ */
+
+@media (min-width: 761px) {
+  /* ── 1. 打通滚动链路 ── */
+  .app-shell {
+    height: 100vh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .main {
+    height: 100vh;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* 顶栏、模块 tab 不参与伸缩 */
+  .main > .topbar,
+  .main > .module-tabs {
+    flex: 0 0 auto;
+  }
+
+  .content {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  /* 内容区里滚动的是最外层，列表页内部再单独控制 */
+
+  /* ── 2. 列表页：表格区自适应撑满 ── */
+  .content > .page-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 列表页里的固定区（标题/筛选/分页）不伸缩 */
+  .page-list > .page-heading,
+  .page-list > .management-bar,
+  .page-list > .management-filter,
+  .page-list > .panel-head,
+  .page-list > .list-footer,
+  .page-list > .pagination {
+    flex: 0 0 auto;
+  }
+
+  /* 列表页里的表格面板：吃掉剩余高度 */
+  .page-list > .table-panel,
+  .page-list > .panel.table-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .page-list > .table-panel > .table-scroll,
+  .page-list .table-panel > .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: auto;
+  }
+
+  /* 表头 sticky，滚动时始终可见 */
+  .page-list .table-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #f6f8f7;
+  }
+
+  /* ── 3. 非列表页（表单/详情/看板）：内容区滚动 ── */
+  .content > :not(.page-list) {
+    flex: 0 0 auto;
+  }
+
+  /* 表单页：提交按钮固定底部 */
+  .page-form {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .page-form > .form-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .page-form > .form-actions-sticky {
+    flex: 0 0 auto;
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    padding: 12px 18px;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+
+  /* 详情页：内容区滚动，操作区固定 */
+  .page-detail {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .page-detail > .detail-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+/* ── 4. 移动端：保持整页滚动 ── */
+@media (max-width: 760px) {
+  .app-shell,
+  .main,
+  .content {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .page-list,
+  .page-form,
+  .page-detail {
+    display: block;
+  }
+  .page-list .table-scroll {
+    max-height: 52vh;
+    overflow: auto;
+  }
+}
+/* ══ 审批队列分区布局（2026-12-03 R14-P1-03）══════════════════════════
+
+   审批页是特殊页面：多个并列区块，不是单一列表。
+   真实结构（5 个区块）：
+     1. 筛选栏            → 固定
+     2. 采购申请审批      → 通常 0 项，较小
+     3. 待我审批          → 最大空间（主要工作）
+     4. 待执行出入库      → 次之
+     5. 我的近期已办      → 固定较矮
+
+   每个区块内部独立滚动，整页不滚动。
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  .content > .page-list.approval-page {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: hidden;
+  }
+
+  /* 筛选栏固定 */
+  .approval-page > .management-filter {
+    flex: 0 0 auto;
+  }
+
+  /* 采购申请审批：通常很少，给固定较矮 */
+  .approval-page > .approval-purchase-section {
+    flex: 0 0 auto;
+    max-height: 160px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .approval-page .approval-purchase-section .task-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+
+  /* 待我审批：最大空间 */
+  .approval-page > .approval-pending-section {
+    flex: 2 1 0;
+    min-height: 150px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .approval-page .approval-pending-section .task-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+
+  /* 待执行出入库：次之 */
+  .approval-page > .approval-execute-section {
+    flex: 1 1 0;
+    min-height: 110px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .approval-page .approval-execute-section .task-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+
+  /* 我的近期已办：固定较矮 */
+  .approval-page > .approval-done-section {
+    flex: 0 0 auto;
+    max-height: 190px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .approval-page .approval-done-section .table-scroll {
+    max-height: 140px;
+    overflow-y: auto;
+  }
+}
+
+
+/* ══ 通知中心表格（2026-12-03 R14-P1-03）══════════════════════════════
+
+   用户反馈：卡片式排版已读/未读容器大小不一致，看起来乱。
+   改为标准表格，已读未读只改视觉样式，行高完全一致。
+   ═══════════════════════════════════════════════════════════════════ */
+.notification-table td,
+.notification-table th {
+  vertical-align: middle;
+}
+
+/* 列宽固定 */
+.notification-table .col-time {
+  width: 90px;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 11px;
+}
+.notification-table .col-title {
+  width: 200px;
+  font-size: 12px;
+}
+.notification-table .col-status {
+  width: 70px;
+  white-space: nowrap;
+}
+
+/* 内容列：单行省略，不撑高行 */
+.notification-table .cell-content {
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #52666c;
+  font-size: 12px;
+}
+
+/* 未读行：加粗 + 左侧色条（不改变行高） */
+.notification-table tr.is-unread-row {
+  background: #f8fbfb;
+}
+.notification-table tr.is-unread-row .col-title {
+  font-weight: 600;
+  color: var(--ink);
+}
+.notification-table tr.is-unread-row .cell-content {
+  color: var(--ink);
+}
+.notification-table tr.is-unread-row > td:first-child {
+  box-shadow: inset 3px 0 0 var(--teal);
+}
+
+/* 已读行：常规字重、灰色 */
+.notification-table tr.is-read-row .col-title,
+.notification-table tr.is-read-row .cell-content {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* 悬停 */
+.notification-table tbody tr:hover {
+  background: #f4f9f8;
+}
+.notification-table tbody tr.is-unread-row:hover {
+  background: #eef7f5;
+}
+
+
+/* ══ 长表单提交按钮吸附底部（2026-12-03 R14-P1-03）════════════════════
+
+   新建申请（243 行）和快速出入库（188 行）表单很长，
+   提交按钮在最底部，用户填完必须滚到底才能提交。
+
+   做法：给 .form-actions 加 is-sticky-bottom，
+   滚动到页面底部时吸附在视口底部，随时可提交。
+   （不用重构 DOM —— 这两个页面有 50+ 个 div，强行包装风险高）
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  .form-actions.is-sticky-bottom {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin-top: 16px;
+    padding: 12px 16px;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -4px 12px rgba(23, 50, 57, 0.06);
+  }
+}
+
+
+/* ══ 报表中心 / 账权管理表格滚动（2026-12-03 R14-P1-03）══════════════
+   补齐最后两个缺滚动容器的表格，保持全站一致。
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  /* 账权管理的账号表容器：内部滚动 */
+  .page-list .account-table-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+  .page-list .account-table-wrap thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #f6f8f7;
+  }
 }

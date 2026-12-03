@@ -172,7 +172,7 @@
         <div class="form-field"><label for="comment">执行备注</label><input id="comment" name="comment" value="{{ request.POST.comment }}" maxlength="255"></div>
         <div class="form-field full"><label for="reason"><span data-reason-label>处理原因</span> <span class="required">*</span></label><div class="reason-quick-picks">{% for preset in quick_reason_presets %}<button type="button" class="reason-quick" data-reason="{{ preset }}">{{ preset }}</button>{% endfor %}</div><textarea id="reason" name="reason" required placeholder="选择上方快捷原因，或直接填写">{{ request.POST.reason }}</textarea></div>
       </div>
-      <div class="form-actions"><a class="button button-secondary" href="{% url 'warehouse_management' %}">取消</a><button class="button button-primary" name="action" value="queue_quick_process" type="submit">确认执行</button></div>
+      <div class="form-actions is-sticky-bottom"><a class="button button-secondary" href="{% url 'warehouse_management' %}">取消</a><button class="button button-primary" name="action" value="queue_quick_process" type="submit">确认执行</button></div>
     </form>
   </div>
 

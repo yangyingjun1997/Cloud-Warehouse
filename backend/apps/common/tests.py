@@ -906,8 +906,10 @@ class DashboardAndAdminTests(TestCase):
         notification_response = self.client.get('/notifications/')
         request_response = self.client.get('/requests/')
 
-        self.assertContains(notification_response, 'notification-item is-read')
-        self.assertContains(notification_response, 'notification-item is-unread')
+        # 2026-12-03：通知中心从卡片改表格，已读/未读用行 class 区分
+        self.assertContains(notification_response, 'is-read-row')
+        self.assertContains(notification_response, 'is-unread-row')
+        self.assertContains(notification_response, 'notification-table')
         # 2026-12-03：我的申请从卡片改表格，不再有 is-closed 概念。
         # 改为断言表格结构 + 两种状态都正确显示。
         self.assertContains(request_response, 'request-table')

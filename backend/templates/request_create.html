@@ -213,7 +213,7 @@
         <div class="form-field"><label for="designated_approver">指定审批人</label><select id="designated_approver" name="designated_approver"><option value="">由审批任务池处理（通知所有审批人）</option>{% for approver in approver_choices %}<option value="{{ approver.id }}" {% if form_values.designated_approver == approver.id|stringformat:'s' %}selected{% endif %}>{{ approver|person_label }}</option>{% endfor %}</select>{% if not has_other_approver %}<small class="field-help">当前没有其他具备审批权限的账号，您的申请可能需要由本人审批，并会记录自批痕迹。</small>{% endif %}</div>
         <div class="form-field full"><label for="reason"><span data-reason-label>申请原因</span> <span class="required">*</span></label><div class="reason-quick-picks">{% for preset in reason_presets %}<button type="button" class="reason-quick" data-reason="{{ preset }}">{{ preset }}</button>{% endfor %}</div><textarea id="reason" name="reason" placeholder="选择上方快捷原因，或直接填写">{{ form_values.reason }}</textarea></div>
       </div>
-      <div class="form-actions">
+      <div class="form-actions is-sticky-bottom">
         <a class="button button-secondary" href="{% url 'request_list' %}">取消</a>
         <button class="button button-secondary" name="action" value="save_draft" type="submit" formnovalidate>保存草稿</button>
         <button class="button button-primary" name="action" value="submit" type="submit">提交并预占</button>

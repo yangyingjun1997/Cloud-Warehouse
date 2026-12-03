@@ -5,6 +5,8 @@
 {% block crumb %}库存中心{% endblock %}
 
 {% block content %}
+<div class="page-list">
+
 {% comment %}
 库存中心（2026-12-02 重做）
 
@@ -192,7 +194,7 @@
                   </td>
                   <td class="code">{% if asset.asset_code %}{{ asset.asset_code }}{% else %}<span class="tag pending">暂未赋码</span>{% endif %}</td>
                   <td class="code">{{ asset.serial_number|default:'—' }}</td>
-                  <td><span class="tag {{ asset.status }}">{{ asset.get_status_display }}</span></td>
+                  <td><span class="tag {{ asset.status }}">{{ asset.get_status_display }}</span>{% if asset.is_reserved %}<span class="tag pending" title="已被申请占用，暂不可申领">预占</span>{% endif %}</td>
                   <td>{{ asset.warehouse.name|default:'未入库' }}{% if asset.location %} / {{ asset.location.code }}{% endif %}</td>
                   <td>{% if asset.current_holder %}{{ asset.current_holder.get_full_name|default:asset.current_holder.username }}{% elif asset.external_holder_name %}{{ asset.external_holder_name }}{% else %}—{% endif %}</td>
                 </tr>
@@ -275,4 +277,6 @@
 </div>
 
 <script src="{% static 'warehouse/warehouse-management.js' %}?v={{ js_v_warehouse_management }}" defer></script>
+
+</div>{# /.page-list #}
 {% endblock %}

@@ -2,6 +2,8 @@
 {% block title %}补货建议 - 售后仓库管理系统{% endblock %}
 {% block crumb %}仓库管理 / 补货建议{% endblock %}
 {% block content %}
+<div class="page-list">
+
 <div class="page-heading">
   <div><h1>补货建议</h1><p class="page-copy">根据当前可用量与最低库存提醒值生成。</p></div>
     <div class="page-actions"><a class="button button-primary" href="{% url 'purchase_draft_list' %}">采购草稿</a><a class="button button-secondary" href="?q={{ query|urlencode }}&download=csv">导出补货建议</a><a class="button button-secondary" href="{% url 'warehouse_management' %}">返回仓库管理</a></div>
@@ -26,4 +28,6 @@
 </section>
 {% if rows %}<section class="panel form-panel"><div class="form-grid"><div class="form-field form-field-wide"><label for="purchase-reason">采购原因</label><textarea id="purchase-reason" name="reason" rows="2" placeholder="例如：补足安全库存，保障下月维修任务"></textarea></div><div class="form-field form-field-wide"><label for="purchase-note">补充说明</label><textarea id="purchase-note" name="note" rows="2" placeholder="可填写项目、工单、交期等信息"></textarea></div></div><div class="page-actions"><button class="button button-primary" type="submit">生成采购草稿</button></div></section>{% endif %}
 </form>
+
+</div>{# /.page-list #}
 {% endblock %}
