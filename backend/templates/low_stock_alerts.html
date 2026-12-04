@@ -11,6 +11,62 @@
           <p>当前没有需要补货的物品。</p>
           <p class="text-muted text-12">当物品数量低于「最低库存提醒值」时会出现在这里。</p>
         </div></td></tr>{% endfor %}</tbody></table></div></section>
+
+  {% if overdue_total %}
+  {% comment %}
+    逾期借用明细（2026-12-04 从「库存占用」迁移）
+
+    为什么在这里：
+      逾期借用 = 借出去超期没还 = 风险监控，
+      与库存预警（库存不足风险）职责一致。
+  {% endcomment %}
+  <section class="panel table-panel mt-14 overdue-panel">
+    <div class="panel-head">
+      <h2>逾期借用未还</h2>
+      <span>资产 {{ overdue_asset_rows|length }} 件 · 耗材 {{ overdue_stock_rows|length }} 批</span>
+    </div>
+    <div class="table-scroll">
+      <table class="data-table overdue-table">
+        <thead>
+          <tr>
+            <th>借用人</th>
+            <th>物品</th>
+            <th>编码</th>
+            <th>应还日期</th>
+            <th>逾期</th>
+            <th>位置</th>
+            <th>关联单据</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in overdue_asset_rows %}
+          <tr>
+            <td>{{ line.request.applicant.username }}</td>
+            <td>{{ line.asset.name }}</td>
+            <td class="code">{{ line.asset.asset_code|default:'—' }}</td>
+            <td>{{ line.request.expected_return_date|date:'Y-m-d' }}</td>
+            <td><span class="tag pending">已逾期</span></td>
+            <td>{{ line.asset.warehouse.name|default:'未分配' }} / {{ line.asset.location.code|default:'—' }}</td>
+            <td><a class="text-action" href="{% url 'workflow_detail' line.request.id %}">{{ line.request.request_no }}</a></td>
+          </tr>
+          {% endfor %}
+          {% for loan in overdue_stock_rows %}
+          <tr>
+            <td>{{ loan.borrower.username }}</td>
+            <td>{{ loan.stock_item.name }} × {{ loan.outstanding_quantity }}</td>
+            <td class="code">{{ loan.stock_item.code|default:'—' }}</td>
+            <td>{{ loan.expected_return_date|date:'Y-m-d' }}</td>
+            <td><span class="tag pending">已逾期</span></td>
+            <td>{{ loan.stock_item.warehouse.name|default:'未分配' }} / {{ loan.stock_item.location.code|default:'—' }}</td>
+            <td><a class="text-action" href="{% url 'workflow_detail' loan.source_line.request.id %}">{{ loan.source_line.request.request_no }}</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
 <section class="panel low-stock-mobile-list mobile-only"><div class="panel-head"><h2>库存提醒</h2><span>{{ alert_rows|length }} 项</span></div>{% for row in alert_rows %}<article class="low-stock-mobile-row"><div class="low-stock-mobile-head"><div><strong>{{ row.name }}</strong><small>{{ row.code }} · {{ row.kind }}</small></div><span class="tag pending">缺 {{ row.shortage }} {{ row.unit }}</span></div><div class="low-stock-mobile-details"><div><span>当前 / 提醒值</span><strong>{{ row.current }} / {{ row.safety_stock }} {{ row.unit }}</strong></div><div><span>仓库 / 库位</span><strong>{{ row.warehouse.name|default:'未定位' }} / {{ row.location.code|default:'未定位' }}</strong></div></div><a class="button button-secondary" href="{{ row.url }}">查看明细</a></article>{% empty %}<div class="empty-state">当前没有需要补货的物品</div>{% endfor %}</section>
 
 </div>{# /.page-list #}

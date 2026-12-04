@@ -1,273 +1,159 @@
-﻿{% extends "web_base.html" %}
-
+{% extends "web_base.html" %}
 {% load static %}
 {% block title %}我的审批 - 售后仓库管理系统{% endblock %}
 {% block crumb %}我的审批{% endblock %}
 
 {% block content %}
+{% comment %}
+审批与执行页（2026-12-04 重构为统一列表）
+
+用户洞察：
+  「待审批」和「待执行出入库」是同一申请单的两个阶段，
+  拆成 4 个 Tab 会让用户来回切换找同一条单子。
+  改为单列表 + 状态标签 + 按状态变化的操作按钮。
+
+结构：
+  顶部状态筛选按钮（全部 / 待审批 / 待执行 / 已办）+ 数量
+  搜索/类型/仓库筛选
+  统一表格：单号 | 类型 | 申请人 | 物品 | 日期 | 状态 | 操作
+
+  状态颜色：待审批(黄) / 待执行(蓝) / 已通过(绿) / 已驳回(灰)
+  操作随状态：待审批[通过][驳回] / 待执行[执行] / 已办[查看]
+
+  已删除：
+    - 批量批准/拒绝按钮（用户要求：审批应逐个确认）
+    - 左侧行选择框（同上）
+{% endcomment %}
+
 <div class="page-list approval-page">
 
-  {# 筛选栏样式已统一到 web_base.html 的 .filter-compact 全局规则，此处不再重复 #}
-  <style nonce="{{ csp_nonce }}">
-    /* 批量审批样式 */
-    .batch-toolbar {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 10px 14px;
-      background: var(--bg-soft);
-      border-radius: 6px;
-      margin-bottom: 10px;
-      font-size: 13px;
-    }
-    .batch-select-all {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      cursor: pointer;
-      font-weight: 500;
-    }
-    .batch-select-all input[type="checkbox"] {
-      width: 16px;
-      height: 16px;
-      cursor: pointer;
-    }
-    #selected-task-count {
-      color: var(--muted);
-      flex: 1;
-    }
-    .button-sm {
-      height: 30px;
-      padding: 0 12px;
-      font-size: 12px;
-    }
-    .task-row-selectable {
-      display: flex;
-      align-items: stretch;
-      gap: 0;
-    }
-    .task-checkbox {
-      display: flex;
-      align-items: center;
-      padding: 0 12px;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-    .task-checkbox input[type="checkbox"] {
-      width: 18px;
-      height: 18px;
-      cursor: pointer;
-    }
-    .task-content {
-      flex: 1;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
-    }
-    /* 批量操作对话框 */
-    .batch-dialog {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.5);
-      z-index: 1000;
-      align-items: center;
-      justify-content: center;
-    }
-    .batch-dialog.show {
-      display: flex;
-    }
-    .batch-dialog-content {
-      background: var(--bg);
-      border-radius: 8px;
-      padding: 20px;
-      max-width: 480px;
-      width: 90%;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
-    }
-    .batch-dialog-content h3 {
-      margin: 0 0 12px;
-      font-size: 16px;
-    }
-    .batch-dialog-content textarea {
-      width: 100%;
-      min-height: 80px;
-      padding: 8px;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      font-size: 13px;
-      font-family: inherit;
-      resize: vertical;
-      box-sizing: border-box;
-    }
-    .batch-dialog-actions {
-      display: flex;
-      gap: 8px;
-      justify-content: flex-end;
-      margin-top: 16px;
-    }
-  </style>
-  <div class="page-heading"><div><h1>我的审批</h1><p class="page-copy">仅显示当前账号可处理的审批任务，以及等待仓库执行的申请。</p></div></div>
-  <section class="panel management-filter filter-compact"><section class="filter-bar filter-collapsible" data-filter-bar><div class="filter-toggle-row"><button type="button" class="filter-toggle" data-filter-toggle aria-expanded="false" aria-controls="filter-body-workflow-approval_queue">筛选<span class="filter-badge" data-filter-badge hidden></span></button></div><div class="filter-body" id="filter-body-workflow-approval_queue" data-filter-body hidden><form method="get" class="management-filter-form" hx-get="{% url 'approval_queue' %}" hx-target="#approval-results" hx-select="#approval-results" hx-swap="outerHTML" hx-trigger="input changed delay:400ms, change" hx-push-url="true"><div class="form-field"><label for="approval-query">关键词</label><input id="approval-query" name="q" value="{{ query }}" placeholder="单号、物品、项目、工单或使用人"></div><div class="form-field"><label for="approval-type">申请类型</label><select id="approval-type" name="request_type"><option value="">全部类型</option>{% for value,label in request_types %}<option value="{{ value }}" {% if selected_request_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div><div class="form-field"><label for="approval-status">单据状态</label><select id="approval-status" name="status"><option value="">全部状态</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div><div class="form-field"><label for="approval-start">申请日期起</label><input id="approval-start" name="application_start" type="date" value="{{ application_start }}"></div><div class="form-field"><label for="approval-end">申请日期止</label><input id="approval-end" name="application_end" type="date" value="{{ application_end }}"></div><div class="form-field"><label for="approval-return-start">归还日期起</label><input id="approval-return-start" name="return_start" type="date" value="{{ return_start }}"></div><div class="form-field"><label for="approval-return-end">归还日期止</label><input id="approval-return-end" name="return_end" type="date" value="{{ return_end }}"></div><div class="filter-actions"><a class="button button-secondary filter-reset" href="?" title="清空全部筛选条件">重置</a><button class="button button-secondary" type="submit">筛选</button></div></form></div></section></section>
-  <div id="approval-results">
-
-  {% comment %}
-    审批页 Tab 切换（2026-12-03）
-
-    为什么改 Tab：
-      原来三个区块纵向并列，748px 视口下每个只能分到 100-200px，
-      待审批 86 项只能看 3 行，要滚 29 次 —— 用户说「太少了」。
-      改 Tab 后单个区块占满 472px 可用空间，可见 10-12 行。
-
-    Tab 顺序按使用频率：待审批（主战场）→ 待执行 → 已办
-  {% endcomment %}
-  <div class="approval-tabs" role="tablist" aria-label="审批分区">
-    <button type="button" class="approval-tab is-active" role="tab"
-            aria-selected="true" data-approval-tab="pending"
-            aria-controls="approval-panel-pending">
-      待我审批 <span class="approval-tab-badge">{{ pending_tasks|length }}</span>
-    </button>
-    <button type="button" class="approval-tab" role="tab"
-            aria-selected="false" data-approval-tab="execute"
-            aria-controls="approval-panel-execute">
-      待执行出入库 <span class="approval-tab-badge">{{ waiting_requests|length }}</span>
-    </button>
-    <button type="button" class="approval-tab" role="tab"
-            aria-selected="false" data-approval-tab="done"
-            aria-controls="approval-panel-done">
-      近期已办 <span class="approval-tab-badge">{{ completed_tasks|length }}</span>
-    </button>
-    {% if pending_purchase_requests %}
-    <button type="button" class="approval-tab" role="tab"
-            aria-selected="false" data-approval-tab="purchase"
-            aria-controls="approval-panel-purchase">
-      采购审批 <span class="approval-tab-badge">{{ pending_purchase_requests|length }}</span>
-    </button>
-    {% endif %}
-  </div>
-
-  <div class="workflow-grid mb-14">
-    <section class="panel approval-pending-section" data-approval-panel="pending" id="approval-panel-pending">
-      <div class="panel-head">
-        <h2>待我审批</h2>
-        <span>{{ pending_tasks|length }} 项</span>
-      </div>
-      {% if pending_tasks %}
-      <form method="post" action="{% url 'approval_batch_action' %}" id="batch-approval-form">
-        {% csrf_token %}
-        <div class="batch-toolbar">
-          <label class="batch-select-all"><input type="checkbox" id="select-all-tasks"> 全选</label>
-          <span id="selected-task-count">已选 0 项</span>
-          <button type="button" class="button button-secondary button-sm" data-call="showBatchDialog" data-call-arg="approve">批量批准</button>
-          <button type="button" class="button button-secondary button-sm" data-call="showBatchDialog" data-call-arg="reject">批量拒绝</button>
-        </div>
-        <div class="task-list">
-          {% for task in pending_tasks %}
-          {% comment %}
-            task-row 紧凑化（2026-12-03 修复）
-
-            Chrome 实测原布局每行 117px（6 个 small 纵向堆叠），
-            140px 容器只能看到 1 条，用户无法操作底部数据。
-
-            改为两行结构：
-              主行：类型 · 单号 · 申请人 · 日期 · 状态标签
-              次行：物品 / 位置 / 接收人（用 · 分隔，单行省略）
-            目标行高约 48px，容器可见 3-4 行。
-            全部信息保留，只是改为横向排列。
-          {% endcomment %}
-          <div class="task-row task-row-rich task-row-selectable task-row-compact">
-            <label class="task-checkbox"><input type="checkbox" name="task_checkbox" value="{{ task.id }}" data-call="updateSelectedCount"></label>
-            <a class="task-content" href="{% url 'workflow_detail' task.request.id %}">
-              <span>
-                <span class="task-main-line">
-                  <strong>{{ task.request.get_request_type_display }} · {{ task.request.request_no }}</strong>
-                  <span class="task-meta-inline">{{ task.request.applicant.username|default:'未指定' }} · {{ task.request.application_date|date:'m-d' }}{% if task.request.expected_return_date %} · 还 {{ task.request.expected_return_date|date:'m-d' }}{% endif %}{% if task.assigned_to %} · 指定给我{% endif %}</span>
-                  <span class="tag pending">待审批</span>
-                </span>
-                <span class="task-sub-line">
-                  {% for line in task.request.lines.all %}{% if line.asset %}{{ line.asset.name }}{% else %}{{ line.stock_item.name }} ×{{ line.quantity }}{% endif %}{% if line.asset %}（{{ line.asset.warehouse.name|default:'未分配' }}/{{ line.asset.location.code|default:'-' }}）{% endif %}{% if not forloop.last %}；{% endif %}{% empty %}物品未选择{% endfor %}
-                  {% if task.request.recipient_name %} · 收 {{ task.request.recipient_name }}{% endif %}
-                  {% if task.request.usage_location %} · {{ task.request.usage_location }}{% endif %}
-                  {% if task.request.inventory_no %} · {{ task.request.inventory_no }}{% endif %}
-                </span>
-              </span>
-            </a>
-          </div>
-          {% endfor %}
-        </div>
-        <input type="hidden" name="task_ids" id="batch-task-ids">
-        <input type="hidden" name="batch_action" id="batch-action-type">
-        <input type="hidden" name="batch_comment" id="batch-comment-input">
-      </form>
-      {% else %}
-      <div class="empty-state">当前没有待审批任务</div>
-      {% endif %}
-    </section>
-    <section class="panel approval-execute-section" data-approval-panel="execute" id="approval-panel-execute" hidden><div class="panel-head"><h2>待执行出入库</h2><span>{{ waiting_requests|length }} 项</span></div><div class="task-list">{% for workflow_request in waiting_requests %}<a class="task-row task-row-rich task-row-compact" href="{% url 'workflow_detail' workflow_request.id %}">
-              <span>
-                <span class="task-main-line">
-                  <strong>{{ workflow_request.get_request_type_display }} · {{ workflow_request.request_no }}</strong>
-                  <span class="task-meta-inline">{{ workflow_request.applicant.username|default:'未指定' }} · {{ workflow_request.application_date|date:'m-d' }}{% if workflow_request.transaction_date %} · 执行 {{ workflow_request.transaction_date|date:'m-d' }}{% endif %}</span>
-                  <span class="tag waiting">待执行</span>
-                </span>
-                <span class="task-sub-line">
-                  {% for line in workflow_request.lines.all %}{% if line.asset %}{{ line.asset.name }}{% else %}{{ line.stock_item.name }} ×{{ line.quantity }}{% endif %}{% if line.asset %}（{{ line.asset.warehouse.name|default:'未分配' }}/{{ line.asset.location.code|default:'-' }}）{% endif %}{% if not forloop.last %}；{% endif %}{% empty %}物品未选择{% endfor %}
-                  {% if workflow_request.recipient_name %} · 收 {{ workflow_request.recipient_name }}{% endif %}
-                  {% if workflow_request.usage_location %} · {{ workflow_request.usage_location }}{% endif %}
-                </span>
-              </span>
-            </a>{% empty %}<div class="empty-state">当前没有待执行申请</div>{% endfor %}</div></section>
-  </div>
-  <section class="panel table-panel approval-done-section" data-approval-panel="done" id="approval-panel-done" hidden><div class="panel-head"><h2>我的近期已办</h2><span>{{ completed_tasks|length }} 条</span></div><div class="table-scroll"><table class="data-table"><thead><tr><th>申请单号</th><th>申请日期</th><th>处理结果</th><th>处理时间</th></tr></thead><tbody>{% for task in completed_tasks %}<tr><td><a class="code" href="{% url 'workflow_detail' task.request.id %}">{{ task.request.request_no }}</a></td><td>{{ task.request.application_date|date:'Y-m-d' }}</td><td>{{ task.get_status_display }}</td><td>{{ task.acted_at|date:'Y-m-d H:i' }}</td></tr>{% empty %}<tr><td colspan="4"><div class="empty-state">暂无已办记录</div></td></tr>{% endfor %}</tbody></table></div></section>
-
-    {% if pending_purchase_requests %}
-    <section class="panel approval-purchase-section" data-approval-panel="purchase"
-             id="approval-panel-purchase" hidden>
-      <div class="panel-head">
-        <h2>采购申请审批</h2>
-        <span>{{ pending_purchase_requests|length }} 项</span>
-      </div>
-      <div class="task-list">
-        {% for purchase in pending_purchase_requests %}
-        <a class="task-row task-row-rich task-row-compact"
-           href="{% url 'purchase_draft_detail' purchase.id %}">
-          <span>
-            <span class="task-main-line">
-              <strong>采购申请 · {{ purchase.purchase_no }}</strong>
-              <span class="task-meta-inline">{{ purchase.applicant.username|default:'未指定' }} · {{ purchase.application_date|date:'m-d' }}{% if purchase.submitted_at %} · 提交 {{ purchase.submitted_at|date:'m-d H:i' }}{% endif %}</span>
-              <span class="tag pending">待审批</span>
-            </span>
-            <span class="task-sub-line">
-              {% for line in purchase.lines.all %}{{ line.name_snapshot }} ×{{ line.quantity }} {{ line.unit }}{% if not forloop.last %}；{% endif %}{% empty %}无明细{% endfor %}
-              {% if purchase.reason %} · 原因：{{ purchase.reason }}{% endif %}
-            </span>
-          </span>
-        </a>
-        {% empty %}
-        <div class="empty-state">当前没有待审批的采购申请</div>
-        {% endfor %}
-      </div>
-    </section>
-    {% endif %}
-  </div>
-
-  <!-- 批量操作对话框 -->
-  <div class="batch-dialog" id="batch-dialog">
-    <div class="batch-dialog-content">
-      <h3 id="batch-dialog-title">批量批准</h3>
-      <p class="text-13 text-muted mb-10">将为选中的 <span id="batch-dialog-count">0</span> 条申请统一填写审批意见：</p>
-      <textarea id="batch-comment-text" placeholder="审批意见（可选）"></textarea>
-      <div class="batch-dialog-actions">
-        <button type="button" class="button button-secondary" data-call="closeBatchDialog">取消</button>
-        <button type="button" class="button button-primary" data-call="submitBatchAction">确认</button>
-      </div>
+  <div class="page-heading">
+    <div>
+      <h1>我的审批</h1>
+      <p class="page-copy">同一申请单从提交到执行的全流程，按状态筛选。</p>
     </div>
   </div>
 
-  <script src="{% static 'warehouse/approval-queue.js' %}" defer></script>
-  <script src="{% static 'warehouse/approval-tabs.js' %}" defer></script>
+  {# ── 状态筛选按钮 ── #}
+  <nav class="approval-status-nav mt-14" aria-label="状态筛选">
+    {% for value, label in status_filters %}
+    <a class="approval-status-btn {% if selected_status == value %}is-active{% endif %}"
+       href="?status={{ value }}{% if query %}&q={{ query }}{% endif %}{% if selected_request_type %}&request_type={{ selected_request_type }}{% endif %}{% if selected_warehouse %}&warehouse={{ selected_warehouse }}{% endif %}">
+      {{ label }}
+      <span class="approval-status-count">{{ status_counts|default_if_none:'' }}{% if value == 'all' %}{{ status_counts.all }}{% elif value == 'pending' %}{{ status_counts.pending }}{% elif value == 'waiting_warehouse' %}{{ status_counts.waiting_warehouse }}{% else %}{{ status_counts.done }}{% endif %}</span>
+    </a>
+    {% endfor %}
+  </nav>
+
+  {# ── 搜索与类型筛选：单行 ── #}
+  <form method="get" class="management-bar mt-10">
+    <input type="hidden" name="status" value="{{ selected_status }}">
+    <input class="management-search" name="q" value="{{ query }}"
+           placeholder="搜索单号、申请人、物品" aria-label="搜索">
+    <select name="request_type" class="management-bar-select" aria-label="申请类型">
+      <option value="">全部类型</option>
+      {% for value, label in request_types %}
+      <option value="{{ value }}" {% if selected_request_type == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <select name="warehouse" class="management-bar-select" aria-label="仓库">
+      <option value="">全部仓库</option>
+      {% for wh in warehouses %}
+      <option value="{{ wh.id }}" {% if selected_warehouse == wh.id|stringformat:'s' %}selected{% endif %}>{{ wh.name }}</option>
+      {% endfor %}
+    </select>
+    <button class="button button-primary" type="submit">筛选</button>
+    <a class="button button-secondary" href="?">重置</a>
+  </form>
+
+  {# ── 统一列表表格 ── #}
+  <section class="panel table-panel mt-14 approval-table-panel">
+    <div class="table-scroll">
+      <table class="data-table approval-unified-table">
+        <thead>
+          <tr>
+            <th>单号</th>
+            <th>类型</th>
+            <th>申请人</th>
+            <th>物品</th>
+            <th>申请日期</th>
+            <th>状态</th>
+            <th class="cell-action">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in unified_rows %}
+            {% if row.kind == 'purchase' %}
+            {# 采购申请行 #}
+            <tr data-href="{% url 'purchase_draft_detail' row.purchase.id %}">
+              <td class="code">{{ row.purchase.purchase_no }}</td>
+              <td>采购申请</td>
+              <td>{{ row.purchase.applicant.username|default:'—' }}</td>
+              <td>
+                {% for line in row.purchase.lines.all|slice:':1' %}
+                  {{ line.name_snapshot }} ×{{ line.quantity }}
+                {% empty %}—{% endfor %}
+                {% if row.purchase.lines.all|length > 1 %}
+                <small class="cell-sub">等 {{ row.purchase.lines.all|length }} 项</small>
+                {% endif %}
+              </td>
+              <td>{{ row.purchase.application_date|date:'Y-m-d' }}</td>
+              <td><span class="tag pending">待审批</span></td>
+              <td class="cell-action">
+                <a class="text-action" href="{% url 'purchase_draft_detail' row.purchase.id %}">审批</a>
+              </td>
+            </tr>
+            {% else %}
+            {# 出入库申请行 #}
+            <tr data-href="{% url 'workflow_detail' row.request.id %}">
+              <td class="code">{{ row.request.request_no }}</td>
+              <td>{{ row.request.get_request_type_display }}</td>
+              <td>{{ row.request.applicant.username|default:'—' }}</td>
+              <td>
+                {% for line in row.request.lines.all|slice:':1' %}
+                  {% if line.asset %}{{ line.asset.name }}{% else %}{{ line.stock_item.name }} ×{{ line.quantity }}{% endif %}
+                {% empty %}—{% endfor %}
+                {% if row.request.lines.all|length > 1 %}
+                <small class="cell-sub">等 {{ row.request.lines.all|length }} 件</small>
+                {% endif %}
+              </td>
+              <td>{{ row.request.application_date|date:'Y-m-d' }}</td>
+              <td>
+                {% if row.status_key == 'pending' %}
+                  <span class="tag pending">待审批</span>
+                {% elif row.status_key == 'waiting_warehouse' %}
+                  <span class="tag waiting">待执行出入库</span>
+                {% elif row.status_key == 'done' %}
+                  <span class="tag success">已通过</span>
+                {% else %}
+                  <span class="tag neutral">已驳回</span>
+                {% endif %}
+              </td>
+              <td class="cell-action">
+                {% if row.status_key == 'pending' and can_approve %}
+                  <a class="text-action" href="{% url 'workflow_detail' row.request.id %}">审批</a>
+                {% elif row.status_key == 'waiting_warehouse' and can_execute %}
+                  <a class="text-action" href="{% url 'workflow_detail' row.request.id %}">执行出入库</a>
+                {% else %}
+                  <a class="text-action" href="{% url 'workflow_detail' row.request.id %}">查看</a>
+                {% endif %}
+              </td>
+            </tr>
+            {% endif %}
+          {% empty %}
+          <tr>
+            <td colspan="7">
+              <div class="empty-state">
+                <p>当前没有符合条件的审批任务。</p>
+                <p class="text-muted text-12">换个状态筛选或清空搜索条件试试。</p>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
 
 </div>{# /.page-list #}
 {% endblock %}

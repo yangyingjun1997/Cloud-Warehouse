@@ -2303,8 +2303,43 @@ def low_stock_alerts(request):
             'url': reverse('warehouse_stock_item_edit', args=[stock_item.id]),
         })
     rows.sort(key=lambda row: (-row['shortage'], row['name']))
+    # 逾期借用明细（2026-12-04 从「库存占用」迁移至此）
+    #
+    # 为什么迁移：
+    #   逾期借用是「风险监控」，不是「库存占用」。
+    #   库存占用回答「谁占了库存」，逾期借用回答「谁该还没还」。
+    #   放在库存预警页与其它风险提醒同处，职责一致。
+    from datetime import timedelta as _td
+
+    from django.utils import timezone as _tz
+
+    from apps.workflow.models import StockItemLoan as _StockItemLoan
+    from apps.workflow.models import WorkflowRequest as _WR
+    from apps.workflow.models import WorkflowRequestLine as _WRL
+
+    _today = _tz.localdate()
+    overdue_asset_rows = list(_WRL.objects.filter(
+        request__request_type=_WR.RequestType.BORROW,
+        request__status=_WR.Status.DONE,
+        request__expected_return_date__lt=_today,
+        asset__status='borrowed',
+    ).select_related(
+        'request__applicant', 'asset__item_type', 'asset__warehouse', 'asset__location',
+    ).order_by('request__expected_return_date', 'request__applicant__username')[:100])
+    overdue_stock_rows = list(_StockItemLoan.objects.filter(
+        status=_StockItemLoan.Status.ACTIVE,
+        outstanding_quantity__gt=0,
+        expected_return_date__lt=_today,
+    ).select_related(
+        'borrower', 'stock_item__warehouse', 'stock_item__location', 'source_line__request',
+    ).order_by('expected_return_date', 'borrower__username')[:100])
+    overdue_total = len(overdue_asset_rows) + len(overdue_stock_rows)
+
     return render(request, 'low_stock_alerts.html', {
         'alert_rows': rows,
+        'overdue_asset_rows': overdue_asset_rows,
+        'overdue_stock_rows': overdue_stock_rows,
+        'overdue_total': overdue_total,
         'user_can_manage_inventory': can_manage_inventory(request.user),
         'user_can_use_admin': is_system_administrator(request.user),
         'user_is_operator': True,

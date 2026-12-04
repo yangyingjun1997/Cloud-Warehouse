@@ -4759,3 +4759,184 @@ body.is-navigating::after {
     height: auto;
   }
 }
+
+
+/* ══ 审批页统一列表（2026-12-04 重构）══════════════════════════════════
+
+   用户洞察：待审批和待执行是同一申请单的两个阶段，
+   拆 4 个 Tab 会让用户来回切换。改为单列表 + 状态标签。
+
+   设计：
+     状态筛选按钮（带数量）→ 搜索栏 → 统一表格
+     表头小字 + 浅底，数据正常字号（解决「表头与数据融为一体」）
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 状态筛选按钮 ── */
+.approval-status-nav {
+  display: flex;
+  gap: 4px;
+  flex: 0 0 auto;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0;
+}
+.approval-status-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  color: var(--muted);
+  text-decoration: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+  white-space: nowrap;
+}
+.approval-status-btn:hover {
+  color: var(--ink);
+  background: #f6f9f9;
+}
+.approval-status-btn.is-active {
+  color: var(--teal);
+  font-weight: 600;
+  border-bottom-color: var(--teal);
+}
+.approval-status-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 17px;
+  padding: 0 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #fff;
+  background: #9aa9ad;
+  border-radius: 9px;
+}
+.approval-status-btn.is-active .approval-status-count {
+  background: var(--teal);
+}
+
+/* ── 统一表格：表头与数据明确区分 ── */
+@media (min-width: 761px) {
+  .approval-page > .approval-status-nav,
+  .approval-page > .management-bar,
+  .approval-page > .page-heading {
+    flex: 0 0 auto;
+  }
+  .approval-page > .approval-table-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+  }
+  .approval-page > .approval-table-panel > .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+  .approval-page .approval-unified-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #eef3f3;
+    color: #5a6d72;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    padding: 8px 10px;
+    border-bottom: 2px solid #d8e3e3;
+  }
+  .approval-page .approval-unified-table tbody td {
+    padding: 8px 10px;
+    font-size: 12.5px;
+    vertical-align: middle;
+  }
+  /* 行间分隔更清晰 */
+  .approval-page .approval-unified-table tbody tr {
+    border-bottom: 1px solid #eef2f2;
+  }
+  .approval-page .approval-unified-table tbody tr:hover {
+    background: #f6f9f9;
+  }
+  /* 列宽 */
+  .approval-page .approval-unified-table th:nth-child(1),
+  .approval-page .approval-unified-table td:nth-child(1) {
+    width: 150px;
+  }
+  .approval-page .approval-unified-table th:nth-child(2),
+  .approval-page .approval-unified-table td:nth-child(2) {
+    width: 80px;
+  }
+  .approval-page .approval-unified-table th:nth-child(3),
+  .approval-page .approval-unified-table td:nth-child(3) {
+    width: 100px;
+  }
+  .approval-page .approval-unified-table th:nth-child(5),
+  .approval-page .approval-unified-table td:nth-child(5) {
+    width: 100px;
+  }
+  .approval-page .approval-unified-table th:nth-child(6),
+  .approval-page .approval-unified-table td:nth-child(6) {
+    width: 110px;
+  }
+  .approval-page .approval-unified-table .cell-action {
+    width: 100px;
+    white-space: nowrap;
+  }
+}
+
+
+/* ══ Excel 导入右栏拉满（2026-12-04 第 7 项）══════════════════════════
+
+   用户：最近导入容器为什么不拉满？底部留空干嘛？
+
+   根因：grid 用了 align-items: start，右栏高度贴合内容。
+
+   修复：align-items: stretch + 右栏 height:100%，
+        让「最近导入」表格撑满右栏，表格内部滚动。
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 1101px) {
+  .import-page .import-workspace {
+    align-items: stretch;
+  }
+  .import-page .import-right {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .import-page .import-right > .panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .import-page .import-right > .panel > .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+  .import-page .import-right > .panel > .table-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #eef3f3;
+  }
+  /* 左栏也拉满，上下两块用 flex 分配 */
+  .import-page .import-left {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+}

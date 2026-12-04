@@ -245,38 +245,66 @@ def _can_view_request(user, workflow_request):
 
 @login_required
 def approval_queue(request):
+    """审批与执行（2026-12-04 重构为统一列表）。
+
+    用户洞察：
+      「待审批」和「待执行出入库」是同一申请单的两个阶段，
+      拆成两个 Tab 会让用户来回切换找同一条单子。
+      改为单列表 + 状态标签 + 按状态变化的操作按钮。
+
+    结构：
+      行 = 申请单（含采购申请）
+      状态：待审批 → 待执行 → 已完成/已驳回
+      操作：待审批[通过][驳回] / 待执行[执行出入库] / 已完成[查看]
+
+    数据来源合并：
+      pending_tasks           → ApprovalTask(PENDING)
+      waiting_requests        → WorkflowRequest(WAITING_WAREHOUSE)
+      completed_tasks         → ApprovalTask(APPROVED/REJECTED) 最近 N 条
+      pending_purchase_requests → PurchaseRequest(PENDING_APPROVAL)
+    """
     # 自愈：补建缺失的审批任务（2026-12-03 R14-P1-02）
-    # 避免申请因缺 ApprovalTask 而在队列中静默消失。
     ensure_approval_tasks()
     if not (can_approve_workflow(request.user) or can_execute_inventory(request.user)):
         messages.error(request, '当前账号没有仓库审批权限，如需开通请联系系统管理员。')
         return redirect('home')
+
+    def _prefetch_lines(qs, prefix=''):
+        # ApprovalTask 的 lines 需经 request 关联
+        key = (prefix + 'lines__') if prefix else 'lines__'
+        return qs.prefetch_related(
+            key + 'asset__item_type', key + 'asset__warehouse',
+            key + 'asset__location', key + 'stock_item__item_type',
+            key + 'stock_item__warehouse', key + 'stock_item__location',
+        )
+
+    # ── 1. 待我审批 ──
     pending_tasks = ApprovalTask.objects.filter(
         status=ApprovalTask.Status.PENDING,
     ).filter(
         Q(assigned_to__isnull=True) | Q(assigned_to=request.user)
-    ).select_related('request', 'request__applicant', 'assigned_to').prefetch_related(
-        'request__lines__asset__item_type', 'request__lines__asset__warehouse',
-        'request__lines__asset__location', 'request__lines__stock_item__item_type',
-        'request__lines__stock_item__warehouse', 'request__lines__stock_item__location',
-    ).order_by('request__application_date', 'request__created_at')
+    ).select_related('request', 'request__applicant', 'assigned_to').order_by(
+        'request__application_date', 'request__created_at',
+    )
     pending_tasks = _filter_workflow_queryset(pending_tasks, request.GET, prefix='request__')
+    pending_tasks = _prefetch_lines(pending_tasks, prefix='request__')
+
+    # ── 2. 待执行出入库 ──
     waiting_requests = WorkflowRequest.objects.filter(
         status=WorkflowRequest.Status.WAITING_WAREHOUSE,
-    ).select_related('applicant').prefetch_related(
-        'lines__asset__item_type', 'lines__asset__warehouse', 'lines__asset__location',
-        'lines__stock_item__item_type', 'lines__stock_item__warehouse', 'lines__stock_item__location',
-    ).order_by('application_date', 'created_at')
+    ).select_related('applicant').order_by('application_date', 'created_at')
     waiting_requests = _filter_workflow_queryset(waiting_requests, request.GET)
+    waiting_requests = _prefetch_lines(waiting_requests)
+
+    # ── 3. 近期已办（最近 20 条）──
     completed_tasks = ApprovalTask.objects.filter(
         approver=request.user,
         status__in=[ApprovalTask.Status.APPROVED, ApprovalTask.Status.REJECTED],
-    ).select_related('request').prefetch_related(
-        'request__lines__asset__item_type', 'request__lines__asset__warehouse',
-        'request__lines__asset__location', 'request__lines__stock_item__item_type',
-        'request__lines__stock_item__warehouse', 'request__lines__stock_item__location',
-    ).order_by('-acted_at')
-    completed_tasks = _filter_workflow_queryset(completed_tasks, request.GET, prefix='request__')[:8]
+    ).select_related('request').order_by('-acted_at')
+    completed_tasks = _filter_workflow_queryset(completed_tasks, request.GET, prefix='request__')[:20]
+    completed_tasks = _prefetch_lines(completed_tasks, prefix='request__')
+
+    # ── 4. 采购申请审批 ──
     pending_purchase_requests = PurchaseRequest.objects.none()
     if can_approve_workflow(request.user):
         pending_purchase_requests = PurchaseRequest.objects.filter(
@@ -286,15 +314,90 @@ def approval_queue(request):
         ).select_related('applicant', 'designated_approver').prefetch_related('lines').order_by(
             'application_date', 'created_at',
         )
+
+    # ── 5. 合并为统一列表 ──
+    # 每行统一结构：kind / status_key / status_label / date / sort_key / payload
+    unified_rows = []
+
+    for task in pending_tasks:
+        r = task.request
+        unified_rows.append({
+            'kind': 'request',
+            'status_key': 'pending',
+            'status_label': '待审批',
+            'date': r.application_date,
+            'sort_key': (0, r.application_date, r.created_at),
+            'request': r,
+            'task': task,
+        })
+
+    for r in waiting_requests:
+        unified_rows.append({
+            'kind': 'request',
+            'status_key': 'waiting_warehouse',
+            'status_label': '待执行出入库',
+            'date': r.application_date,
+            'sort_key': (1, r.application_date, r.created_at),
+            'request': r,
+            'task': None,
+        })
+
+    for task in completed_tasks:
+        r = task.request
+        unified_rows.append({
+            'kind': 'request',
+            'status_key': 'done' if task.status == ApprovalTask.Status.APPROVED else 'rejected',
+            'status_label': '已通过' if task.status == ApprovalTask.Status.APPROVED else '已驳回',
+            'date': r.application_date,
+            'sort_key': (2, r.application_date, r.created_at),
+            'request': r,
+            'task': task,
+        })
+
+    for purchase in pending_purchase_requests:
+        unified_rows.append({
+            'kind': 'purchase',
+            'status_key': 'pending',
+            'status_label': '待审批',
+            'date': purchase.application_date,
+            'sort_key': (0, purchase.application_date, purchase.created_at),
+            'purchase': purchase,
+            'task': None,
+        })
+
+    # 排序：待审批 → 待执行 → 已办；同组内按日期升序（老的先处理）
+    unified_rows.sort(key=lambda x: x['sort_key'])
+
+    # ── 6. 状态筛选 ──
+    selected_status = request.GET.get('status', '').strip()
+    STATUS_FILTERS = [
+        ('all', '全部'),
+        ('pending', '待审批'),
+        ('waiting_warehouse', '待执行出入库'),
+        ('done', '已办'),
+    ]
+    status_counts = {
+        'all': len(unified_rows),
+        'pending': sum(1 for row in unified_rows if row['status_key'] == 'pending'),
+        'waiting_warehouse': sum(1 for row in unified_rows if row['status_key'] == 'waiting_warehouse'),
+        'done': sum(1 for row in unified_rows if row['status_key'] in ('done', 'rejected')),
+    }
+    if selected_status and selected_status != 'all':
+        if selected_status == 'done':
+            unified_rows = [row for row in unified_rows if row['status_key'] in ('done', 'rejected')]
+        else:
+            unified_rows = [row for row in unified_rows if row['status_key'] == selected_status]
+    else:
+        selected_status = 'all'
+
     return render(request, 'workflow/approval_queue.html', {
         **_base_context(request.user),
-        'pending_tasks': pending_tasks,
-        'waiting_requests': waiting_requests,
-        'completed_tasks': completed_tasks,
-        'pending_purchase_requests': pending_purchase_requests,
+        'unified_rows': unified_rows,
+        'status_counts': status_counts,
+        'status_filters': STATUS_FILTERS,
+        'selected_status': selected_status,
         'query': request.GET.get('q', '').strip(),
         'selected_request_type': request.GET.get('request_type', ''),
-        'selected_status': request.GET.get('status', ''),
         'selected_warehouse': request.GET.get('warehouse', ''),
         'project_code': request.GET.get('project_code', ''),
         'work_order_no': request.GET.get('work_order_no', ''),
@@ -302,14 +405,14 @@ def approval_queue(request):
         'application_end': request.GET.get('application_end', ''),
         'return_start': request.GET.get('return_start', ''),
         'return_end': request.GET.get('return_end', ''),
-        'request_types': [choice for choice in WorkflowRequest.RequestType.choices if choice[0] != WorkflowRequest.RequestType.PURCHASE_RECEIPT],
-        'status_choices': WorkflowRequest.Status.choices,
+        'request_types': [c for c in WorkflowRequest.RequestType.choices
+                          if c[0] != WorkflowRequest.RequestType.PURCHASE_RECEIPT],
         'warehouses': Warehouse.objects.filter(is_active=True).order_by('name'),
+        'can_approve': can_approve_workflow(request.user),
+        'can_execute': can_execute_inventory(request.user),
     })
 
 
-@login_required
-@require_POST
 def approval_batch_action(request):
     """批量审批/拒绝申请任务。"""
     if not can_approve_workflow(request.user):
