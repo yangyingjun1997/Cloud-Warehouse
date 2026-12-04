@@ -4696,3 +4696,66 @@ body.is-navigating::after {
   }
 }
 
+
+
+/* ══ 筛选栏高度统一（2026-12-04 第 9 项）══════════════════════════════
+
+   Chrome 实测高度不一致：
+     呆滞库存  46px（折叠态）/ 价格历史 60px / 采购到货 60px /
+     盘点任务 60px / 离线操作 60px / 库存中心 52px
+
+   统一为目标 52px（与库存中心一致）：
+     padding: 7px 10px
+     子元素高度 34px
+
+   这样各页面筛选栏视觉一致，且比原来的 60px 更紧凑。
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* 所有 management-bar 统一为紧凑尺寸 */
+.management-bar {
+  padding: 7px 10px;
+  gap: 8px;
+  min-height: 0;
+}
+
+/* 子元素统一高度 34px */
+.management-bar > .management-search,
+.management-bar > .management-bar-select,
+.management-bar > input:not([type="hidden"]),
+.management-bar > select {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+
+.management-bar > .button {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  line-height: 32px;
+}
+
+/* 日期输入框 */
+.management-bar > input[type="date"] {
+  height: 34px;
+  min-height: 34px;
+  font-size: 12px;
+}
+
+/* 高级筛选按钮 */
+.management-bar > .management-advanced > summary {
+  min-height: 34px;
+  height: 34px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+/* 窄屏仍允许换行 */
+@media (max-width: 1100px) {
+  .management-bar {
+    flex-wrap: wrap;
+    height: auto;
+  }
+}
