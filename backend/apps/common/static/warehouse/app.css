@@ -1992,11 +1992,6 @@ html:not(.js-enabled) .filter-toggle-row { display: none; }
     background: var(--teal); color: #fff; border-color: var(--teal);
     font-weight: 600;
   }
-  .type-scene-native {
-    position: absolute; width: 1px; height: 1px;
-    padding: 0; margin: -1px; overflow: hidden;
-    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-  }
   .type-scene-current { margin: 0; font-size: 11px; color: var(--muted); }
   .type-scene-current strong { color: var(--ink); }
   @media (max-width: 760px) {
@@ -5539,4 +5534,37 @@ body.is-navigating::after {
   .approval-page .approval-unified-table td:nth-child(2) {
     width: 110px;
   }
+}
+
+
+/* ══ 场景类型原生 select 视觉隐藏（2026-12-04 修复）════════════════════
+
+   Bug：原本这条规则被包在 @media (max-height: 800px) 里，
+        视口高度 > 800px 时不生效，导致 <select class="type-scene-native">
+        按原始宽度渲染（实测 1567px），把新建申请页撑出 907px 横向滚动。
+
+   处理：移到全局作用域，并提高 CSS 特异性到 (0,2,0)。
+        原因：.form-field select { width: 100% } 特异性 (0,1,1)
+        高于 .type-scene-native (0,1,0)，直接覆盖 width:1px，
+        元素仍按包含块 100% 宽度参与布局（absolute 定位），
+        把 body 撑宽 907px。
+
+   影响面：只影响新建申请页的类型选择器视觉，不改变表单提交值。
+   ═══════════════════════════════════════════════════════════════════ */
+/* 提高特异性到 (0,2,0)，覆盖 .form-field select 的 width:100% */
+.type-scene .type-scene-native,
+.form-field .type-scene-native,
+select.type-scene-native {
+  position: absolute !important;
+  width: 1px !important;
+  max-width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+  opacity: 0 !important;
 }
