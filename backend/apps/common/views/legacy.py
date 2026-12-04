@@ -5837,6 +5837,9 @@ def stale_inventory_report(request):
     return render(request, 'stale_inventory_report.html', {
         'can_view_financials': show_financials,
         'rows': page,
+        'page_obj': page,
+        'page_size': page.paginator.per_page,
+        'filter_suffix': _build_filter_suffix(request),
         'row_count': len(rows),
         'total_cost': total_cost,
         'days': days,

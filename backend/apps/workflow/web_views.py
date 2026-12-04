@@ -178,9 +178,31 @@ def offline_operation_list(request):
                 'position': f'{item.warehouse.name if item and item.warehouse else "未分配仓库"} / {item.location.code if item and item.location else "未分配库位"}',
                 'quantity': f'{quantity} {item.unit if item else "件"}',
             })
+    # 分页（2026-12-04 问题 2：全站统一分页，每页默认 50）
+    from django.core.paginator import Paginator as _Paginator
+
+    try:
+        page_size = int(request.GET.get('page_size', '50'))
+    except (TypeError, ValueError):
+        page_size = 50
+    if page_size not in (20, 50, 100):
+        page_size = 50
+
+    _paginator = _Paginator(operations, page_size)
+    page_obj = _paginator.get_page(request.GET.get('page', '1'))
+    operations = list(page_obj.object_list)
+
+    _params = request.GET.copy()
+    _params.pop('page', None)
+    _params.pop('page_size', None)
+    filter_suffix = ('&' + _params.urlencode()) if _params else ''
+
     return render(request, 'workflow/offline_operation_list.html', {
         **_base_context(request.user),
         'operations': operations,
+        'page_obj': page_obj,
+        'page_size': page_size,
+        'filter_suffix': filter_suffix,
         'status_choices': OfflineOperation.Status.choices,
         'selected_status': selected_status,
         'query': query,
