@@ -2336,8 +2336,25 @@ def low_stock_alerts(request):
     ).order_by('expected_return_date', 'borrower__username')[:100])
     overdue_total = len(overdue_asset_rows) + len(overdue_stock_rows)
 
+        # 移动端分页（2026-12-04）：29 条卡片 = 3264px，移动端每页 20 条。
+    try:
+        mobile_limit = int(request.GET.get('mobile_limit', '20'))
+    except (TypeError, ValueError):
+        mobile_limit = 20
+    mobile_limit = max(20, min(mobile_limit, 200))
+    mobile_alert_rows = rows[:mobile_limit]
+    mobile_has_more = len(rows) > mobile_limit
+    mobile_next_limit = min(mobile_limit + 20, len(rows))
+    mobile_limit_query = f'mobile_limit={mobile_next_limit}'
+
     return render(request, 'low_stock_alerts.html', {
         'alert_rows': rows,
+        # 移动端分页（2026-12-04）：窄屏只渲染前 N 条卡片，避免 3264px 长页面
+        'mobile_alert_rows': mobile_alert_rows,
+        'mobile_limit': mobile_limit,
+        'mobile_has_more': mobile_has_more,
+        'mobile_next_limit': mobile_next_limit,
+        'mobile_limit_query': mobile_limit_query,
         'overdue_asset_rows': overdue_asset_rows,
         'overdue_stock_rows': overdue_stock_rows,
         'overdue_total': overdue_total,
@@ -2394,8 +2411,27 @@ def warranty_alerts(request):
         })
     rows.sort(key=lambda row: row['sort_key'])
 
+        # 移动端分页（2026-12-04）
+    # 原因：63 条资产在移动端全渲染成卡片 = 9700px 高，要滑 145 屏。
+    # 移动端每页 20 条，点「显示更多」递增。
+    try:
+        mobile_limit = int(request.GET.get('mobile_limit', '20'))
+    except (TypeError, ValueError):
+        mobile_limit = 20
+    mobile_limit = max(20, min(mobile_limit, 200))
+    mobile_rows = rows[:mobile_limit]
+    mobile_has_more = len(rows) > mobile_limit
+    mobile_next_limit = min(mobile_limit + 20, len(rows))
+    mobile_limit_query = f'&mobile_limit={mobile_next_limit}'
+
     return render(request, 'warranty_alerts.html', {
         'rows': rows,
+        # 移动端分页（2026-12-04）：窄屏只渲染前 N 条卡片，避免 9713px 长页面
+        'mobile_rows': mobile_rows,
+        'mobile_limit': mobile_limit,
+        'mobile_has_more': mobile_has_more,
+        'mobile_next_limit': mobile_next_limit,
+        'mobile_limit_query': mobile_limit_query,
         'days': days,
         'day_choices': WARRANTY_WARNING_DAYS,
         'expired_count': expired_count,

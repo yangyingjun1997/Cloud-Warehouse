@@ -69,7 +69,16 @@
   {% endif %}
 
 </div>{# /.alert-grid #}
-<section class="panel low-stock-mobile-list mobile-only"><div class="panel-head"><h2>库存提醒</h2><span>{{ alert_rows|length }} 项</span></div>{% for row in alert_rows %}<article class="low-stock-mobile-row"><div class="low-stock-mobile-head"><div><strong>{{ row.name }}</strong><small>{{ row.code }} · {{ row.kind }}</small></div><span class="tag pending">缺 {{ row.shortage }} {{ row.unit }}</span></div><div class="low-stock-mobile-details"><div><span>当前 / 提醒值</span><strong>{{ row.current }} / {{ row.safety_stock }} {{ row.unit }}</strong></div><div><span>仓库 / 库位</span><strong>{{ row.warehouse.name|default:'未定位' }} / {{ row.location.code|default:'未定位' }}</strong></div></div><a class="button button-secondary" href="{{ row.url }}">查看明细</a></article>{% empty %}<div class="empty-state">当前没有需要补货的物品</div>{% endfor %}</section>
+<section class="panel low-stock-mobile-list mobile-only"><div class="panel-head"><h2>库存提醒</h2><span>{{ alert_rows|length }} 项</span></div>{% for row in mobile_alert_rows %}<article class="low-stock-mobile-row"><div class="low-stock-mobile-head"><div><strong>{{ row.name }}</strong><small>{{ row.code }} · {{ row.kind }}</small></div><span class="tag pending">缺 {{ row.shortage }} {{ row.unit }}</span></div><div class="low-stock-mobile-details"><div><span>当前 / 提醒值</span><strong>{{ row.current }} / {{ row.safety_stock }} {{ row.unit }}</strong></div><div><span>仓库 / 库位</span><strong>{{ row.warehouse.name|default:'未定位' }} / {{ row.location.code|default:'未定位' }}</strong></div></div><a class="button button-secondary" href="{{ row.url }}">查看明细</a></article>{% empty %}<div class="empty-state">当前没有需要补货的物品</div>{% endfor %}
+  {% if mobile_has_more %}
+  <div class="mobile-load-more">
+    <a class="button button-secondary"
+       href="?{% if mobile_limit_query %}{{ mobile_limit_query }}{% endif %}">
+      显示更多（已显示 {{ mobile_alert_rows|length }} / {{ alert_rows|length }} 条）
+    </a>
+  </div>
+  {% endif %}
+</section>
 
 </div>{# /.page-list #}
 {% endblock %}

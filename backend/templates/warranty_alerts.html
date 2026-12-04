@@ -109,7 +109,7 @@
 
 <section class="panel mt-14 mobile-only">
   <div class="panel-head"><h2>资产质保明细</h2><span>{{ rows|length }} 项</span></div>
-  {% for row in rows %}
+  {% for row in mobile_rows %}
   <article class="low-stock-mobile-row">
     <div class="low-stock-mobile-head">
       <div>
@@ -133,6 +133,17 @@
   {% empty %}
   <div class="empty-state">当前范围内没有质保到期或即将到期的资产</div>
   {% endfor %}
+
+  {% if mobile_has_more %}
+  <div class="mobile-load-more">
+    <a class="button button-secondary"
+       href="?days={{ days }}{% if mobile_limit_query %}{{ mobile_limit_query }}{% endif %}">
+      显示更多（已显示 {{ mobile_rows|length }} / {{ rows|length }} 项）
+    </a>
+  </div>
+  {% elif rows|length > mobile_limit %}
+  <div class="mobile-load-more text-muted text-12">已显示全部 {{ rows|length }} 项</div>
+  {% endif %}
 </section>
 
 </div>{# /.page-list #}
