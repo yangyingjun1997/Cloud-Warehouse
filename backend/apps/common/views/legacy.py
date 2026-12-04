@@ -302,6 +302,7 @@ from apps.workflow.services import (
     delete_purchase_draft,
     approve_purchase_request,
     quick_process_request,
+    quick_purchase_receive,
     reject_purchase_request,
     reopen_purchase_request,
     submit_purchase_request,
@@ -6622,3 +6623,78 @@ def favicon(request):
     return redirect('/static/warehouse/icon-192.png', permanent=True)
 
 # endregion
+
+
+@role_required(can_execute_inventory, message='当前账号没有出入库执行权限，如需开通请联系系统管理员。')
+def quick_purchase_receive_view(request):
+    """快捷采购入库（2026-12-04 问题 6 新增）。
+
+    用户痛点：
+      正规采购流程 6 步（补货建议→采购申请→提交→审批→下单→登记到货），
+      临时买点小东西也要走 6 步，太重。
+
+    本页一步完成：填物品/数量/单价/供应商/仓库/库位，提交即入库。
+    后台自动串联完整链路（申请→订单→到货），保证审计与成本可追溯。
+    """
+    if request.method == 'POST':
+        stock_item = StockItem.objects.filter(
+            pk=request.POST.get('stock_item')
+        ).first()
+        warehouse = Warehouse.objects.filter(
+            pk=request.POST.get('warehouse')
+        ).first()
+        location = Location.objects.filter(
+            pk=request.POST.get('location')
+        ).first()
+
+        try:
+            if not stock_item:
+                raise WorkflowError('请选择要入库的耗材配件。')
+            if not warehouse:
+                raise WorkflowError('请选择目标仓库。')
+            if not location:
+                raise WorkflowError('请选择目标库位。')
+
+            purchase_request, order, receipt = quick_purchase_receive(
+                actor=request.user,
+                stock_item=stock_item,
+                quantity=request.POST.get('quantity'),
+                unit_cost=request.POST.get('unit_cost'),
+                supplier_name=request.POST.get('supplier_name', ''),
+                warehouse=warehouse,
+                location=location,
+                received_date=request.POST.get('received_date') or None,
+                note=request.POST.get('note', ''),
+            )
+        except WorkflowError as exc:
+            messages.error(request, str(exc))
+        except Exception as exc:  # noqa: BLE001 - 兜底，避免 500
+            messages.error(request, f'快捷入库失败：{exc}')
+        else:
+            messages.success(
+                request,
+                f'快捷入库完成：{stock_item.name or stock_item.code} × {request.POST.get("quantity")}，'
+                f'单号 {receipt.receipt_no}，已入 {warehouse.name} / {location.code}。'
+            )
+            return redirect('quick_purchase_receive')
+
+    # GET：渲染表单
+    stock_items = StockItem.objects.select_related(
+        'item_type', 'warehouse', 'location',
+    ).order_by('name')
+    warehouses = Warehouse.objects.filter(is_active=True).order_by('name')
+    locations = Location.objects.filter(
+        warehouse__is_active=True,
+    ).select_related('warehouse').order_by('warehouse__name', 'code')
+
+    return render(request, 'quick_purchase.html', {
+        'stock_items': stock_items,
+        'warehouses': warehouses,
+        'locations': locations,
+        'today': timezone.localdate(),
+        'user_can_use_admin': is_system_administrator(request.user),
+        'user_is_operator': True,
+        'user_is_system_admin': is_system_administrator(request.user),
+        'user_role_label': _user_role_label(request.user, True, is_system_administrator(request.user)),
+    })
+

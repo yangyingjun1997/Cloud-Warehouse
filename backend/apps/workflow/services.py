@@ -1944,3 +1944,122 @@ def bulk_update_asset_profiles(order, actor, rows):
         after={'updated_count': updated},
     )
     return updated
+
+
+def quick_purchase_receive(actor, stock_item, quantity, unit_cost, supplier_name,
+                           warehouse, location, received_date=None, note='',
+                           client_operation_id=None):
+    """快捷采购入库（2026-12-04 新增）：一步完成采购申请→订单→入库。
+
+    用户痛点：
+      正规采购流程 6 步（补货建议→采购申请→提交→审批→下单→登记到货），
+      临时买点小东西也要走 6 步，太重。
+
+    本函数在后台自动串联完整链路，保证审计与成本可追溯：
+      1. PurchaseRequest (approved)  —— 采购申请，直接标记已批准
+      2. PurchaseOrder (ordered)     —— 采购订单，直接下达
+      3. PurchaseReceipt             —— 到货登记
+      4. InventoryTransaction        —— 入库流水（由 receive_purchase_order 内部生成）
+
+    与正规流程的区别：
+      - 跳过人工审批（由 actor 本人作为审批人承担）
+      - 不生成 ApprovalTask
+      - 但保留全部数据记录，报表可查
+
+    参数：
+      actor            执行人（需有出入库执行权限）
+      stock_item       耗材配件
+      quantity         入库数量
+      unit_cost        单价（Decimal 或字符串）
+      supplier_name    供应商名称（可空）
+      warehouse        目标仓库
+      location         目标库位
+      received_date    到货日期（默认今天）
+      note             备注
+      client_operation_id  幂等键
+
+    返回：
+      (purchase_request, purchase_order, purchase_receipt) 三元组
+    """
+    from decimal import Decimal, InvalidOperation
+
+    if not can_execute_inventory(actor):
+        raise WorkflowError('只有具备出入库执行权限的账号可以办理快捷入库。')
+    if stock_item is None:
+        raise WorkflowError('请选择要入库的耗材配件。')
+    try:
+        quantity = int(quantity)
+    except (TypeError, ValueError) as exc:
+        raise WorkflowError('入库数量必须是整数。') from exc
+    if quantity <= 0:
+        raise WorkflowError('入库数量必须大于 0。')
+    try:
+        unit_cost = Decimal(str(unit_cost or '0'))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise WorkflowError('单价必须是有效数字。') from exc
+    if unit_cost < 0:
+        raise WorkflowError('单价不能为负数。')
+    supplier_name = (supplier_name or '').strip()
+
+    with transaction.atomic():
+        # ── 1. 采购申请（已批准）──
+        purchase_request = PurchaseRequest.objects.create(
+            applicant=actor,
+            status=PurchaseRequest.Status.APPROVED,
+            reason=note or '快捷采购入库',
+            note='快捷入库自动创建，跳过人工审批',
+            application_date=timezone.localdate(),
+            submitted_at=timezone.now(),
+            approved_by=actor,
+            decided_at=timezone.now(),
+        )
+        request_line = PurchaseRequestLine.objects.create(
+            purchase_request=purchase_request,
+            stock_item=stock_item,
+            name_snapshot=stock_item.name,
+            code_snapshot=stock_item.code,
+            management_mode='stock',
+            quantity=quantity,
+            unit=stock_item.unit,
+            supplier_snapshot=supplier_name,
+            reference_unit_cost=unit_cost,
+            reference_amount=unit_cost * quantity,
+        )
+
+        # ── 2. 采购订单（已下达）──
+        order = PurchaseOrder.objects.create(
+            purchase_request=purchase_request,
+            created_by=actor,
+            status=PurchaseOrder.Status.ORDERED,
+            order_date=timezone.localdate(),
+            expected_delivery_date=received_date or timezone.localdate(),
+            ordered_at=timezone.now(),
+            note='快捷入库自动创建',
+        )
+        order_line = PurchaseOrderLine.objects.create(
+            order=order,
+            purchase_request_line=request_line,
+            stock_item=stock_item,
+            name_snapshot=stock_item.name,
+            code_snapshot=stock_item.code,
+            management_mode='stock',
+            ordered_quantity=quantity,
+            received_quantity=0,
+            unit=stock_item.unit,
+            unit_cost=unit_cost,
+            supplier_snapshot=supplier_name,
+        )
+
+        # ── 3. 登记到货并入库（复用现有服务）──
+        receipt = receive_purchase_order(
+            order,
+            actor,
+            {str(order_line.id): quantity},
+            warehouse,
+            location,
+            received_date=received_date,
+            note=note or '快捷采购入库',
+            client_operation_id=client_operation_id,
+        )
+
+        return purchase_request, order, receipt

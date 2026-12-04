@@ -62,6 +62,7 @@ urlpatterns = [
     path('warehouse/setup/<str:section>/<uuid:object_id>/', views.warehouse_setup_edit, name='warehouse_setup_edit'),
     path('warehouse/qr-labels/', views.warehouse_qr_labels, name='warehouse_qr_labels'),
     path('warehouse/quick-process/', views.quick_inventory_process, name='quick_inventory_process'),
+    path('warehouse/quick-purchase/', views.quick_purchase_receive_view, name='quick_purchase_receive'),
     path('offline/operations/', workflow_web_views.offline_operation_list, name='offline_operation_list'),
     path('offline/operations/sync/', workflow_web_views.offline_operation_sync, name='offline_operation_sync'),
     path('inventory-checks/', views.inventory_check_list, name='inventory_check_list'),
