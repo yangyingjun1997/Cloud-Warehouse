@@ -266,6 +266,33 @@ class StockItemManagementForm(forms.ModelForm):
         label='初始库存数量', min_value=0, required=False, initial=0,
         help_text='仅新建耗材配件时填写；后续数量变化必须通过出入库、盘点或受控转换处理。',
     )
+    # 来源类型（2026-12-04 问题 5）
+    #
+    # 背景：正规流转中，新物品应该走采购入库（有成本、供应商、审批记录）。
+    #      但系统允许「直接新增」，如果不加约束，会绕过采购流程，导致
+    #      成本缺失、供应商不可追溯。
+    #
+    # 约束：直接新增必须说明来源；选「采购入库」时引导去快捷入库页。
+    SOURCE_TYPE_CHOICES = [
+        ('', '请选择来源'),
+        ('purchase', '采购入库（请改用快捷采购入库）'),
+        ('inventory_surplus', '盘盈（盘点发现多出来的）'),
+        ('gift', '赠送 / 样品'),
+        ('migration', '历史数据迁移'),
+        ('other', '其他（需填写说明）'),
+    ]
+    source_type = forms.ChoiceField(
+        label='来源类型',
+        choices=SOURCE_TYPE_CHOICES,
+        required=False,
+        help_text='直接新增物品必须说明来源。采购来的物品请走「快捷采购入库」。',
+    )
+    source_note = forms.CharField(
+        label='来源说明',
+        required=False,
+        max_length=255,
+        help_text='选择「其他」时必填，说明具体来源。',
+    )
 
     class Meta:
         model = StockItem

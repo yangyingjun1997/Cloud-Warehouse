@@ -4510,6 +4510,24 @@ def warehouse_stock_item_edit(request, stock_item_id=None):
     stock_item = StockItem.objects.filter(pk=stock_item_id).first() if stock_item_id else None
     is_create = stock_item is None
     form = StockItemManagementForm(request.POST or None, instance=stock_item)
+    # 来源校验（2026-12-04 问题 5）
+    #
+    # 正规流转中新物品应走采购入库。直接新增必须说明来源，
+    # 选「采购入库」时拒绝，引导用户去快捷入库页。
+    if is_create and request.method == 'POST':
+        source_type = (request.POST.get('source_type') or '').strip()
+        source_note = (request.POST.get('source_note') or '').strip()
+        if not source_type:
+            form.add_error('source_type', '请选择物品来源类型。')
+        elif source_type == 'purchase':
+            form.add_error(
+                'source_type',
+                '采购来的物品请使用「快捷采购入库」，这样成本、供应商、'
+                '入库流水都能追溯。',
+            )
+        elif source_type == 'other' and not source_note:
+            form.add_error('source_note', '选择「其他」时必须填写来源说明。')
+
     if request.method == 'POST' and form.is_valid():
         before, after = form_change_data(form)
         with transaction.atomic():
@@ -4520,7 +4538,11 @@ def warehouse_stock_item_edit(request, stock_item_id=None):
                 request.user,
                 'stock_item_created' if is_create else 'stock_item_updated',
                 stock_item,
-                summary=f'{"录入" if is_create else "修改"}耗材配件 {stock_item.code}',
+                summary=(
+                    f'录入耗材配件 {stock_item.code}'
+                    f'（来源：{dict(form.fields["source_type"].choices).get(request.POST.get("source_type", ""), "未填写")}）'
+                    if is_create else f'修改耗材配件 {stock_item.code}'
+                ),
                 before=before,
                 after=after,
             )
