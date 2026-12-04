@@ -1,4 +1,4 @@
-{% extends "web_base.html" %}
+﻿{% extends "web_base.html" %}
 {% block title %}供应商价格历史 - 售后仓库管理系统
 
 {% endblock %}
@@ -20,7 +20,66 @@
   <button class="button button-primary" type="submit">查询</button>
   {% if item_query or selected_supplier or start_date or end_date %}<a class="button button-secondary" href="?">重置</a>{% endif %}
 </form>
-{% for group in grouped %}<section class="panel mt-14"><div class="panel-head"><h2>{{ group.supplier }} · {{ group.name }}</h2><span>{% if group.entries_truncated %}仅显示最近 20 条（共 {% endif %}{{ group.count }} 次采购{% if group.entries_truncated %}，完整历史请导出）{% endif %} · 最新 {{ group.latest_cost|floatformat:2 }} 元 · 最低 {{ group.min_cost|floatformat:2 }} 元 · 最高 {{ group.max_cost|floatformat:2 }} 元</span></div><div class="table-scroll price-group-table"><table class="data-table"><thead><tr><th>下单日期</th><th>采购订单</th><th>单价（元）</th><th>订购数量</th></tr></thead><tbody>{% for entry in group.entries_shown %}<tr><td>{{ entry.date|date:'Y-m-d' }}</td><td class="code">{{ entry.order_no }}</td><td>{{ entry.unit_cost|floatformat:2 }}</td><td>{{ entry.quantity }} {{ entry.unit }}</td></tr>{% endfor %}</tbody></table></div></section>{% empty %}<section class="panel mt-14"><div class="empty-state">暂无采购价格记录，采购订单填写单价后这里会自动汇总。</div></section>{% endfor %}
+<section class="panel table-panel mt-14 price-summary-panel">
+  <div class="table-scroll">
+    <table class="data-table price-summary-table">
+      <thead>
+        <tr>
+          <th>物品</th>
+          <th>编码</th>
+          <th>供应商</th>
+          <th class="num">采购次数</th>
+          <th class="num">最新单价</th>
+          <th class="num">最低</th>
+          <th class="num">最高</th>
+          <th class="cell-action">历史</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for group in grouped %}
+        <tr>
+          <td>{{ group.name }}</td>
+          <td class="code">{{ group.code|default:'—' }}</td>
+          <td>{{ group.supplier }}</td>
+          <td class="num">{{ group.count }}</td>
+          <td class="num">{{ group.latest_cost|floatformat:2 }}</td>
+          <td class="num">{{ group.min_cost|floatformat:2 }}</td>
+          <td class="num">{{ group.max_cost|floatformat:2 }}</td>
+          <td class="cell-action">
+            <details class="price-history-details">
+              <summary class="text-action">明细 {{ group.entries_shown|length }}</summary>
+              <div class="price-history-pop">
+                <table class="mini-table">
+                  <thead><tr><th>日期</th><th>订单</th><th>单价</th><th>数量</th></tr></thead>
+                  <tbody>
+                    {% for entry in group.entries_shown %}
+                    <tr>
+                      <td>{{ entry.date|date:'Y-m-d' }}</td>
+                      <td class="code">{{ entry.order_no }}</td>
+                      <td>{{ entry.unit_cost|floatformat:2 }}</td>
+                      <td>{{ entry.quantity }} {{ entry.unit }}</td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+                {% if group.entries_truncated %}
+                <p class="field-help">仅显示最近 20 条，完整历史请导出 CSV。</p>
+                {% endif %}
+              </div>
+            </details>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="8">
+            <div class="empty-state">暂无采购价格记录，采购订单填写单价后这里会自动汇总。</div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
 {% if page_obj.paginator.num_pages > 1 %}
 <section class="panel mt-14">
   <div class="panel-head"><h2>分页</h2><span>共 {{ page_obj.paginator.count }} 组，第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页</span></div>
@@ -35,7 +94,7 @@
     {% endif %}
     <span class="ml-12 text-muted text-12">每页</span>
     {% for size in page_size_choices %}
-      <a class="text-action" {% if size == page_size %}style="font-weight:700"{% endif %} href="?page=1{% if selected_supplier %}&amp;supplier={{ selected_supplier|urlencode }}{% endif %}{% if item_query %}&amp;item={{ item_query|urlencode }}{% endif %}{% if start_date %}&amp;start_date={{ start_date }}{% endif %}{% if end_date %}&amp;end_date={{ end_date }}{% endif %}&amp;page_size={{ size }}">{{ size }}</a>
+      <a class="text-action" {% if size == page_size %}class="is-current"{% endif %} href="?page=1{% if selected_supplier %}&amp;supplier={{ selected_supplier|urlencode }}{% endif %}{% if item_query %}&amp;item={{ item_query|urlencode }}{% endif %}{% if start_date %}&amp;start_date={{ start_date }}{% endif %}{% if end_date %}&amp;end_date={{ end_date }}{% endif %}&amp;page_size={{ size }}">{{ size }}</a>
     {% endfor %}
   </div>
 </section>

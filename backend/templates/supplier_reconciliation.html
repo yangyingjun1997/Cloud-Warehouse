@@ -2,26 +2,113 @@
 {% block title %}采购与到货汇总 - 售后仓库管理系统{% endblock %}
 {% block crumb %}报表 / 采购与到货汇总{% endblock %}
 {% block content %}
+{% comment %}
+采购与到货汇总（2026-12-04 第 5 项重写）
+
+用户：
+  「现在你创建了两个，就是汇总一个容器+两个明细容器，
+   那如果10个汇总呢？1+10？你这设计不合理，
+   这个功能你如果觉得有必要，我认为改成和成品设备一样的样式比较好」
+
+原来：1 个汇总 panel + N 个供应商明细 panel = 1+N 容器，随供应商数量膨胀。
+现在：单一汇总表格，每家供应商一行，明细用 details 行内展开。
+
+视图字段（apps/common/views/legacy.py: supplier_reconciliation）：
+  row.supplier         供应商
+  row.order_count      订单数
+  row.ordered_amount   采购金额
+  row.received_amount  到货金额
+  row.lines[]          明细 {order_no, order_date, name, unit_cost, unit, ordered_quantity, received_quantity, ...}
+{% endcomment %}
 <div class="page-list">
 
-<div class="page-heading"><div><h1>供应商采购与到货汇总</h1><p class="page-copy">按下单或到货日期统计采购到货情况。</p></div>
-    <div class="page-actions"><a class="button button-secondary" href="{% url 'supplier_reconciliation_export' %}?supplier={{ selected_supplier|urlencode }}&start_date={{ start_date }}&end_date={{ end_date }}&date_basis={{ date_basis }}">导出明细 CSV</a>{# 2026-12-02：删除「价格历史」跳转按钮，tab 栏已有入口。 #}{# 2026-12-02：删除「返回报表」，tab 栏已有入口。 #}</div>
+  <div class="page-heading">
+    <div>
+      <h1>供应商采购与到货汇总</h1>
+      <p class="page-copy">按下单或到货日期统计采购到货情况。</p>
+    </div>
+    <div class="page-actions">
+      <a class="button button-secondary" href="{% url 'supplier_reconciliation_export' %}?supplier={{ selected_supplier|urlencode }}&date_basis={{ date_basis }}&start_date={{ start_date }}&end_date={{ end_date }}">导出 CSV</a>
+    </div>
   </div>
-<form method="get" class="management-bar mt-14">
-  <select name="supplier" class="management-bar-select" aria-label="供应商">
-    <option value="">全部供应商</option>
-    {% for supplier in suppliers %}<option value="{{ supplier }}" {% if supplier == selected_supplier %}selected{% endif %}>{{ supplier }}</option>{% endfor %}
-  </select>
-  <select name="date_basis" class="management-bar-select" aria-label="统计日期口径">
-    {% for value,label in date_basis_choices %}<option value="{{ value }}" {% if value == date_basis %}selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select>
-  <input type="date" name="start_date" value="{{ start_date }}" aria-label="开始日期" class="management-bar-select">
-  <input type="date" name="end_date" value="{{ end_date }}" aria-label="结束日期" class="management-bar-select">
-  <button class="button button-primary" type="submit">查询</button>
-  {% if selected_supplier or start_date or end_date %}<a class="button button-secondary" href="?">重置</a>{% endif %}
-</form>
-<section class="panel mt-14"><div class="panel-head"><h2>采购与到货汇总</h2><span>{{ rows|length }} 家供应商 · 按{% if date_basis == 'receipt' %}到货日期{% else %}下单日期{% endif %}</span></div><div class="table-scroll"><table class="data-table"><thead><tr><th>供应商</th><th>订单数</th><th>订购总量</th><th>统计期间到货量</th><th>订购金额（元）</th><th>统计期间到货金额（元）</th></tr></thead><tbody>{% for row in rows %}<tr><td><strong>{{ row.supplier }}</strong></td><td>{{ row.order_count }}</td><td>{{ row.ordered_qty }}</td><td>{{ row.received_qty }}</td><td>{{ row.ordered_amount|floatformat:2 }}</td><td>{{ row.received_amount|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="6"><div class="empty-state">所选期间内暂无采购记录。</div></td></tr>{% endfor %}</tbody></table></div></section>
-{% for row in rows %}<section class="panel mt-14"><div class="panel-head"><h2>{{ row.supplier }} · 明细</h2><span>{{ row.lines|length }} 行</span></div><div class="table-scroll"><table class="data-table"><thead><tr><th>采购订单</th><th>下单日期</th><th>统计到货日期</th><th>物品</th><th>单价（元）</th><th>订购数量</th><th>统计期间到货量</th><th>订购金额（元）</th><th>统计期间到货金额（元）</th></tr></thead><tbody>{% for line in row.lines %}<tr><td class="code">{{ line.order_no }}</td><td>{{ line.order_date|date:'Y-m-d' }}</td><td>{% for value in line.report_dates %}{{ value|date:'Y-m-d' }}{% if not forloop.last %}、{% endif %}{% empty %}-{% endfor %}</td><td>{{ line.name }}</td><td>{% if line.unit_cost is not None %}{{ line.unit_cost|floatformat:2 }}{% else %}-{% endif %}</td><td>{{ line.ordered_quantity }} {{ line.unit }}</td><td>{{ line.received_quantity }} {{ line.unit }}</td><td>{% if line.ordered_amount is not None %}{{ line.ordered_amount|floatformat:2 }}{% else %}-{% endif %}</td><td>{% if line.received_amount is not None %}{{ line.received_amount|floatformat:2 }}{% else %}-{% endif %}</td></tr>{% endfor %}</tbody></table></div></section>{% endfor %}
+
+  <form method="get" class="management-bar mt-14">
+    <select name="supplier" class="management-bar-select" aria-label="供应商">
+      <option value="">全部供应商</option>
+      {% for supplier in suppliers %}<option value="{{ supplier }}" {% if supplier == selected_supplier %}selected{% endif %}>{{ supplier }}</option>{% endfor %}
+    </select>
+    <select name="date_basis" class="management-bar-select" aria-label="统计日期口径">
+      {% for value,label in date_basis_choices %}<option value="{{ value }}" {% if value == date_basis %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <input type="date" name="start_date" value="{{ start_date }}" aria-label="开始日期" class="management-bar-select">
+    <input type="date" name="end_date" value="{{ end_date }}" aria-label="结束日期" class="management-bar-select">
+    <button class="button button-primary" type="submit">查询</button>
+    {% if selected_supplier or start_date or end_date %}<a class="button button-secondary" href="?">重置</a>{% endif %}
+  </form>
+
+  <section class="panel table-panel mt-14 recon-summary-panel">
+    <div class="panel-head">
+      <h2>采购与到货汇总</h2>
+      <span>{{ rows|length }} 家供应商 · 按{% if date_basis == 'receipt' %}到货日期{% else %}下单日期{% endif %}统计</span>
+    </div>
+    <div class="table-scroll">
+      <table class="data-table recon-summary-table">
+        <thead>
+          <tr>
+            <th>供应商</th>
+            <th class="num">订单数</th>
+            <th class="num">采购金额</th>
+            <th class="num">到货金额</th>
+            <th class="num">到货率</th>
+            <th class="cell-action">明细</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td>{{ row.supplier }}</td>
+            <td class="num">{{ row.order_count }}</td>
+            <td class="num">{{ row.ordered_amount|floatformat:2 }}</td>
+            <td class="num">{{ row.received_amount|floatformat:2 }}</td>
+            <td class="num">
+              {% if row.ordered_amount > 0 %}{% widthratio row.received_amount row.ordered_amount 100 %}%{% else %}—{% endif %}
+            </td>
+            <td class="cell-action">
+              <details class="recon-details">
+                <summary class="text-action">明细 {{ row.lines|length }}</summary>
+                <div class="recon-pop">
+                  <table class="mini-table">
+                    <thead>
+                      <tr><th>订单号</th><th>下单日期</th><th>物品</th><th>订购</th><th>到货</th><th>单价</th></tr>
+                    </thead>
+                    <tbody>
+                      {% for line in row.lines %}
+                      <tr>
+                        <td class="code">{{ line.order_no }}</td>
+                        <td>{{ line.order_date|date:'Y-m-d' }}</td>
+                        <td>{{ line.name }}</td>
+                        <td>{{ line.ordered_quantity }} {{ line.unit }}</td>
+                        <td>{{ line.received_quantity }} {{ line.unit }}</td>
+                        <td>{{ line.unit_cost|floatformat:2 }}</td>
+                      </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6">
+              <div class="empty-state">当前筛选条件下没有采购与到货记录。</div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
 
 </div>{# /.page-list #}
 {% endblock %}

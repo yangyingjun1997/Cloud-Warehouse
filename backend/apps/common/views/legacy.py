@@ -271,6 +271,7 @@ from apps.workflow.models import (
     PurchaseRequest,
     PurchaseOrder,
     PurchaseOrderLine,
+    PurchaseReceipt,
     PurchaseReceiptLine,
     ReturnReminderLog,
     StockItemLoan,
@@ -2547,6 +2548,16 @@ def replenishment_suggestions(request):
 
 @role_required(can_manage_inventory, message='当前账号没有采购草稿查看权限，如需开通请联系系统管理员。')
 def purchase_draft_list(request):
+    """采购管理（2026-12-04 合并草稿/订单/到货）。
+
+    用户洞察（与审批页同理）：
+      草稿 → 订单 → 到货 是同一业务链的三个阶段，
+      拆成三个页面会让用户来回切换找同一份采购。
+
+    结构：一个页面 + 3 个 Tab（草稿 / 订单 / 到货），状态标签区分。
+
+    保留 purchase_order_list / 采购到货 路由，redirect 到此页对应 Tab，兼容旧链接。
+    """
     if request.method == 'POST' and request.POST.get('action') == 'submit_purchase':
         purchase_request = get_object_or_404(PurchaseRequest, pk=request.POST.get('purchase_id'))
         try:
@@ -2556,11 +2567,46 @@ def purchase_draft_list(request):
         else:
             messages.success(request, f'采购申请 {purchase_request.purchase_no} 已提交审批。')
         return redirect('purchase_draft_list')
-    drafts = PurchaseRequest.objects.select_related(
+
+    # ── 草稿/申请 ──
+    drafts = list(PurchaseRequest.objects.select_related(
         'applicant', 'designated_approver', 'approved_by',
-    ).prefetch_related('lines').exclude(status=PurchaseRequest.Status.ARCHIVED)
+    ).prefetch_related('lines').exclude(status=PurchaseRequest.Status.ARCHIVED))
+
+    # ── 订单 ──
+    orders = list(PurchaseOrder.objects.select_related(
+        'purchase_request', 'created_by', 'purchase_request__applicant',
+    ).prefetch_related('lines').order_by('-order_date', '-created_at'))
+
+    # ── 到货记录 ──
+    receipts = list(PurchaseReceipt.objects.select_related(
+        'order', 'received_by', 'order__purchase_request',
+    ).order_by('-received_date', '-created_at'))
+
+    # ── Tab 与计数 ──
+    TABS = [
+        ('draft', '采购申请'),
+        ('order', '采购订单'),
+        ('receipt', '到货记录'),
+    ]
+    counts = {
+        'draft': len(drafts),
+        'order': len(orders),
+        'receipt': len(receipts),
+        'all': len(drafts) + len(orders) + len(receipts),
+    }
+    selected_tab = request.GET.get('tab', 'draft')
+    if selected_tab not in ('draft', 'order', 'receipt'):
+        selected_tab = 'draft'
+
     return render(request, 'purchase_draft_list.html', {
         'purchase_drafts': drafts,
+        'purchase_orders': orders,
+        'purchase_receipts': receipts,
+        'tabs': TABS,
+        'tab_counts': counts,
+        'selected_tab': selected_tab,
+        'user_can_manage_inventory': can_manage_inventory(request.user),
         'user_can_use_admin': is_system_administrator(request.user),
         'user_is_operator': True,
         'user_is_system_admin': is_system_administrator(request.user),
@@ -2622,18 +2668,12 @@ def purchase_draft_detail(request, purchase_id):
 
 @role_required(lambda user: can_manage_inventory(user) or can_execute_inventory(user), message='当前账号没有采购订单权限，如需开通请联系系统管理员。')
 def purchase_order_list(request):
-    orders = PurchaseOrder.objects.select_related(
-        'purchase_request', 'created_by', 'purchase_request__applicant',
-    ).prefetch_related('lines').order_by('-order_date', '-created_at')
-    return render(request, 'purchase_order_list.html', {
-        'purchase_orders': orders,
-        'user_can_manage_inventory': can_manage_inventory(request.user),
-        'user_can_execute_inventory': can_execute_inventory(request.user),
-        'user_can_use_admin': is_system_administrator(request.user),
-        'user_is_operator': True,
-        'user_is_system_admin': is_system_administrator(request.user),
-        'user_role_label': _user_role_label(request.user, True, is_system_administrator(request.user)),
-    })
+    """采购订单（2026-12-04 合并后重定向）。
+
+    保留此路由以兼容旧链接和书签，
+    实际内容已合并到「采购管理」页的「采购订单」Tab。
+    """
+    return redirect('/warehouse/purchase-drafts/?tab=order')
 
 
 @role_required(lambda user: can_manage_inventory(user) or can_execute_inventory(user), message='当前账号没有采购订单权限，如需开通请联系系统管理员。')

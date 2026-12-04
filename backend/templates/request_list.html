@@ -135,6 +135,15 @@
                 <button class="text-action" type="submit"
                         data-confirm="确认从列表中隐藏这条申请吗？">隐藏</button>
               </form>
+            {% elif workflow_request.status == 'done' and workflow_request.request_type == 'borrow' %}
+              {% comment %}
+                问题 1（2026-12-04）：我的申请 vs 我的借用
+                  「我的申请」= 流程视角（这条借用单到哪一步了）
+                  「我的借用」= 实物视角（我手上有什么、什么时候该还）
+                两者不算重复，但用户从「我的申请」看到借出完成后，
+                需要有入口去「我的借用」看归还日期 → 加跳转链接。
+              {% endcomment %}
+              <a class="text-action" href="{% url 'my_loans' %}" data-href="">去归还</a>
             {% else %}
               <span class="text-muted">—</span>
             {% endif %}

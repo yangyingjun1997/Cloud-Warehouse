@@ -40,7 +40,7 @@
     <a class="approval-status-btn {% if selected_status == value %}is-active{% endif %}"
        href="?status={{ value }}{% if query %}&q={{ query }}{% endif %}{% if selected_request_type %}&request_type={{ selected_request_type }}{% endif %}{% if selected_warehouse %}&warehouse={{ selected_warehouse }}{% endif %}">
       {{ label }}
-      <span class="approval-status-count">{{ status_counts|default_if_none:'' }}{% if value == 'all' %}{{ status_counts.all }}{% elif value == 'pending' %}{{ status_counts.pending }}{% elif value == 'waiting_warehouse' %}{{ status_counts.waiting_warehouse }}{% else %}{{ status_counts.done }}{% endif %}</span>
+      <span class="approval-status-count">{% if value == 'all' %}{{ status_counts.all }}{% elif value == 'pending' %}{{ status_counts.pending }}{% elif value == 'waiting_warehouse' %}{{ status_counts.waiting_warehouse }}{% else %}{{ status_counts.done }}{% endif %}</span>
     </a>
     {% endfor %}
   </nav>

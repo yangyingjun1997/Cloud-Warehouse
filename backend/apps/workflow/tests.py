@@ -961,7 +961,15 @@ class PurchaseOrderWorkflowTests(TestCase):
         request_obj = self._approved_request(source='stock', quantity=1)
         order = create_purchase_order(request_obj, self.manager)
         self.client.force_login(self.manager)
-        self.assertEqual(self.client.get('/warehouse/purchase-orders/').status_code, 200)
+        # 2026-12-04：采购订单列表已合并进「采购管理」页的 tab=order。
+        # 旧路由 /warehouse/purchase-orders/ 保留为 302 重定向以兼容书签。
+        response = self.client.get('/warehouse/purchase-orders/')
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('tab=order', response['Location'])
+        # 合并后的实际页面可用
+        merged = self.client.get('/warehouse/purchase-drafts/?tab=order')
+        self.assertEqual(merged.status_code, 200)
+        self.assertContains(merged, order.order_no)
         response = self.client.get(f'/warehouse/purchase-orders/{order.id}/')
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, order.order_no)
