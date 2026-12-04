@@ -44,33 +44,50 @@
 
 {# ── 筛选栏 ── #}
 <section class="panel management-filter filter-compact mt-14">
-  <section class="filter-bar filter-collapsible" data-filter-bar>
-    <div class="filter-toggle-row">
-      <button type="button" class="filter-toggle" data-filter-toggle
-              aria-expanded="false" aria-controls="filter-body-request_list">
-        筛选<span class="filter-badge" data-filter-badge hidden></span>
-      </button>
+  <form method="get" class="filter-unified mt-14">
+  {% if show_all_requests %}<input type="hidden" name="scope" value="all">{% endif %}
+  <input class="filter-unified-search" name="q" value="{{ query }}"
+         placeholder="单号、物品、项目、工单或使用人" aria-label="关键词">
+  <button class="button button-primary" type="submit">搜索</button>
+  <a class="button filter-clear" href="?{% if show_all_requests %}scope=all{% endif %}" title="清空筛选">清空</a>
+  <details class="filter-advanced">
+    <summary>高级筛选{% if selected_request_type or selected_status or selected_warehouse or application_start or application_end %}<span class="filter-badge">1</span>{% endif %}</summary>
+    <div class="filter-unified-body">
+      <div class="filter-field">
+        <label for="f-type">申请类型</label>
+        <select id="f-type" name="request_type">
+          <option value="">全部类型</option>
+          {% for value,label in request_types %}<option value="{{ value }}" {% if selected_request_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="f-status">申请状态</label>
+        <select id="f-status" name="status">
+          <option value="">全部状态</option>
+          {% for value,label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="f-warehouse">目标仓库</label>
+        <select id="f-warehouse" name="warehouse">
+          <option value="">全部仓库</option>
+          {% for warehouse in warehouses %}<option value="{{ warehouse.id }}" {% if selected_warehouse == warehouse.id|stringformat:'s' %}selected{% endif %}>{{ warehouse.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="f-astart">申请日期起</label>
+        <input id="f-astart" name="application_start" type="date" value="{{ application_start }}">
+      </div>
+      <div class="filter-field">
+        <label for="f-aend">申请日期止</label>
+        <input id="f-aend" name="application_end" type="date" value="{{ application_end }}">
+      </div>
+      <div class="filter-unified-actions">
+        <button class="button button-primary" type="submit">应用筛选</button>
+      </div>
     </div>
-    <div class="filter-body" id="filter-body-request_list" data-filter-body hidden>
-      <form method="get" class="management-filter-form">
-        {% if show_all_requests %}<input type="hidden" name="scope" value="all">{% endif %}
-        <div class="form-field"><label for="request-query">关键词</label><input id="request-query" name="q" value="{{ query }}" placeholder="单号、物品、项目、工单或使用人"></div>
-        <div class="form-field"><label for="request-type">申请类型</label><select id="request-type" name="request_type"><option value="">全部类型</option>{% for value,label in request_types %}<option value="{{ value }}" {% if selected_request_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-        <div class="form-field"><label for="request-status">申请状态</label><select id="request-status" name="status"><option value="">全部状态</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-        <div class="form-field"><label for="request-warehouse">目标仓库</label><select id="request-warehouse" name="warehouse"><option value="">全部仓库</option>{% for warehouse in warehouses %}<option value="{{ warehouse.id }}" {% if selected_warehouse == warehouse.id|stringformat:'s' %}selected{% endif %}>{{ warehouse.name }}</option>{% endfor %}</select></div>
-        <div class="form-field"><label for="application-start">申请日期起</label><input id="application-start" name="application_start" type="date" value="{{ application_start }}"></div>
-        <div class="form-field"><label for="application-end">申请日期止</label><input id="application-end" name="application_end" type="date" value="{{ application_end }}"></div>
-        <div class="form-field"><label for="return-start">归还日期起</label><input id="return-start" name="return_start" type="date" value="{{ return_start }}"></div>
-        <div class="form-field"><label for="return-end">归还日期止</label><input id="return-end" name="return_end" type="date" value="{{ return_end }}"></div>
-        <div class="form-field"><label for="project-code">项目编号</label><input id="project-code" name="project_code" value="{{ project_code }}"></div>
-        <div class="form-field"><label for="work-order-no">工单编号</label><input id="work-order-no" name="work_order_no" value="{{ work_order_no }}"></div>
-        <div class="form-actions">
-          <a class="button button-secondary" href="{% url 'request_list' %}{% if show_all_requests %}?scope=all{% endif %}">重置</a>
-          <button class="button button-secondary" type="submit">筛选</button>
-        </div>
-      </form>
-    </div>
-  </section>
+  </details>
+</form>
 </section>
 
 {# ── 申请列表（表格）── #}

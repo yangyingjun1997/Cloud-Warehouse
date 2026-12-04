@@ -29,15 +29,30 @@
 </div>
 
 {# ── 筛选栏 ── #}
-<form method="get" class="management-bar mt-14">
-  <input class="management-search" name="q" value="{{ query }}"
+{% comment %}
+  筛选栏（2026-12-04 统一结构）
+  搜索框 + 搜索 + 清空 + 高级筛选
+{% endcomment %}
+<form method="get" class="filter-unified mt-14">
+  <input class="filter-unified-search" name="q" value="{{ query }}"
          placeholder="检索：登记账号、出入库单号或冲突原因" aria-label="检索">
-  <select name="status" class="management-bar-select" aria-label="状态">
-    <option value="">全部状态</option>
-    {% for value, label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select>
-  <button class="button button-primary" type="submit">筛选</button>
-  {% if query or selected_status %}<a class="button button-secondary" href="?" title="清空筛选">重置</a>{% endif %}
+  <button class="button button-primary" type="submit">搜索</button>
+  <a class="button filter-clear" href="?" title="清空筛选">清空</a>
+  <details class="filter-advanced">
+    <summary>高级筛选{% if selected_status %}<span class="filter-badge">1</span>{% endif %}</summary>
+    <div class="filter-unified-body">
+      <div class="filter-field">
+        <label for="filter-status">状态</label>
+        <select id="filter-status" name="status">
+          <option value="">全部状态</option>
+          {% for value, label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-unified-actions">
+        <button class="button button-primary" type="submit">应用筛选</button>
+      </div>
+    </div>
+  </details>
 </form>
 
 {# ── 本机待同步（JS 渲染，保持原结构）── #}

@@ -36,24 +36,38 @@
   </div>
 
   {# ── 顶部筛选栏（保持原样）── #}
-  <form method="get" class="management-bar mt-14">
-    <input class="management-search" name="q" value="{{ query }}"
-           placeholder="搜索单号、申请人、物品" aria-label="搜索">
-    <select name="request_type" class="management-bar-select" aria-label="申请类型">
-      <option value="">全部类型</option>
-      {% for value, label in request_types %}
-      <option value="{{ value }}" {% if selected_request_type == value %}selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
-    <select name="warehouse" class="management-bar-select" aria-label="仓库">
-      <option value="">全部仓库</option>
-      {% for wh in warehouses %}
-      <option value="{{ wh.id }}" {% if selected_warehouse == wh.id|stringformat:'s' %}selected{% endif %}>{{ wh.name }}</option>
-      {% endfor %}
-    </select>
-    <button class="button button-primary" type="submit">筛选</button>
-    <a class="button button-secondary" href="?">重置</a>
-  </form>
+  {% comment %}
+  筛选栏（2026-12-04 统一结构）
+  搜索框 + 搜索 + 清空 + 高级筛选（类型/仓库）
+{% endcomment %}
+<form method="get" class="filter-unified mt-14">
+  <input class="filter-unified-search" name="q" value="{{ query }}"
+         placeholder="搜索单号、申请人、物品" aria-label="搜索">
+  <button class="button button-primary" type="submit">搜索</button>
+  <a class="button filter-clear" href="?" title="清空筛选">清空</a>
+  <details class="filter-advanced">
+    <summary>高级筛选{% if selected_request_type or selected_warehouse %}<span class="filter-badge">1</span>{% endif %}</summary>
+    <div class="filter-unified-body">
+      <div class="filter-field">
+        <label for="filter-type">申请类型</label>
+        <select id="filter-type" name="request_type">
+          <option value="">全部类型</option>
+          {% for value, label in request_types %}<option value="{{ value }}" {% if selected_request_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="filter-warehouse">仓库</label>
+        <select id="filter-warehouse" name="warehouse">
+          <option value="">全部仓库</option>
+          {% for wh in warehouses %}<option value="{{ wh.id }}" {% if selected_warehouse == wh.id|stringformat:'s' %}selected{% endif %}>{{ wh.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-unified-actions">
+        <button class="button button-primary" type="submit">应用筛选</button>
+      </div>
+    </div>
+  </details>
+</form>
 
   {# ── 一个表格，全部记录 ── #}
   <section class="panel table-panel mt-14 approval-table-panel">

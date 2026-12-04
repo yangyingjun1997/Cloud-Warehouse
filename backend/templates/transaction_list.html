@@ -7,7 +7,46 @@
 <div class="page-list">
 
   <div class="page-heading"><div><h1>出入库记录</h1><p class="page-copy">查看已执行的出入库单与动作明细。</p></div><div class="page-actions"><a class="button button-secondary" href="{% url 'transaction_export' %}?{{ request.GET.urlencode }}">导出当前筛选 CSV</a></div></div>
-  <section class="panel management-filter"><section class="filter-bar filter-collapsible" data-filter-bar><div class="filter-toggle-row"><button type="button" class="filter-toggle" data-filter-toggle aria-expanded="false" aria-controls="filter-body-transaction_list">筛选<span class="filter-badge" data-filter-badge hidden></span></button></div><div class="filter-body" id="filter-body-transaction_list" data-filter-body hidden><form method="get" class="management-filter-form"><div class="form-field"><label for="transaction-query">关键词</label><input id="transaction-query" name="q" value="{{ query }}" placeholder="出入库单号、申请单号、物品、项目或执行人"></div><div class="form-field"><label for="transaction-action">处理类型</label><select id="transaction-action" name="action"><option value="">全部类型</option>{% for value,label in action_choices %}<option value="{{ value }}" {% if selected_action == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div><div class="form-field"><label for="transaction-warehouse">仓库</label><select id="transaction-warehouse" name="warehouse"><option value="">全部仓库</option>{% for warehouse in warehouses %}<option value="{{ warehouse.id }}" {% if selected_warehouse == warehouse.id|stringformat:'s' %}selected{% endif %}>{{ warehouse.name }}</option>{% endfor %}</select></div><div class="form-field"><label for="transaction-start">出入库日期起</label><input id="transaction-start" name="transaction_start" type="date" value="{{ transaction_start }}"></div><div class="form-field"><label for="transaction-end">出入库日期止</label><input id="transaction-end" name="transaction_end" type="date" value="{{ transaction_end }}"></div><div class="form-field"><label for="transaction-project">项目编号</label><input id="transaction-project" name="project_code" value="{{ project_code }}"></div><div class="form-field"><label for="transaction-work-order">工单编号</label><input id="transaction-work-order" name="work_order_no" value="{{ work_order_no }}"></div><div class="form-field"><label for="transaction-page-size">每页条数</label><select id="transaction-page-size" name="page_size"><option value="50" {% if page_size == 50 %}selected{% endif %}>50</option><option value="100" {% if page_size == 100 %}selected{% endif %}>100</option><option value="200" {% if page_size == 200 %}selected{% endif %}>200</option></select></div><div class="filter-actions"><a class="button button-secondary filter-reset" href="?" title="清空全部筛选条件">重置</a><button class="button button-secondary" type="submit">筛选</button></div></form></div></section></section>
+  <section class="panel management-filter"><form method="get" class="filter-unified mt-14">
+  <input class="filter-unified-search" name="q" value="{{ query }}"
+         placeholder="出入库单号、申请单号、物品、项目或执行人" aria-label="关键词">
+  <button class="button button-primary" type="submit">搜索</button>
+  <a class="button filter-clear" href="?" title="清空筛选">清空</a>
+  <details class="filter-advanced">
+    <summary>高级筛选{% if selected_action or selected_warehouse or transaction_start or transaction_end or project_code %}<span class="filter-badge">1</span>{% endif %}</summary>
+    <div class="filter-unified-body">
+      <div class="filter-field">
+        <label for="f-action">处理类型</label>
+        <select id="f-action" name="action">
+          <option value="">全部类型</option>
+          {% for value,label in action_choices %}<option value="{{ value }}" {% if selected_action == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="f-warehouse">仓库</label>
+        <select id="f-warehouse" name="warehouse">
+          <option value="">全部仓库</option>
+          {% for warehouse in warehouses %}<option value="{{ warehouse.id }}" {% if selected_warehouse == warehouse.id|stringformat:'s' %}selected{% endif %}>{{ warehouse.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="f-start">出入库日期起</label>
+        <input id="f-start" name="transaction_start" type="date" value="{{ transaction_start }}">
+      </div>
+      <div class="filter-field">
+        <label for="f-end">出入库日期止</label>
+        <input id="f-end" name="transaction_end" type="date" value="{{ transaction_end }}">
+      </div>
+      <div class="filter-field">
+        <label for="f-project">项目编号</label>
+        <input id="f-project" name="project_code" value="{{ project_code }}">
+      </div>
+      <div class="filter-unified-actions">
+        <button class="button button-primary" type="submit">应用筛选</button>
+      </div>
+    </div>
+  </details>
+</form></section>
   <section class="panel mt-14 table-panel"><div class="panel-head"><h2>库存动作台账</h2><span>共 {{ transaction_count }} 条</span></div><div class="table-scroll"><table class="data-table transaction-table"><thead><tr><th>出入库单号</th><th>申请单</th><th>日期</th><th>类型</th><th>物品</th><th>仓库</th><th>接收人</th><th>项目/工单</th><th>执行人</th></tr></thead><tbody>{% for item in transactions %}<tr><td class="code">{{ item.request.inventory_no|default:'-' }}<div class="cell-sub">{{ item.created_at|date:'m-d H:i' }}</div></td><td><a class="code" href="{% url 'workflow_detail' item.request.id %}">{{ item.request.request_no }}</a></td><td>{{ item.business_date|date:'Y-m-d' }}<div class="cell-sub">申请 {{ item.request.application_date|date:'m-d' }}</div></td><td>{{ item.get_action_display }}</td><td>{% if item.asset %}{{ item.asset.name }}<div class="cell-sub">{{ item.asset.asset_code }}</div>{% elif item.stock_item %}{{ item.stock_item.name }}<div class="cell-sub">{{ item.stock_item.code }}</div>{% else %}<span class="text-muted">—</span>{% endif %}</td><td>{% if item.source_warehouse %}{{ item.source_warehouse.name }}{% elif item.target_warehouse %}{{ item.target_warehouse.name }}{% else %}-{% endif %}</td><td>{{ item.holder_name|default:'-' }}</td><td>{{ item.project_code|default:'-' }}{% if item.work_order_no %}<div class="cell-sub">{{ item.work_order_no }}</div>{% endif %}</td><td>{{ item.actor|person_label|default:'-' }}</td></tr>{% empty %}<tr><td colspan="9"><div class="empty-state">没有匹配的出入库记录</div></td></tr>{% endfor %}</tbody></table></div>{% if transactions.paginator.num_pages > 1 %}<div class="form-actions"><a class="button button-secondary" {% if transactions.has_previous %}href="?{{ request.GET.urlencode }}&page={{ transactions.previous_page_number }}"{% else %}aria-disabled="true"{% endif %}>上一页</a><span>第 {{ transactions.number }} / {{ transactions.paginator.num_pages }} 页</span><a class="button button-secondary" {% if transactions.has_next %}href="?{{ request.GET.urlencode }}&page={{ transactions.next_page_number }}"{% else %}aria-disabled="true"{% endif %}>下一页</a></div>{% endif %}</section>
 
 </div>{# /.page-list #}

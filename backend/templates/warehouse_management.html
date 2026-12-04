@@ -52,35 +52,33 @@
   </div>
 
   {# ── 搜索栏：常驻一行 ── #}
-  <form method="get" class="management-bar mt-14">
+  <form method="get" class="filter-unified mt-14">
     <input type="hidden" name="tab" value="{{ active_tab }}">
     <input type="hidden" name="view" value="{{ asset_view }}">
     <input type="hidden" name="page_size" value="{{ page_size }}">
-    <input id="management-query" name="q" class="management-search"
+    <input id="management-query" name="q" class="filter-unified-search"
            value="{{ query }}"
            placeholder="搜索编码、SN、名称或位置；支持扫码枪"
            aria-label="搜索">
     <button class="button button-primary" type="submit">搜索</button>
-    {% if has_active_filters %}
-    <a class="button button-secondary" href="?{{ asset_reset_filter_query }}">重置</a>
-    {% endif %}
+    <a class="button filter-clear" href="?{{ asset_reset_filter_query }}" title="清空全部筛选条件">清空</a>
     {% comment %}
       2026-12-03：删除搜索栏的「打印选中标签」「导出 CSV」。
       用户反馈：勾选资产后底部已浮出批量操作条，
       搜索栏里的两个按钮重复了，视觉冗余。
     {% endcomment %}
-    <details class="management-advanced">
+    <details class="filter-advanced">
       <summary>高级筛选{% if advanced_count %}<span class="filter-badge">{{ advanced_count }}</span>{% endif %}</summary>
-      <div class="management-advanced-body">
-        <p class="text-muted text-12 mb-10">以下条件与上方搜索同时生效。</p>
-        <div class="form-field"><label for="management-status">综合状态</label><select id="management-status" name="status"><option value="">全部状态</option><optgroup label="常用">{% for value, label in status_choice_groups.0 %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% if status_choice_groups.1 %}<optgroup label="更多">{% for value, label in status_choice_groups.1 %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endif %}</select></div>
-        <div class="form-field"><label for="management-location-state">实物位置</label><select id="management-location-state" name="location_state"><option value="">全部</option>{% for value, label in location_choice_groups.0 %}<option value="{{ value }}" {% if selected_location_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}{% if location_choice_groups.1 %}{% for value, label in location_choice_groups.1 %}<option value="{{ value }}" {% if selected_location_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}{% endif %}</select></div>
-        <div class="form-field"><label for="management-availability">可用性</label><select id="management-availability" name="availability_state"><option value="">全部</option>{% for value, label in availability_choice_groups.0 %}<option value="{{ value }}" {% if selected_availability_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-        <div class="form-field"><label for="management-quality">质量状态</label><select id="management-quality" name="quality_state"><option value="">全部</option>{% for value, label in quality_choice_groups.0 %}<option value="{{ value }}" {% if selected_quality_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-        <div class="form-field"><label for="management-disposition">处置状态</label><select id="management-disposition" name="disposition_state"><option value="">全部</option>{% for value, label in disposition_choice_groups.0 %}<option value="{{ value }}" {% if selected_disposition_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-        <div class="form-field"><label for="management-warehouse-filter">仓库</label><select id="management-warehouse-filter" name="warehouse"><option value="">全部仓库</option>{% for warehouse in warehouses %}<option value="{{ warehouse.id }}" {% if selected_warehouse == warehouse.id|stringformat:'s' %}selected{% endif %}>{{ warehouse.name }}</option>{% endfor %}</select></div>
-        <div class="form-field"><label for="management-location-filter">库位</label><select id="management-location-filter" name="location"><option value="">全部库位</option>{% for location in locations %}<option value="{{ location.id }}" {% if selected_location == location.id|stringformat:'s' %}selected{% endif %}>{{ location.warehouse.name }} / {{ location.code }}</option>{% endfor %}</select></div>
-        <div class="form-field"><label for="management-item-type">物品类型</label><select id="management-item-type" name="item_type"><option value="">全部类型</option>{% for item_type in item_types %}<option value="{{ item_type.id }}" {% if selected_item_type == item_type.id|stringformat:'s' %}selected{% endif %}>{{ item_type.name }}</option>{% endfor %}</select></div>
+      <div class="filter-unified-body">
+        <p class="filter-hint text-muted">以下条件与上方搜索同时生效。</p>
+        <div class="filter-field"><label for="management-status">综合状态</label><select id="management-status" name="status"><option value="">全部状态</option><optgroup label="常用">{% for value, label in status_choice_groups.0 %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% if status_choice_groups.1 %}<optgroup label="更多">{% for value, label in status_choice_groups.1 %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endif %}</select></div>
+        <div class="filter-field"><label for="management-location-state">实物位置</label><select id="management-location-state" name="location_state"><option value="">全部</option>{% for value, label in location_choice_groups.0 %}<option value="{{ value }}" {% if selected_location_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}{% if location_choice_groups.1 %}{% for value, label in location_choice_groups.1 %}<option value="{{ value }}" {% if selected_location_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}{% endif %}</select></div>
+        <div class="filter-field"><label for="management-availability">可用性</label><select id="management-availability" name="availability_state"><option value="">全部</option>{% for value, label in availability_choice_groups.0 %}<option value="{{ value }}" {% if selected_availability_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="filter-field"><label for="management-quality">质量状态</label><select id="management-quality" name="quality_state"><option value="">全部</option>{% for value, label in quality_choice_groups.0 %}<option value="{{ value }}" {% if selected_quality_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="filter-field"><label for="management-disposition">处置状态</label><select id="management-disposition" name="disposition_state"><option value="">全部</option>{% for value, label in disposition_choice_groups.0 %}<option value="{{ value }}" {% if selected_disposition_state == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="filter-field"><label for="management-warehouse-filter">仓库</label><select id="management-warehouse-filter" name="warehouse"><option value="">全部仓库</option>{% for warehouse in warehouses %}<option value="{{ warehouse.id }}" {% if selected_warehouse == warehouse.id|stringformat:'s' %}selected{% endif %}>{{ warehouse.name }}</option>{% endfor %}</select></div>
+        <div class="filter-field"><label for="management-location-filter">库位</label><select id="management-location-filter" name="location"><option value="">全部库位</option>{% for location in locations %}<option value="{{ location.id }}" {% if selected_location == location.id|stringformat:'s' %}selected{% endif %}>{{ location.warehouse.name }} / {{ location.code }}</option>{% endfor %}</select></div>
+        <div class="filter-field"><label for="management-item-type">物品类型</label><select id="management-item-type" name="item_type"><option value="">全部类型</option>{% for item_type in item_types %}<option value="{{ item_type.id }}" {% if selected_item_type == item_type.id|stringformat:'s' %}selected{% endif %}>{{ item_type.name }}</option>{% endfor %}</select></div>
         <div class="form-actions"><button class="button button-primary" type="submit">应用筛选</button></div>
       </div>
     </details>

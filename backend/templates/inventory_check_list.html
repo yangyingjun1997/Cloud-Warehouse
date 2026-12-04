@@ -11,13 +11,30 @@
     <div class="page-actions">{% if can_create_check %}<a class="button button-primary" href="{% url 'inventory_check_create' %}">新建盘点任务</a>{% endif %}</div>
   
 </div>
-<form method="get" class="management-bar mt-14">
-  <select name="status" class="management-bar-select" aria-label="任务状态">
-    <option value="">全部状态</option>
-    {% for value,label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select>
+{% comment %}
+  筛选栏（2026-12-04 统一结构）
+  形如：搜索框 + 搜索 + 清空 + 高级筛选
+  本页只有「任务状态」一个条件，收进高级筛选。
+{% endcomment %}
+<form method="get" class="filter-unified mt-14">
+  <details class="filter-advanced">
+    <summary>高级筛选{% if selected_status %}<span class="filter-badge">1</span>{% endif %}</summary>
+    <div class="filter-unified-body">
+      <div class="filter-field">
+        <label for="filter-status">任务状态</label>
+        <select id="filter-status" name="status">
+          <option value="">全部状态</option>
+          {% for value,label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-unified-actions">
+        <button class="button button-primary" type="submit">应用筛选</button>
+      </div>
+    </div>
+  </details>
+  <span class="filter-unified-spacer"></span>
   <button class="button button-primary" type="submit">筛选</button>
-  {% if selected_status %}<a class="button button-secondary" href="?" title="清空筛选">重置</a>{% endif %}
+  <a class="button filter-clear" href="?" title="清空筛选">清空</a>
 </form>
 <section class="panel mt-14 table-panel">
   <div class="panel-head"><h2>任务列表</h2><span>{{ tasks|length }} 项任务</span></div>

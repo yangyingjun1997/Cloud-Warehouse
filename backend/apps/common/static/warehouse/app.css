@@ -5819,3 +5819,326 @@ select.type-scene-native {
     height: 20px;
   }
 }
+
+
+/* ══ 全站表格样式统一（2026-12-04 问题 1）══════════════════════════════
+
+   问题：CSS 中出现 24 种字号，表格规则被覆盖 10+ 次。
+        原因是之前给每个页面单独加 CSS，各自微调表格字号：
+          .alert-grid    11.5px / 表头 10px
+          .loans-grid    11.5px / 表头 10px
+          .price-groups  11.5px / 表头 10px
+          .approval-page 12.5px / 表头 10.5px
+          移动端          12px   / 表头 11.5px
+        导致各页面视觉不一致。
+
+   统一方案：用 CSS 变量定义一套 token，
+            高特异性选择器 + !important 压住所有散落的旧规则。
+            后续新页面只需用 .page-list .data-table，自动继承。
+
+   桌面端：
+     数据      12.5px
+     表头      11px / 700 粗 / 浅底 #eef3f3 / 2px 下边框
+     单元格    8px 10px
+   移动端（<=760px）：
+     数据      12px
+     表头      11.5px
+   ═══════════════════════════════════════════════════════════════════ */
+:root {
+  --table-font-size: 12.5px;
+  --table-header-font-size: 11px;
+  --table-cell-padding: 8px 10px;
+  --table-head-padding: 8px 10px;
+  --table-head-bg: #eef3f3;
+  --table-head-color: #5a6d72;
+  --table-row-border: 1px solid #eef2f2;
+}
+
+/* 表头：统一底色、粗体、小字号 */
+.page-list .data-table thead th,
+.page-list .data-table th {
+  font-size: var(--table-header-font-size) !important;
+  font-weight: 700 !important;
+  color: var(--table-head-color) !important;
+  background: var(--table-head-bg) !important;
+  padding: var(--table-head-padding) !important;
+  border-bottom: 2px solid #d8e3e3 !important;
+  white-space: nowrap;
+}
+
+/* 数据单元格：统一字号、内边距、行分隔 */
+.page-list .data-table tbody td {
+  font-size: var(--table-font-size) !important;
+  padding: var(--table-cell-padding) !important;
+  vertical-align: middle !important;
+  border-bottom: var(--table-row-border) !important;
+}
+
+/* 去掉个别页面自带的表头 sticky 冲突，统一为 sticky */
+@media (min-width: 761px) {
+  .page-list .data-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+}
+
+/* 表格内次级文字保持弱化，但不再各处不同 */
+.page-list .data-table .cell-sub,
+.page-list .data-table .queue-meta {
+  font-size: 10.5px !important;
+  color: var(--muted) !important;
+  line-height: 1.25 !important;
+}
+
+/* 移动端统一 */
+@media (max-width: 760px) {
+  .page-list .data-table thead th,
+  .page-list .data-table th {
+    font-size: 11.5px !important;
+    padding: 7px 8px !important;
+  }
+  .page-list .data-table tbody td {
+    font-size: 12px !important;
+    padding: 7px 8px !important;
+  }
+  .page-list .data-table .cell-sub,
+  .page-list .data-table .queue-meta {
+    font-size: 11px !important;
+  }
+}
+
+
+/* ══ 统一筛选栏（2026-12-04 问题 3）════════════════════════════════════
+
+   用户要求：
+     「我认为资产与耗材的筛选栏容器最好！在检索和高级筛选中间加一个
+       清空按钮就更完美了，其他 tab 的筛选能全部采用这个格式吗？
+       你觉得如何，统一样式统一高度大小」
+
+   目标结构：
+     ┌──────────────────────────────────────────────────────┐
+     │ [🔍 检索关键词______] [搜索] [清空] [高级筛选 ▼]      │
+     └──────────────────────────────────────────────────────┘
+     高级筛选展开：下拉条件 + 应用按钮
+
+   统一尺寸：
+     容器高度   50px（已有 --filter-bar 规则）
+     input     34px
+     button    34px
+     下拉       34px
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 统一筛选栏容器 ── */
+.filter-unified {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+/* 主搜索框：吃掉剩余宽度 */
+.filter-unified > .filter-unified-search {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 11px;
+  font-size: 12.5px;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.filter-unified > .filter-unified-search:focus {
+  outline: none;
+  border-color: var(--teal);
+}
+
+/* 按钮统一 34px */
+.filter-unified > .button {
+  flex: 0 0 auto;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  line-height: 32px;
+  white-space: nowrap;
+}
+
+/* 清空按钮：弱化，始终可见 */
+.filter-unified > .filter-clear {
+  color: var(--muted);
+  background: #fff;
+  border: 1px solid var(--line);
+}
+.filter-unified > .filter-clear:hover {
+  color: var(--ink);
+  border-color: #c2ced1;
+  background: #f6f9f9;
+}
+
+/* 高级筛选下拉 */
+.filter-unified > .filter-advanced {
+  position: relative;
+  flex: 0 0 auto;
+}
+.filter-unified > .filter-advanced > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  white-space: nowrap;
+}
+.filter-unified > .filter-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+.filter-unified > .filter-advanced > summary::after {
+  content: "▾";
+  font-size: 10px;
+}
+.filter-unified > .filter-advanced[open] > summary {
+  color: var(--teal);
+  border-color: var(--teal);
+}
+.filter-unified > .filter-advanced[open] > summary::after {
+  content: "▴";
+}
+
+/* 展开面板 */
+.filter-unified-body {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(170px, 1fr));
+  gap: 10px;
+  width: min(560px, calc(100vw - 40px));
+  padding: 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  box-shadow: 0 10px 30px rgba(20, 40, 45, 0.16);
+}
+.filter-unified-body .filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.filter-unified-body .filter-field > label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.filter-unified-body .filter-field > input,
+.filter-unified-body .filter-field > select {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+/* 应用按钮占满整行 */
+.filter-unified-body .filter-unified-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.filter-unified-body .filter-unified-actions .button {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+/* 高级筛选激活数量徽标 */
+.filter-unified > .filter-advanced > summary .filter-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--teal);
+  border-radius: 8px;
+}
+
+/* 窄屏：允许换行 */
+@media (max-width: 900px) {
+  .filter-unified {
+    flex-wrap: wrap;
+  }
+  .filter-unified > .filter-unified-search {
+    flex: 1 1 100%;
+  }
+  .filter-unified-body {
+    grid-template-columns: 1fr;
+    width: calc(100vw - 40px);
+  }
+}
+
+/* 统一筛选栏：占位撑开，把操作按钮推到右侧 */
+.filter-unified > .filter-unified-spacer {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+
+/* ══ 统一筛选栏高度修复（2026-12-04 问题 3 收尾）══════════════════════
+
+   问题：资产与耗材的 filter-unified 高度只有 35px（应 50px）。
+   根因：旧的 .page-list .management-page > form.management-bar 规则
+        （flex: 0 0 auto; height: auto; padding: 7px 10px）
+        现在也匹配 filter-unified，覆盖了统一规则。
+
+   修复：用 .page-list > .filter-unified 精确指定，并在
+        management-page 内也保持同一高度。
+   ═══════════════════════════════════════════════════════════════════ */
+.page-list > .filter-unified,
+.page-list .management-page > .filter-unified,
+.management-page .filter-unified {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 7px 10px !important;
+  min-height: 50px !important;
+  height: auto !important;
+  flex: 0 0 auto !important;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+/* 子元素统一 34px，不受父级 flex 影响 */
+.management-page .filter-unified > .filter-unified-search,
+.management-page .filter-unified > .button,
+.management-page .filter-unified > .filter-advanced > summary {
+  height: 34px !important;
+  min-height: 34px !important;
+}
