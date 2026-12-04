@@ -11,10 +11,14 @@
     <div class="page-actions">{% if can_create_check %}<a class="button button-primary" href="{% url 'inventory_check_create' %}">新建盘点任务</a>{% endif %}</div>
   
 </div>
-<section class="panel mt-14 management-filter">
-  <section class="filter-bar filter-static" data-filter-bar><div class="filter-toggle-row"><button type="button" class="filter-toggle" data-filter-toggle aria-expanded="false" aria-controls="filter-body-inventory_check_list">筛选<span class="filter-badge" data-filter-badge hidden></span></button></div><div class="filter-body" id="filter-body-inventory_check_list" data-filter-body><form method="get" class="management-filter-form">
-    <div class="form-field"><label for="check-status">任务状态</label><select id="check-status" name="status"><option value="">全部状态</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div><div class="filter-actions"><a class="button button-secondary filter-reset" href="?" title="清空全部筛选条件">重置</a><button class="button button-secondary" type="submit">筛选</button></div></form></div></section>
-</section>
+<form method="get" class="management-bar mt-14">
+  <select name="status" class="management-bar-select" aria-label="任务状态">
+    <option value="">全部状态</option>
+    {% for value,label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <button class="button button-primary" type="submit">筛选</button>
+  {% if selected_status %}<a class="button button-secondary" href="?" title="清空筛选">重置</a>{% endif %}
+</form>
 <section class="panel mt-14 table-panel">
   <div class="panel-head"><h2>任务列表</h2><span>{{ tasks|length }} 项任务</span></div>
   <div class="table-scroll"><table class="data-table"><thead><tr><th>任务编号</th><th>任务名称</th><th>范围</th><th>进度</th><th>状态</th><th>创建人 / 时间</th><th></th></tr></thead><tbody>

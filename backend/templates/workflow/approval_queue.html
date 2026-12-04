@@ -1,4 +1,4 @@
-{% extends "web_base.html" %}
+﻿{% extends "web_base.html" %}
 
 {% load static %}
 {% block title %}我的审批 - 售后仓库管理系统{% endblock %}
@@ -112,7 +112,6 @@
   <div class="page-heading"><div><h1>我的审批</h1><p class="page-copy">仅显示当前账号可处理的审批任务，以及等待仓库执行的申请。</p></div></div>
   <section class="panel management-filter filter-compact"><section class="filter-bar filter-collapsible" data-filter-bar><div class="filter-toggle-row"><button type="button" class="filter-toggle" data-filter-toggle aria-expanded="false" aria-controls="filter-body-workflow-approval_queue">筛选<span class="filter-badge" data-filter-badge hidden></span></button></div><div class="filter-body" id="filter-body-workflow-approval_queue" data-filter-body hidden><form method="get" class="management-filter-form" hx-get="{% url 'approval_queue' %}" hx-target="#approval-results" hx-select="#approval-results" hx-swap="outerHTML" hx-trigger="input changed delay:400ms, change" hx-push-url="true"><div class="form-field"><label for="approval-query">关键词</label><input id="approval-query" name="q" value="{{ query }}" placeholder="单号、物品、项目、工单或使用人"></div><div class="form-field"><label for="approval-type">申请类型</label><select id="approval-type" name="request_type"><option value="">全部类型</option>{% for value,label in request_types %}<option value="{{ value }}" {% if selected_request_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div><div class="form-field"><label for="approval-status">单据状态</label><select id="approval-status" name="status"><option value="">全部状态</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div><div class="form-field"><label for="approval-start">申请日期起</label><input id="approval-start" name="application_start" type="date" value="{{ application_start }}"></div><div class="form-field"><label for="approval-end">申请日期止</label><input id="approval-end" name="application_end" type="date" value="{{ application_end }}"></div><div class="form-field"><label for="approval-return-start">归还日期起</label><input id="approval-return-start" name="return_start" type="date" value="{{ return_start }}"></div><div class="form-field"><label for="approval-return-end">归还日期止</label><input id="approval-return-end" name="return_end" type="date" value="{{ return_end }}"></div><div class="filter-actions"><a class="button button-secondary filter-reset" href="?" title="清空全部筛选条件">重置</a><button class="button button-secondary" type="submit">筛选</button></div></form></div></section></section>
   <div id="approval-results">
-  {% if pending_purchase_requests %}<section class="panel mb-14 approval-purchase-section"><div class="panel-head"><h2>采购申请审批</h2><span>{{ pending_purchase_requests|length }} 项</span></div><div class="task-list">{% for purchase in pending_purchase_requests %}<a class="task-row task-row-rich task-row-compact" href="{% url 'purchase_draft_detail' purchase.id %}"><span><strong>采购申请 · {{ purchase.purchase_no }}</strong><small>创建人：{{ purchase.applicant.username|default:'未指定' }} · 申请日期：{{ purchase.application_date|date:'Y-m-d' }} · 提交时间：{{ purchase.submitted_at|date:'Y-m-d H:i' }}</small><small>物品：{% for line in purchase.lines.all %}{{ line.name_snapshot }} × {{ line.quantity }} {{ line.unit }}{% if not forloop.last %}；{% endif %}{% endfor %}</small><small>采购原因：{{ purchase.reason|default:'未填写' }}</small></span><span class="tag pending">待审批</span></a>{% endfor %}</div></section>{% endif %}
 
   {% comment %}
     审批页 Tab 切换（2026-12-03）
@@ -140,6 +139,13 @@
             aria-controls="approval-panel-done">
       近期已办 <span class="approval-tab-badge">{{ completed_tasks|length }}</span>
     </button>
+    {% if pending_purchase_requests %}
+    <button type="button" class="approval-tab" role="tab"
+            aria-selected="false" data-approval-tab="purchase"
+            aria-controls="approval-panel-purchase">
+      采购审批 <span class="approval-tab-badge">{{ pending_purchase_requests|length }}</span>
+    </button>
+    {% endif %}
   </div>
 
   <div class="workflow-grid mb-14">
@@ -215,6 +221,36 @@
             </a>{% empty %}<div class="empty-state">当前没有待执行申请</div>{% endfor %}</div></section>
   </div>
   <section class="panel table-panel approval-done-section" data-approval-panel="done" id="approval-panel-done" hidden><div class="panel-head"><h2>我的近期已办</h2><span>{{ completed_tasks|length }} 条</span></div><div class="table-scroll"><table class="data-table"><thead><tr><th>申请单号</th><th>申请日期</th><th>处理结果</th><th>处理时间</th></tr></thead><tbody>{% for task in completed_tasks %}<tr><td><a class="code" href="{% url 'workflow_detail' task.request.id %}">{{ task.request.request_no }}</a></td><td>{{ task.request.application_date|date:'Y-m-d' }}</td><td>{{ task.get_status_display }}</td><td>{{ task.acted_at|date:'Y-m-d H:i' }}</td></tr>{% empty %}<tr><td colspan="4"><div class="empty-state">暂无已办记录</div></td></tr>{% endfor %}</tbody></table></div></section>
+
+    {% if pending_purchase_requests %}
+    <section class="panel approval-purchase-section" data-approval-panel="purchase"
+             id="approval-panel-purchase" hidden>
+      <div class="panel-head">
+        <h2>采购申请审批</h2>
+        <span>{{ pending_purchase_requests|length }} 项</span>
+      </div>
+      <div class="task-list">
+        {% for purchase in pending_purchase_requests %}
+        <a class="task-row task-row-rich task-row-compact"
+           href="{% url 'purchase_draft_detail' purchase.id %}">
+          <span>
+            <span class="task-main-line">
+              <strong>采购申请 · {{ purchase.purchase_no }}</strong>
+              <span class="task-meta-inline">{{ purchase.applicant.username|default:'未指定' }} · {{ purchase.application_date|date:'m-d' }}{% if purchase.submitted_at %} · 提交 {{ purchase.submitted_at|date:'m-d H:i' }}{% endif %}</span>
+              <span class="tag pending">待审批</span>
+            </span>
+            <span class="task-sub-line">
+              {% for line in purchase.lines.all %}{{ line.name_snapshot }} ×{{ line.quantity }} {{ line.unit }}{% if not forloop.last %}；{% endif %}{% empty %}无明细{% endfor %}
+              {% if purchase.reason %} · 原因：{{ purchase.reason }}{% endif %}
+            </span>
+          </span>
+        </a>
+        {% empty %}
+        <div class="empty-state">当前没有待审批的采购申请</div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
   </div>
 
   <!-- 批量操作对话框 -->

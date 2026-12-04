@@ -29,23 +29,16 @@
 </div>
 
 {# ── 筛选栏 ── #}
-<section class="panel management-filter mt-14">
-  <section class="filter-bar filter-static" data-filter-bar>
-    <div class="filter-toggle-row">
-      <button type="button" class="filter-toggle" data-filter-toggle
-              aria-expanded="false" aria-controls="filter-body-workflow-offline_operation_list">
-        筛选<span class="filter-badge" data-filter-badge hidden></span>
-      </button>
-    </div>
-    <div class="filter-body" id="filter-body-workflow-offline_operation_list" data-filter-body>
-      <form method="get" class="management-filter-form">
-        <div class="form-field"><label for="offline-query">检索</label><input id="offline-query" name="q" value="{{ query }}" placeholder="登记账号、出入库单号或冲突原因"></div>
-        <div class="form-field"><label for="offline-status-filter">状态</label><select id="offline-status-filter" name="status"><option value="">全部状态</option>{% for value, label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-        <div class="filter-actions"><a class="button button-secondary filter-reset" href="?" title="清空全部筛选条件">重置</a><button class="button button-secondary" type="submit">筛选</button></div>
-      </form>
-    </div>
-  </section>
-</section>
+<form method="get" class="management-bar mt-14">
+  <input class="management-search" name="q" value="{{ query }}"
+         placeholder="检索：登记账号、出入库单号或冲突原因" aria-label="检索">
+  <select name="status" class="management-bar-select" aria-label="状态">
+    <option value="">全部状态</option>
+    {% for value, label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <button class="button button-primary" type="submit">筛选</button>
+  {% if query or selected_status %}<a class="button button-secondary" href="?" title="清空筛选">重置</a>{% endif %}
+</form>
 
 {# ── 本机待同步（JS 渲染，保持原结构）── #}
 <section class="panel mt-14 offline-local-panel">

@@ -3781,12 +3781,25 @@ body.is-navigating::after {
   }
 
   /* 中间层 2：包裹列表的 form（库存中心用 form 做批量选择的容器） */
-  .page-list .management-page > form {
+  /* 注意：management-bar 也是 <form>，必须排除
+     （2026-12-04 修复：之前误伤导致筛选栏被撑到 136px、内部变成纵向排列） */
+  .page-list .management-page > form:not(.management-bar) {
     flex: 1 1 auto;
     min-height: 0;
     display: flex;
     flex-direction: column;
     overflow: hidden;
+  }
+
+  /* 筛选栏显式锁定横向、不参与 flex 增长 */
+  .page-list .management-page > form.management-bar,
+  .management-page .management-bar {
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    min-height: 0;
+    height: auto;
+    overflow: visible;
   }
 
   /* 中间层 3：table-panel */
@@ -4644,3 +4657,42 @@ body.is-navigating::after {
     overflow: hidden;
   }
 }
+
+
+/* ══ 采购审批 Tab 面板（2026-12-04 第 3 批）════════════════════════════
+
+   用户要求：把 Tab 外的「采购申请审批」合并为第 4 个 Tab。
+   它现在和其他面板一样是 data-approval-panel，需要相同的 flex 布局。
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  .approval-page .approval-purchase-section {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 5px 8px;
+  }
+  .approval-page .approval-purchase-section > .panel-head {
+    flex: 0 0 auto;
+    padding: 0 0 2px;
+    margin: 0;
+    min-height: 16px;
+  }
+  .approval-page .approval-purchase-section > .panel-head h2 {
+    font-size: 11.5px;
+    margin: 0;
+  }
+  .approval-page .approval-purchase-section > .panel-head span {
+    font-size: 10px;
+  }
+  .approval-page .approval-purchase-section .task-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-bottom: 2px;
+  }
+}
+
