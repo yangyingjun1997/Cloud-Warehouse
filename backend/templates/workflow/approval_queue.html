@@ -75,7 +75,7 @@
             {% if row.kind == 'purchase' %}
             <tr data-href="{% url 'purchase_draft_detail' row.purchase.id %}">
               <td class="code">{{ row.purchase.purchase_no }}</td>
-              <td>采购申请</td>
+              <td><span class="type-tag type-purchase">采购申请</span></td>
               <td>{{ row.purchase.applicant.username|default:'—' }}</td>
               <td>
                 {% for line in row.purchase.lines.all|slice:':1' %}{{ line.name_snapshot }} ×{{ line.quantity }}{% empty %}—{% endfor %}
@@ -93,7 +93,25 @@
             {% else %}
             <tr data-href="{% url 'workflow_detail' row.request.id %}">
               <td class="code">{{ row.request.request_no }}</td>
-              <td>{{ row.request.get_request_type_display }}</td>
+              <td>
+                {% comment %}
+                  类型用背景色区分（2026-12-04 用户要求）
+                  与资产状态标签同一视觉体系：每种类型一种颜色，
+                  扫一眼就能分辨借用/归还/领用/维修/报损等。
+                {% endcomment %}
+                <span class="type-tag
+                  {% if row.request.request_type == 'borrow' %}type-borrow
+                  {% elif row.request.request_type == 'return' %}type-return
+                  {% elif row.request.request_type == 'issue' %}type-issue
+                  {% elif row.request.request_type == 'transfer' %}type-transfer
+                  {% elif row.request.request_type == 'repair' %}type-repair
+                  {% elif row.request.request_type == 'damage' %}type-damage
+                  {% elif row.request.request_type == 'sale' %}type-sale
+                  {% elif row.request.request_type == 'return_to_vendor' %}type-return-vendor
+                  {% elif row.request.request_type == 'scrap' %}type-scrap
+                  {% elif row.request.request_type == 'purchase_receipt' %}type-purchase-receipt
+                  {% else %}type-other{% endif %}">{{ row.request.get_request_type_display }}</span>
+              </td>
               <td>{{ row.request.applicant.username|default:'—' }}</td>
               <td>
                 {% for line in row.request.lines.all|slice:':1' %}

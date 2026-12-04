@@ -5437,3 +5437,106 @@ body.is-navigating::after {
     margin-top: 1px;
   }
 }
+
+
+/* ══ 审批页类型标签配色（2026-12-04 用户要求）══════════════════════════
+
+   用户：
+     「你将单子的类型和资产的状态类型一样做个明显的文字背景色区分我觉得比较好」
+
+   类型列从纯文字改为带背景色标签，扫一眼即可分辨业务类型。
+   与 .tag（状态标签）同一视觉体系，但颜色语义独立。
+
+   配色按业务语义分组：
+     流转类（借用/归还/领用/调拨）→ 冷色系，深浅区分
+     异常类（维修/报损）        → 暖色系，红色系
+     处置类（出售/退货/报废）    → 灰蓝/灰色系
+     采购                      → 靛蓝
+   ═══════════════════════════════════════════════════════════════════ */
+.approval-page .type-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  border-radius: 4px;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+/* ── 流转类 ── */
+.approval-page .type-borrow {
+  color: #0f5b73;
+  background: #d8eef4;
+  border-color: #b6dde7;
+}
+.approval-page .type-return {
+  color: #14664f;
+  background: #d9f0e6;
+  border-color: #b8e0d1;
+}
+.approval-page .type-issue {
+  color: #96540d;
+  background: #fdeedd;
+  border-color: #f5d8b4;
+}
+.approval-page .type-transfer {
+  color: #5b3a9c;
+  background: #e9e2f8;
+  border-color: #d3c6ee;
+}
+
+/* ── 异常类 ── */
+.approval-page .type-repair {
+  color: #a33a2c;
+  background: #fbe3df;
+  border-color: #f2c5bd;
+}
+.approval-page .type-damage {
+  color: #8a2519;
+  background: #f8d9d4;
+  border-color: #eeb5ab;
+}
+
+/* ── 处置类 ── */
+.approval-page .type-sale {
+  color: #1e4d8c;
+  background: #dfeaf7;
+  border-color: #bfd5ec;
+}
+.approval-page .type-return-vendor {
+  color: #4a5c73;
+  background: #e3e9f0;
+  border-color: #cbd5e1;
+}
+.approval-page .type-scrap {
+  color: #4b5157;
+  background: #e5e8ea;
+  border-color: #cfd4d8;
+}
+
+/* ── 采购 ── */
+.approval-page .type-purchase,
+.approval-page .type-purchase-receipt {
+  color: #3b3a8f;
+  background: #e2e1f7;
+  border-color: #c9c7ee;
+}
+
+/* ── 兜底 ── */
+.approval-page .type-other {
+  color: var(--muted);
+  background: #eef1f2;
+  border-color: #dde2e4;
+}
+
+/* 类型列宽稍微放开，容纳最长「退货给供应商」 */
+@media (min-width: 761px) {
+  .approval-page .approval-unified-table th:nth-child(2),
+  .approval-page .approval-unified-table td:nth-child(2) {
+    width: 110px;
+  }
+}
