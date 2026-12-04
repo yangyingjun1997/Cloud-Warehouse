@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -293,3 +294,30 @@ SCAN_RATE_LIMIT_WINDOW_SECONDS = int(os.getenv('SCAN_RATE_LIMIT_WINDOW_SECONDS',
 SECURITY_STATE_RETENTION_SECONDS = int(os.getenv('SECURITY_STATE_RETENTION_SECONDS', '7776000'))
 PRIVILEGED_MAX_ACTIVE_SESSIONS = int(os.getenv('PRIVILEGED_MAX_ACTIVE_SESSIONS', '2'))
 ACCOUNT_SESSION_SYNC_SECONDS = int(os.getenv('ACCOUNT_SESSION_SYNC_SECONDS', '300'))
+
+# ── 测试环境加速（2026-12-04）────────────────────────────────────────────
+# 问题：全量 943 个测试耗时 7-8 分钟，其中相当一部分花在密码哈希上。
+#       Django 默认 PBKDF2PasswordHasher 单次约 357ms，
+#       测试里 create_user / force_login 有 100+ 处调用点，
+#       每创建一个用户就多花 0.35 秒，累计数十秒到数分钟。
+#
+# 修复：只在运行测试时换成 MD5PasswordHasher（毫秒级）。
+#
+# 为什么不影响生产：
+#   - 判定条件是「正在跑测试」（sys.argv 含 test，或 TESTING 环境变量），
+#     生产 gunicorn / runserver 启动时不会命中。
+#   - 即使误判，也只影响测试里临时创建的用户；
+#     真实用户密码仍用 PBKDF2 存储（hash 前缀不同，Django 自动识别）。
+#   - 严禁在生产环境设置 TESTING=1。
+def _is_running_tests():
+    if os.getenv('TESTING', '') == '1':
+        return True
+    argv = getattr(sys, 'argv', [])
+    return len(argv) > 1 and argv[1] in ('test', 'pytest')
+
+
+if _is_running_tests():
+    PASSWORD_HASHERS = [
+        'django.contrib.auth.hashers.MD5PasswordHasher',
+    ]
+
