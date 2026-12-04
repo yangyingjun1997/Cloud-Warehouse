@@ -295,6 +295,52 @@ SECURITY_STATE_RETENTION_SECONDS = int(os.getenv('SECURITY_STATE_RETENTION_SECON
 PRIVILEGED_MAX_ACTIVE_SESSIONS = int(os.getenv('PRIVILEGED_MAX_ACTIVE_SESSIONS', '2'))
 ACCOUNT_SESSION_SYNC_SECONDS = int(os.getenv('ACCOUNT_SESSION_SYNC_SECONDS', '300'))
 
+# ── 临时目录兜底（2026-12-04）──────────────────────────────────────────
+# 问题：Excel 导出和 V3 模板下载返回 500，错误为
+#   FileNotFoundError: No usable temporary directory found in
+#   ['C:\Users\...\Temp', 'C:\Windows\Temp', ...]
+#
+# 根因不是代码：openpyxl 保存工作簿时需要临时文件，
+# 而 tempfile 模块会在每个候选目录用 os.open(O_CREAT|O_EXCL) 探测，
+# 本机这些系统临时目录被安全策略拦截（errno 13 Permission denied），
+# tempfile 逐个探测全部失败后抛出异常。
+#
+# 影响范围：仅影响需要临时文件的功能（Excel 导出/模板生成）。
+# 生产环境（NUC / 普通 Windows/Linux）临时目录正常，不受影响。
+#
+# 修复：启动时探测系统临时目录是否真正可用（能 os.open 创建文件），
+# 不可用则回退到项目内的 runtime-data/tmp，并同步 os.environ，
+# 让 tempfile 和 openpyxl 都能拿到可用目录。
+def _ensure_usable_tempdir():
+    import tempfile
+
+    candidates = []
+    system_temp = os.getenv('TEMP') or os.getenv('TMP')
+    if system_temp:
+        candidates.append(system_temp)
+    candidates.append(os.path.join(str(BASE_DIR), '..', 'runtime-data', 'tmp'))
+    candidates.append(str(BASE_DIR / 'runtime-data' / 'tmp'))
+
+    for candidate in candidates:
+        try:
+            os.makedirs(candidate, exist_ok=True)
+            probe = os.path.join(candidate, f'.probe-{os.getpid()}.tmp')
+            fd = os.open(probe, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o600)
+            os.close(fd)
+            os.unlink(probe)
+        except OSError:
+            continue
+        # 命中可用目录：同步给 tempfile 和子进程
+        os.environ['TEMP'] = candidate
+        os.environ['TMP'] = candidate
+        os.environ['TMPDIR'] = candidate
+        tempfile.tempdir = candidate
+        return candidate
+    return None
+
+
+_usable_tempdir = _ensure_usable_tempdir()
+
 # ── 测试环境加速（2026-12-04）────────────────────────────────────────────
 # 问题：全量 943 个测试耗时 7-8 分钟，其中相当一部分花在密码哈希上。
 #       Django 默认 PBKDF2PasswordHasher 单次约 357ms，

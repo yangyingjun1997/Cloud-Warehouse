@@ -5785,11 +5785,24 @@ def transaction_export(request):
     if request.GET.get('work_order_no'): transactions = transactions.filter(work_order_no__icontains=request.GET['work_order_no'])
     action_labels = dict(WorkflowRequest.RequestType.choices)
     for item in transactions.iterator():
+        # 物品编码/名称：资产和耗材都可能为空（2026-12-04 修复）
+        #
+        # 原实现：
+        #   item.asset.asset_code if item.asset else item.stock_item.code
+        # 假设「不是资产就一定是耗材」，但 InventoryTransaction 允许两者都为
+        # None（例如资产已被硬删除、或历史脏数据），此时 item.stock_item
+        # 也是 None，直接取 .code 抛 AttributeError，整个导出 500。
+        if item.asset:
+            item_code, item_name = item.asset.asset_code, item.asset.name
+        elif item.stock_item:
+            item_code, item_name = item.stock_item.code, item.stock_item.name
+        else:
+            item_code, item_name = '', ''
         values = [
             item.request.inventory_no or '', item.request.request_no, item.request.application_date.isoformat(), item.business_date.isoformat(),
             timezone.localtime(item.created_at).strftime('%Y-%m-%d %H:%M:%S'),
-            action_labels.get(item.action, item.action), item.asset.asset_code if item.asset else item.stock_item.code,
-            item.asset.name if item.asset else item.stock_item.name, item.quantity,
+            action_labels.get(item.action, item.action), item_code,
+            item_name, item.quantity,
         ]
         if show_financials:
             values.append(item.cost_amount or '')
