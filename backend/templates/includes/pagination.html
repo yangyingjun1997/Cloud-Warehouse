@@ -1,0 +1,55 @@
+{% comment %}
+统一分页组件（2026-12-04 问题 2）
+
+用法：
+  {% include "includes/pagination.html" %}
+
+依赖 context：
+  page_obj       Django Paginator 的 Page 对象（必需）
+  filter_suffix  额外保留的查询串（可选，形如 "&status=pending"）
+
+设计：
+  每页条数从 page_obj.paginator.per_page 读取，不依赖各页面的 page_size 变量
+  —— 各页面变量名不统一（page_size / per_page_value / 固定 50），
+     依赖它们会导致部分页面渲染不出分页。
+
+  每页可选 20 / 50 / 100
+  显示「第 X / Y 页，共 N 条」
+  首页 / 上一页 / 下一页 / 末页
+{% endcomment %}
+{% if page_obj and page_obj.paginator.num_pages > 1 %}
+<nav class="pagination mt-10" aria-label="分页">
+  <div class="pagination-pages">
+    {% if page_obj.has_previous %}
+    <a class="button button-secondary button-sm" href="?page=1&amp;page_size={{ page_obj.paginator.per_page }}{{ filter_suffix|default:'' }}">首页</a>
+    <a class="button button-secondary button-sm" href="?page={{ page_obj.previous_page_number }}&amp;page_size={{ page_obj.paginator.per_page }}{{ filter_suffix|default:'' }}">上一页</a>
+    {% else %}
+    <span class="button button-secondary button-sm is-disabled" aria-disabled="true">首页</span>
+    <span class="button button-secondary button-sm is-disabled" aria-disabled="true">上一页</span>
+    {% endif %}
+
+    <span class="pagination-info">
+      第 <strong>{{ page_obj.number }}</strong> / {{ page_obj.paginator.num_pages }} 页 · 共 {{ page_obj.paginator.count }} 条
+    </span>
+
+    {% if page_obj.has_next %}
+    <a class="button button-secondary button-sm" href="?page={{ page_obj.next_page_number }}&amp;page_size={{ page_obj.paginator.per_page }}{{ filter_suffix|default:'' }}">下一页</a>
+    <a class="button button-secondary button-sm" href="?page={{ page_obj.paginator.num_pages }}&amp;page_size={{ page_obj.paginator.per_page }}{{ filter_suffix|default:'' }}">末页</a>
+    {% else %}
+    <span class="button button-secondary button-sm is-disabled" aria-disabled="true">下一页</span>
+    <span class="button button-secondary button-sm is-disabled" aria-disabled="true">末页</span>
+    {% endif %}
+  </div>
+
+  <div class="pagination-size">
+    <span>每页</span>
+    <a class="pagination-size-link{% if page_obj.paginator.per_page == 20 %} is-current{% endif %}" href="?page=1&amp;page_size=20{{ filter_suffix|default:'' }}">20</a>
+    <a class="pagination-size-link{% if page_obj.paginator.per_page == 50 %} is-current{% endif %}" href="?page=1&amp;page_size=50{{ filter_suffix|default:'' }}">50</a>
+    <a class="pagination-size-link{% if page_obj.paginator.per_page == 100 %} is-current{% endif %}" href="?page=1&amp;page_size=100{{ filter_suffix|default:'' }}">100</a>
+  </div>
+</nav>
+{% elif page_obj and page_obj.paginator.count > 0 %}
+<div class="pagination-summary mt-10">
+  共 {{ page_obj.paginator.count }} 条
+</div>
+{% endif %}

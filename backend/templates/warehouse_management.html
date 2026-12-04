@@ -213,15 +213,8 @@
 
         {# 分页 #}
         {% if assets.paginator.num_pages > 1 %}
-        <nav class="pagination mt-14" aria-label="分页">
-          {% if assets.has_previous %}
-          <a class="button button-secondary" href="?tab=assets&view=list&asset_page={{ assets.previous_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}">上一页</a>
-          {% endif %}
-          <span class="pagination-info">第 {{ assets.number }} / {{ assets.paginator.num_pages }} 页，共 {{ assets.paginator.count }} 条</span>
-          {% if assets.has_next %}
-          <a class="button button-secondary" href="?tab=assets&view=list&asset_page={{ assets.next_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}">下一页</a>
-          {% endif %}
-        </nav>
+          {% include "includes/pagination.html" %}
+
         {% endif %}
 
         {# 浮动批量操作条：勾选后才显示 #}

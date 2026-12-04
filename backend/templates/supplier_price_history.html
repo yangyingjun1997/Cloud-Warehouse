@@ -103,23 +103,8 @@
   </div>
 </section>
 {% if page_obj.paginator.num_pages > 1 %}
-<section class="panel mt-14">
-  <div class="panel-head"><h2>分页</h2><span>共 {{ page_obj.paginator.count }} 组，第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页</span></div>
-  <div class="page-actions p-10-14">
-    {% if page_obj.has_previous %}
-      <a class="text-action" href="?page=1{% if selected_supplier %}&amp;supplier={{ selected_supplier|urlencode }}{% endif %}{% if item_query %}&amp;item={{ item_query|urlencode }}{% endif %}{% if start_date %}&amp;start_date={{ start_date }}{% endif %}{% if end_date %}&amp;end_date={{ end_date }}{% endif %}&amp;page_size={{ page_size }}">首页</a>
-      <a class="text-action" href="?page={{ page_obj.previous_page_number }}{% if selected_supplier %}&amp;supplier={{ selected_supplier|urlencode }}{% endif %}{% if item_query %}&amp;item={{ item_query|urlencode }}{% endif %}{% if start_date %}&amp;start_date={{ start_date }}{% endif %}{% if end_date %}&amp;end_date={{ end_date }}{% endif %}&amp;page_size={{ page_size }}">上一页</a>
-    {% endif %}
-    {% if page_obj.has_next %}
-      <a class="text-action" href="?page={{ page_obj.next_page_number }}{% if selected_supplier %}&amp;supplier={{ selected_supplier|urlencode }}{% endif %}{% if item_query %}&amp;item={{ item_query|urlencode }}{% endif %}{% if start_date %}&amp;start_date={{ start_date }}{% endif %}{% if end_date %}&amp;end_date={{ end_date }}{% endif %}&amp;page_size={{ page_size }}">下一页</a>
-      <a class="text-action" href="?page={{ page_obj.paginator.num_pages }}{% if selected_supplier %}&amp;supplier={{ selected_supplier|urlencode }}{% endif %}{% if item_query %}&amp;item={{ item_query|urlencode }}{% endif %}{% if start_date %}&amp;start_date={{ start_date }}{% endif %}{% if end_date %}&amp;end_date={{ end_date }}{% endif %}&amp;page_size={{ page_size }}">末页</a>
-    {% endif %}
-    <span class="ml-12 text-muted text-12">每页</span>
-    {% for size in page_size_choices %}
-      <a class="text-action" {% if size == page_size %}class="is-current"{% endif %} href="?page=1{% if selected_supplier %}&amp;supplier={{ selected_supplier|urlencode }}{% endif %}{% if item_query %}&amp;item={{ item_query|urlencode }}{% endif %}{% if start_date %}&amp;start_date={{ start_date }}{% endif %}{% if end_date %}&amp;end_date={{ end_date }}{% endif %}&amp;page_size={{ size }}">{{ size }}</a>
-    {% endfor %}
-  </div>
-</section>
+  {% include "includes/pagination.html" %}
+
 {% endif %}
 
 </div>{# /.page-list #}

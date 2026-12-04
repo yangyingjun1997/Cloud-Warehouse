@@ -390,9 +390,32 @@ def approval_queue(request):
     # 排序：待审批 → 待执行 → 已办；同组内老的先处理
     unified_rows.sort(key=lambda x: x['sort_key'])
 
+    # 分页（2026-12-04 问题 2：全站统一分页，每页默认 50）
+    from django.core.paginator import Paginator as _Paginator
+
+    try:
+        page_size = int(request.GET.get('page_size', '50'))
+    except (TypeError, ValueError):
+        page_size = 50
+    if page_size not in (20, 50, 100):
+        page_size = 50
+
+    _paginator = _Paginator(unified_rows, page_size)
+    page_obj = _paginator.get_page(request.GET.get('page', '1'))
+    unified_rows = list(page_obj.object_list)
+
+    # 分页链接需要保留现有筛选条件（去掉 page 本身）
+    _params = request.GET.copy()
+    _params.pop('page', None)
+    _params.pop('page_size', None)
+    filter_suffix = ('&' + _params.urlencode()) if _params else ''
+
     return render(request, 'workflow/approval_queue.html', {
         **_base_context(request.user),
         'unified_rows': unified_rows,
+        'page_obj': page_obj,
+        'page_size': page_size,
+        'filter_suffix': filter_suffix,
         'query': request.GET.get('q', '').strip(),
         'selected_request_type': request.GET.get('request_type', ''),
         'selected_warehouse': request.GET.get('warehouse', ''),

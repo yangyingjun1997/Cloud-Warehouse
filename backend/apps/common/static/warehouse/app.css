@@ -6142,3 +6142,99 @@ select.type-scene-native {
   height: 34px !important;
   min-height: 34px !important;
 }
+
+
+/* ══ 统一分页组件（2026-12-04 问题 2）══════════════════════════════════
+
+   用户：
+     「当前大部分 tab 的表格表单，都是容器内无限下翻（例如审批与执行），
+      只有资产与耗材是翻页，你的用意是什么呢？」
+     确认：全部统一为分页，每页默认 50。
+
+   布局：
+     ┌──────────────────────────────────────────────────────────────┐
+     │ [首页][上一页] 第 2/10 页 · 共 500 条 [下一页][末页]  每页 20 50 100 │
+     └──────────────────────────────────────────────────────────────┘
+   ═══════════════════════════════════════════════════════════════════ */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+}
+.pagination-pages {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pagination-info {
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.pagination-info strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+.pagination .button.button-sm {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  line-height: 28px;
+}
+.pagination .button.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.pagination-size {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.pagination-size-link {
+  color: var(--muted);
+  text-decoration: none;
+  padding: 2px 5px;
+  border-radius: 3px;
+}
+.pagination-size-link:hover {
+  color: var(--ink);
+  background: #f0f4f4;
+}
+.pagination-size-link.is-current {
+  color: #fff;
+  background: var(--teal);
+  font-weight: 600;
+}
+.pagination-summary {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+@media (max-width: 760px) {
+  .pagination {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .pagination-pages,
+  .pagination-size {
+    justify-content: center;
+  }
+}

@@ -20,6 +20,18 @@ import re
 # region 公共工具函数
 # ────────────────────────────────────────────────────────────────────────────
 
+def _build_filter_suffix(request):
+    """构造分页链接需要保留的查询串（去掉 page / page_size）。
+
+    2026-12-04 问题 2：全站统一分页后，各页面分页链接都要保留筛选条件。
+    """
+    params = request.GET.copy()
+    params.pop('page', None)
+    params.pop('page_size', None)
+    query = params.urlencode()
+    return ('&' + query) if query else ''
+
+
 def form_context(request_type, mode):
     """为模板准备字段渲染上下文。
 
@@ -1740,6 +1752,9 @@ def audit_log_list(request):
 
     return render(request, 'audit_log_list.html', {
         'audit_logs': page,
+        'page_obj': page,
+        'page_size': page.paginator.per_page,
+        'filter_suffix': _build_filter_suffix(request),
         'query': query,
         'selected_actor': actor_username,
         'selected_action': action,
@@ -2186,6 +2201,9 @@ def warehouse_management(request):
     })
     return render(request, 'warehouse_management.html', {
         'assets': asset_page,
+        'page_obj': asset_page,
+        'page_size': page_size,
+        'filter_suffix': _build_filter_suffix(request),
         'stock_items': stock_page,
         'query': query,
         'selected_status': status,
@@ -2347,7 +2365,29 @@ def low_stock_alerts(request):
     mobile_next_limit = min(mobile_limit + 20, len(rows))
     mobile_limit_query = f'mobile_limit={mobile_next_limit}'
 
+    # 分页（2026-12-04 问题 2：全站统一分页，每页默认 50）
+    from django.core.paginator import Paginator as _Paginator
+
+    try:
+        page_size = int(request.GET.get('page_size', '50'))
+    except (TypeError, ValueError):
+        page_size = 50
+    if page_size not in (20, 50, 100):
+        page_size = 50
+
+    _paginator = _Paginator(rows, page_size)
+    page_obj = _paginator.get_page(request.GET.get('page', '1'))
+    rows = list(page_obj.object_list)
+
+    _params = request.GET.copy()
+    _params.pop('page', None)
+    _params.pop('page_size', None)
+    filter_suffix = ('&' + _params.urlencode()) if _params else ''
+
     return render(request, 'low_stock_alerts.html', {
+        'page_obj': page_obj,
+        'page_size': page_size,
+        'filter_suffix': filter_suffix,
         'alert_rows': rows,
         # 移动端分页（2026-12-04）：窄屏只渲染前 N 条卡片，避免 3264px 长页面
         'mobile_alert_rows': mobile_alert_rows,
@@ -2424,7 +2464,29 @@ def warranty_alerts(request):
     mobile_next_limit = min(mobile_limit + 20, len(rows))
     mobile_limit_query = f'&mobile_limit={mobile_next_limit}'
 
+    # 分页（2026-12-04 问题 2：全站统一分页，每页默认 50）
+    from django.core.paginator import Paginator as _Paginator
+
+    try:
+        page_size = int(request.GET.get('page_size', '50'))
+    except (TypeError, ValueError):
+        page_size = 50
+    if page_size not in (20, 50, 100):
+        page_size = 50
+
+    _paginator = _Paginator(rows, page_size)
+    page_obj = _paginator.get_page(request.GET.get('page', '1'))
+    rows = list(page_obj.object_list)
+
+    _params = request.GET.copy()
+    _params.pop('page', None)
+    _params.pop('page_size', None)
+    filter_suffix = ('&' + _params.urlencode()) if _params else ''
+
     return render(request, 'warranty_alerts.html', {
+        'page_obj': page_obj,
+        'page_size': page_size,
+        'filter_suffix': filter_suffix,
         'rows': rows,
         # 移动端分页（2026-12-04）：窄屏只渲染前 N 条卡片，避免 9713px 长页面
         'mobile_rows': mobile_rows,
@@ -2635,8 +2697,41 @@ def purchase_draft_list(request):
     if selected_tab not in ('draft', 'order', 'receipt'):
         selected_tab = 'draft'
 
+    # 分页（2026-12-04 问题 2：全站统一分页，每页默认 50）
+    # 采购管理有 3 组数据（申请/订单/到货），按当前 Tab 分别分页
+    from django.core.paginator import Paginator as _Paginator
+
+    try:
+        page_size = int(request.GET.get('page_size', '50'))
+    except (TypeError, ValueError):
+        page_size = 50
+    if page_size not in (20, 50, 100):
+        page_size = 50
+
+    _tab_key = request.GET.get('tab', 'draft')
+    if _tab_key not in ('draft', 'order', 'receipt'):
+        _tab_key = 'draft'
+    _active_list = {'draft': drafts, 'order': orders, 'receipt': receipts}[_tab_key]
+    _paginator = _Paginator(_active_list, page_size)
+    page_obj = _paginator.get_page(request.GET.get('page', '1'))
+    _paged = list(page_obj.object_list)
+    if _tab_key == 'draft':
+        drafts = _paged
+    elif _tab_key == 'order':
+        orders = _paged
+    else:
+        receipts = _paged
+
+    _params = request.GET.copy()
+    _params.pop('page', None)
+    _params.pop('page_size', None)
+    filter_suffix = ('&' + _params.urlencode()) if _params else ''
+
     return render(request, 'purchase_draft_list.html', {
         'purchase_drafts': drafts,
+        'page_obj': page_obj,
+        'page_size': page_size,
+        'filter_suffix': filter_suffix,
         'purchase_orders': orders,
         'purchase_receipts': receipts,
         'tabs': TABS,
@@ -3109,8 +3204,30 @@ def supplier_reconciliation(request):
         bucket['order_count'] = len(bucket['order_nos'])
         rows.append(bucket)
     rows.sort(key=lambda row: row['supplier'])
+    # 分页（2026-12-04 问题 2：全站统一分页，每页默认 50）
+    from django.core.paginator import Paginator as _Paginator
+
+    try:
+        page_size = int(request.GET.get('page_size', '50'))
+    except (TypeError, ValueError):
+        page_size = 50
+    if page_size not in (20, 50, 100):
+        page_size = 50
+
+    _paginator = _Paginator(rows, page_size)
+    page_obj = _paginator.get_page(request.GET.get('page', '1'))
+    rows = list(page_obj.object_list)
+
+    _params = request.GET.copy()
+    _params.pop('page', None)
+    _params.pop('page_size', None)
+    filter_suffix = ('&' + _params.urlencode()) if _params else ''
+
     return render(request, 'supplier_reconciliation.html', {
         'rows': rows,
+        'page_obj': page_obj,
+        'page_size': page_size,
+        'filter_suffix': filter_suffix,
         'selected_supplier': supplier_text,
         'start_date': start_text,
         'end_date': end_text,
@@ -3628,7 +3745,29 @@ def inventory_check_list(request):
     status = request.GET.get('status', '').strip()
     if status in dict(InventoryCheckTask.Status.choices):
         tasks = tasks.filter(status=status)
+    # 分页（2026-12-04 问题 2：全站统一分页，每页默认 50）
+    from django.core.paginator import Paginator as _Paginator
+
+    try:
+        page_size = int(request.GET.get('page_size', '50'))
+    except (TypeError, ValueError):
+        page_size = 50
+    if page_size not in (20, 50, 100):
+        page_size = 50
+
+    _paginator = _Paginator(tasks, page_size)
+    page_obj = _paginator.get_page(request.GET.get('page', '1'))
+    tasks = list(page_obj.object_list)
+
+    _params = request.GET.copy()
+    _params.pop('page', None)
+    _params.pop('page_size', None)
+    filter_suffix = ('&' + _params.urlencode()) if _params else ''
+
     return render(request, 'inventory_check_list.html', {
+        'page_obj': page_obj,
+        'page_size': page_size,
+        'filter_suffix': filter_suffix,
         'tasks': tasks,
         'status_choices': InventoryCheckTask.Status.choices,
         'selected_status': status,
@@ -4801,6 +4940,9 @@ def transaction_list(request):
     page = Paginator(transactions, page_size).get_page(request.GET.get('page'))
     return render(request, 'transaction_list.html', {
         'transactions': page,
+        'page_obj': page,
+        'page_size': page_size,
+        'filter_suffix': _build_filter_suffix(request),
         'query': query,
         'selected_action': request.GET.get('action', ''),
         'selected_warehouse': request.GET.get('warehouse', ''),
@@ -6386,7 +6528,29 @@ def my_loans(request):
         asset.loan_extension = latest_extensions.get(asset.loan_request.id) if asset.loan_request else None
     for loan in stock_loans:
         loan.loan_extension = latest_extensions.get(loan.source_line.request_id)
+    # 分页（2026-12-04 问题 2：全站统一分页，每页默认 50）
+    from django.core.paginator import Paginator as _Paginator
+
+    try:
+        page_size = int(request.GET.get('page_size', '50'))
+    except (TypeError, ValueError):
+        page_size = 50
+    if page_size not in (20, 50, 100):
+        page_size = 50
+
+    _paginator = _Paginator(stock_loans, page_size)
+    page_obj = _paginator.get_page(request.GET.get('page', '1'))
+    stock_loans = list(page_obj.object_list)
+
+    _params = request.GET.copy()
+    _params.pop('page', None)
+    _params.pop('page_size', None)
+    filter_suffix = ('&' + _params.urlencode()) if _params else ''
+
     return render(request, 'my_loans.html', {
+        'page_obj': page_obj,
+        'page_size': page_size,
+        'filter_suffix': filter_suffix,
         'asset_loans': assets,
         'stock_loans': stock_loans,
         'today': today,
