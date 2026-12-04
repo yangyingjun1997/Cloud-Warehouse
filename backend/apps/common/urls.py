@@ -1,5 +1,6 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
+from django.views.generic import RedirectView
 
 from . import views
 from .auth_views import (
@@ -37,10 +38,10 @@ urlpatterns = [
     path('warehouse/purchase-orders/', views.purchase_order_list, name='purchase_order_list'),
     path('warehouse/purchase-orders/<uuid:order_id>/', views.purchase_order_detail, name='purchase_order_detail'),
     path('warehouse/purchase-orders/<uuid:order_id>/profile-template/', views.purchase_order_profile_template, name='purchase_order_profile_template'),
-    path('reports/supplier-prices/', views.supplier_price_history, name='supplier_price_history'),
-    path('reports/supplier-prices.csv', views.supplier_price_history_export, name='supplier_price_history_export'),
-    path('reports/supplier-reconciliation/', views.supplier_reconciliation, name='supplier_reconciliation'),
-    path('reports/supplier-reconciliation.csv', views.supplier_reconciliation_export, name='supplier_reconciliation_export'),
+    path('reports/supplier-prices/', RedirectView.as_view(url='/reports/', permanent=False), name='supplier_price_history'),
+    path('reports/supplier-prices.csv', RedirectView.as_view(url='/reports/', permanent=False), name='supplier_price_history_export'),
+    path('reports/supplier-reconciliation/', RedirectView.as_view(url='/reports/', permanent=False), name='supplier_reconciliation'),
+    path('reports/supplier-reconciliation.csv', RedirectView.as_view(url='/reports/', permanent=False), name='supplier_reconciliation_export'),
     path('warehouse/conversions/', views.inventory_conversion, name='inventory_conversion'),
     path('warehouse/composite-units/', views.composite_unit_management, name='composite_unit_management'),
     path('warehouse/composite-units/<uuid:unit_id>/', views.composite_unit_detail, name='composite_unit_detail'),

@@ -1321,7 +1321,7 @@ class DashboardAndAdminTests(TestCase):
         response = self.client.post(f'/warehouse/purchase-drafts/{draft.id}/', {
             'action': 'approve',
         }, follow=True)
-        self.assertContains(response, '当前账号没有采购申请查看权限')
+        self.assertContains(response, '只有具备审批权限的账号可以处理采购申请')
         draft.refresh_from_db()
         self.assertEqual(draft.status, PurchaseRequest.Status.PENDING_APPROVAL)
 

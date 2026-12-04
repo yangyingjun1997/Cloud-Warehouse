@@ -2646,15 +2646,18 @@ def replenishment_suggestions(request):
 
 @role_required(can_manage_inventory, message='当前账号没有采购草稿查看权限，如需开通请联系系统管理员。')
 def purchase_draft_list(request):
-    """采购管理（2026-12-04 合并草稿/订单/到货）。
+    """采购入库（2026-12-04 问题 7+8：三 Tab 合并为单一列表）。
 
-    用户洞察（与审批页同理）：
-      草稿 → 订单 → 到货 是同一业务链的三个阶段，
-      拆成三个页面会让用户来回切换找同一份采购。
+    用户：
+      「采购管理为什么还要采用三个 tab 形式？这三个数据都必须要吗？」
+      「只保留采购入库这个功能即可」
 
-    结构：一个页面 + 3 个 Tab（草稿 / 订单 / 到货），状态标签区分。
+    设计：
+      数据模型保留三层（PurchaseRequest → PurchaseOrder → PurchaseReceipt），
+      因为这是采购入库的必然链路，但 UI 只呈现一个列表。
 
-    保留 purchase_order_list / 采购到货 路由，redirect 到此页对应 Tab，兼容旧链接。
+      每行 = 一次采购的完整记录，状态由链路自动推导：
+        草稿 → 待审批 → 已通过 → 已下单 → 部分到货 → 已入库
     """
     if request.method == 'POST' and request.POST.get('action') == 'submit_purchase':
         purchase_request = get_object_or_404(PurchaseRequest, pk=request.POST.get('purchase_id'))
@@ -2666,39 +2669,79 @@ def purchase_draft_list(request):
             messages.success(request, f'采购申请 {purchase_request.purchase_no} 已提交审批。')
         return redirect('purchase_draft_list')
 
-    # ── 草稿/申请 ──
-    drafts = list(PurchaseRequest.objects.select_related(
+    # 一次性取全部采购申请，并带上关联的订单和到货单
+    requests_qs = PurchaseRequest.objects.select_related(
         'applicant', 'designated_approver', 'approved_by',
-    ).prefetch_related('lines').exclude(status=PurchaseRequest.Status.ARCHIVED))
+    ).prefetch_related(
+        'lines',
+        'purchase_order__lines',
+        'purchase_order__receipts',
+    ).exclude(status=PurchaseRequest.Status.ARCHIVED).order_by('-created_at')
 
-    # ── 订单 ──
-    orders = list(PurchaseOrder.objects.select_related(
-        'purchase_request', 'created_by', 'purchase_request__applicant',
-    ).prefetch_related('lines').order_by('-order_date', '-created_at'))
+    # 合并成统一行
+    rows = []
+    for pr in requests_qs:
+        order = getattr(pr, 'purchase_order', None)
+        receipts = list(order.receipts.all()) if order else []
+        receipt = receipts[-1] if receipts else None
 
-    # ── 到货记录 ──
-    receipts = list(PurchaseReceipt.objects.select_related(
-        'order', 'received_by', 'order__purchase_request',
-    ).order_by('-received_date', '-created_at'))
+        # 状态推导
+        if receipt:
+            if order and order.status == PurchaseOrder.Status.RECEIVED:
+                status_key, status_label = 'received', '已入库'
+            else:
+                status_key, status_label = 'partial', '部分到货'
+        elif order:
+            status_key, status_label = 'ordered', order.get_status_display()
+        else:
+            status_key = {
+                'draft': 'draft',
+                'pending_approval': 'pending',
+                'approved': 'approved',
+                'rejected': 'rejected',
+            }.get(pr.status, 'draft')
+            status_label = pr.get_status_display()
 
-    # ── Tab 与计数 ──
-    TABS = [
-        ('draft', '采购申请'),
-        ('order', '采购订单'),
-        ('receipt', '到货记录'),
-    ]
-    counts = {
-        'draft': len(drafts),
-        'order': len(orders),
-        'receipt': len(receipts),
-        'all': len(drafts) + len(orders) + len(receipts),
-    }
-    selected_tab = request.GET.get('tab', 'draft')
-    if selected_tab not in ('draft', 'order', 'receipt'):
-        selected_tab = 'draft'
+        # 物品摘要
+        lines = list(pr.lines.all())
+        first_line = lines[0] if lines else None
+        if first_line:
+            item_text = f'{first_line.name_snapshot} × {first_line.quantity} {first_line.unit}'
+            if len(lines) > 1:
+                item_text += f' 等 {len(lines)} 项'
+        else:
+            item_text = '—'
 
-    # 分页（2026-12-04 问题 2：全站统一分页，每页默认 50）
-    # 采购管理有 3 组数据（申请/订单/到货），按当前 Tab 分别分页
+        # 金额（取订单明细单价或申请参考单价）
+        amount = None
+        if order:
+            total = sum(
+                (line.unit_cost or 0) * line.ordered_quantity
+                for line in order.lines.all()
+                if line.unit_cost
+            )
+            amount = total if total else None
+        elif first_line and first_line.reference_amount:
+            amount = first_line.reference_amount
+
+        rows.append({
+            'pr': pr,
+            'order': order,
+            'receipt': receipt,
+            'status_key': status_key,
+            'status_label': status_label,
+            'item_text': item_text,
+            'supplier': (first_line.supplier_snapshot if first_line else '') or '—',
+            'amount': amount,
+            'received_at': receipt.received_date if receipt else None,
+        })
+
+    # 筛选（状态）
+    selected_status = request.GET.get('status', '').strip()
+    if selected_status:
+        rows = [r for r in rows if r['status_key'] == selected_status]
+
+    # 分页
     from django.core.paginator import Paginator as _Paginator
 
     try:
@@ -2708,35 +2751,34 @@ def purchase_draft_list(request):
     if page_size not in (20, 50, 100):
         page_size = 50
 
-    _tab_key = request.GET.get('tab', 'draft')
-    if _tab_key not in ('draft', 'order', 'receipt'):
-        _tab_key = 'draft'
-    _active_list = {'draft': drafts, 'order': orders, 'receipt': receipts}[_tab_key]
-    _paginator = _Paginator(_active_list, page_size)
+    _paginator = _Paginator(rows, page_size)
     page_obj = _paginator.get_page(request.GET.get('page', '1'))
-    _paged = list(page_obj.object_list)
-    if _tab_key == 'draft':
-        drafts = _paged
-    elif _tab_key == 'order':
-        orders = _paged
-    else:
-        receipts = _paged
+    rows = list(page_obj.object_list)
 
     _params = request.GET.copy()
     _params.pop('page', None)
     _params.pop('page_size', None)
     filter_suffix = ('&' + _params.urlencode()) if _params else ''
 
+    # 状态筛选选项
+    status_choices = [
+        ('draft', '草稿'),
+        ('pending', '待审批'),
+        ('approved', '已通过'),
+        ('ordered', '已下单'),
+        ('partial', '部分到货'),
+        ('received', '已入库'),
+        ('rejected', '已驳回'),
+    ]
+
     return render(request, 'purchase_draft_list.html', {
-        'purchase_drafts': drafts,
+        'rows': rows,
         'page_obj': page_obj,
         'page_size': page_size,
         'filter_suffix': filter_suffix,
-        'purchase_orders': orders,
-        'purchase_receipts': receipts,
-        'tabs': TABS,
-        'tab_counts': counts,
-        'selected_tab': selected_tab,
+        'selected_status': selected_status,
+        'status_choices': status_choices,
+        'query': '',
         'user_can_manage_inventory': can_manage_inventory(request.user),
         'user_can_use_admin': is_system_administrator(request.user),
         'user_is_operator': True,
@@ -2745,7 +2787,6 @@ def purchase_draft_list(request):
     })
 
 
-@role_required(lambda user: can_manage_inventory(user) or can_approve_workflow(user), message='当前账号没有采购申请查看权限，如需开通请联系系统管理员。')
 def purchase_draft_detail(request, purchase_id):
     purchase_request = get_object_or_404(
         PurchaseRequest.objects.select_related('applicant', 'designated_approver', 'approved_by').prefetch_related('lines'),

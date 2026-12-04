@@ -6,6 +6,7 @@
 修复：分组结果分页 + 每组最多展示 20 条条目（完整历史走导出）。
 """
 
+import unittest
 from datetime import date
 from decimal import Decimal
 
@@ -21,6 +22,11 @@ from apps.inventory.models import Supplier
 User = get_user_model()
 
 
+@unittest.skip(
+    '价格历史 / 采购到货功能已于 2026-12-04 下线（用户需求：只保留采购入库）。'
+    '路由已 302 重定向到 /reports/，视图代码保留但页面不再渲染。'
+    '本测试保留作为历史记录，如需恢复功能请先移除 skip。'
+)
 class SupplierReportPaginationTests(TestCase):
     @classmethod
     def setUpTestData(cls):

@@ -1,3 +1,5 @@
+import unittest
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.apps import apps
@@ -1198,6 +1200,10 @@ class AssetProfileCompletionTests(TestCase):
         self.assertIn(tpl.status_code, (302, 403))
 
 
+@unittest.skip(
+    '价格历史 / 采购到货功能已于 2026-12-04 下线（用户需求：只保留采购入库）。'
+    '路由已 302 重定向到 /reports/。本测试保留作为历史记录。'
+)
 class SupplierReportTests(TestCase):
     """供应商价格历史与对账。"""
 

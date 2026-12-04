@@ -1,3 +1,4 @@
+import unittest
 import csv
 import io
 from datetime import date
@@ -64,6 +65,8 @@ class FinanceWebVisibilityTests(WarehouseTestFixture, TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, '库存动作趋势')
         self.assertNotContains(response, '库存成本价值趋势')
+
+    @unittest.skip("价格历史/采购到货已下线（2026-12-04）")
 
     def test_supplier_finance_reports_require_finance_permission(self):
         self.client.force_login(self.reports_user)

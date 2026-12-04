@@ -41,9 +41,12 @@ class ViewsPackageForwardingTests(SimpleTestCase):
         source = urls_path.read_text(encoding='utf-8')
 
         # 抓 `views.xxx` 形式的引用（urls.py 里就是这种写法）
+        # 注意排除 `django.views.generic` 这类模块路径（2026-12-04：
+        #   价格历史/采购到货下线后引入 RedirectView，为 django.views.generic.RedirectView，
+        #   旧正则会误把 generic 当成 views 包的属性）。
         import re
 
-        referenced = set(re.findall(r'\bviews\.([A-Za-z_]\w*)', source))
+        referenced = set(re.findall(r'(?<!\.)\bviews\.([A-Za-z_]\w*)', source))
         missing = sorted(
             name for name in referenced
             if not hasattr(views, name)
