@@ -4772,57 +4772,16 @@ body.is-navigating::after {
    ═══════════════════════════════════════════════════════════════════ */
 
 /* ── 状态筛选按钮 ── */
-.approval-status-nav {
-  display: flex;
-  gap: 4px;
-  flex: 0 0 auto;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 0;
-}
-.approval-status-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 14px;
-  font-size: 12.5px;
-  color: var(--muted);
-  text-decoration: none;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
-  white-space: nowrap;
-}
-.approval-status-btn:hover {
-  color: var(--ink);
-  background: #f6f9f9;
-}
-.approval-status-btn.is-active {
-  color: var(--teal);
-  font-weight: 600;
-  border-bottom-color: var(--teal);
-}
-.approval-status-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 17px;
-  padding: 0 5px;
-  font-size: 10.5px;
-  font-weight: 600;
-  color: #fff;
-  background: #9aa9ad;
-  border-radius: 9px;
-}
-.approval-status-btn.is-active .approval-status-count {
-  background: var(--teal);
-}
+
+
+
+
+
+
 
 /* ── 统一表格：表头与数据明确区分 ── */
 @media (min-width: 761px) {
-  .approval-page > .approval-status-nav,
-  .approval-page > .management-bar,
+    .approval-page > .management-bar,
   .approval-page > .page-heading {
     flex: 0 0 auto;
   }
@@ -5364,5 +5323,117 @@ body.is-navigating::after {
   .purchase-table .cell-action {
     width: 180px;
     white-space: nowrap;
+  }
+}
+
+
+/* ══ 审批页状态标签（2026-12-04）══════════════════════════════════════
+
+   问题：原来 .tag.pending 和 .tag.waiting 共用琥珀色（L146），
+        表格里「待审批」和「待执行出入库」肉眼分不出。
+
+   4 种状态配色：
+     待审批      琥珀（需要我动作）
+     待执行出入库 蓝  （等仓管出库）
+     已通过      绿  （完成）
+     已驳回      灰  （终止）
+
+   放在审批页内部作用域，避免影响其他页面的 .tag 语义。
+   ═══════════════════════════════════════════════════════════════════ */
+.approval-page .tag.pending {
+  color: #90601b;
+  background: #fdf1d8;
+  font-weight: 600;
+}
+.approval-page .tag.waiting {
+  color: #1e4d8c;
+  background: #dfeaf7;
+  font-weight: 600;
+}
+.approval-page .tag.success {
+  color: #14664f;
+  background: #d9f0e6;
+  font-weight: 600;
+}
+.approval-page .tag.neutral {
+  color: #6b7280;
+  background: #e9ecee;
+  font-weight: 600;
+}
+
+/* ── 审批表格：表头与数据明确区分 ── */
+@media (min-width: 761px) {
+  .approval-page > .management-bar,
+  .approval-page > .page-heading {
+    flex: 0 0 auto;
+  }
+  .approval-page > .approval-table-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+  }
+  .approval-page > .approval-table-panel > .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+  .approval-page .approval-unified-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #eef3f3;
+    color: #5a6d72;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    padding: 8px 10px;
+    border-bottom: 2px solid #d8e3e3;
+    white-space: nowrap;
+  }
+  .approval-page .approval-unified-table tbody td {
+    padding: 8px 10px;
+    font-size: 12.5px;
+    vertical-align: middle;
+  }
+  .approval-page .approval-unified-table tbody tr {
+    border-bottom: 1px solid #eef2f2;
+  }
+  .approval-page .approval-unified-table tbody tr:hover {
+    background: #f6f9f9;
+  }
+  .approval-page .approval-unified-table th:nth-child(1),
+  .approval-page .approval-unified-table td:nth-child(1) {
+    width: 170px;
+  }
+  .approval-page .approval-unified-table th:nth-child(2),
+  .approval-page .approval-unified-table td:nth-child(2) {
+    width: 70px;
+  }
+  .approval-page .approval-unified-table th:nth-child(3),
+  .approval-page .approval-unified-table td:nth-child(3) {
+    width: 100px;
+  }
+  .approval-page .approval-unified-table th:nth-child(5),
+  .approval-page .approval-unified-table td:nth-child(5) {
+    width: 100px;
+  }
+  .approval-page .approval-unified-table th:nth-child(6),
+  .approval-page .approval-unified-table td:nth-child(6) {
+    width: 130px;
+  }
+  .approval-page .approval-unified-table .cell-action {
+    width: 110px;
+    white-space: nowrap;
+  }
+  .approval-page .approval-unified-table .cell-sub {
+    display: block;
+    font-size: 10px;
+    color: var(--muted);
+    line-height: 1.2;
+    margin-top: 1px;
   }
 }

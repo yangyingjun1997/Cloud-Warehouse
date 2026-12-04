@@ -245,32 +245,41 @@ def _can_view_request(user, workflow_request):
 
 @login_required
 def approval_queue(request):
-    """审批与执行（2026-12-04 重构为统一列表）。
+    """审批与执行（2026-12-04 按用户要求简化）。
 
-    用户洞察：
-      「待审批」和「待执行出入库」是同一申请单的两个阶段，
-      拆成两个 Tab 会让用户来回切换找同一条单子。
-      改为单列表 + 状态标签 + 按状态变化的操作按钮。
+    用户明确要求：
+      「我的审批只有一个表格一个tab，页面表格默认筛选所有的审批记录，
+       表格内的待审批、待执行出入库、已办都用不同个状态或者颜色标记即可！
+       表他妈给我整花里胡哨的，然后顶部的筛选栏不变」
 
     结构：
-      行 = 申请单（含采购申请）
-      状态：待审批 → 待执行 → 已完成/已驳回
-      操作：待审批[通过][驳回] / 待执行[执行出入库] / 已完成[查看]
+      顶部筛选栏（搜索 / 类型 / 仓库）—— 保留
+      一个表格，默认显示全部记录
+      状态用颜色标签区分：待审批(黄) / 待执行(蓝) / 已通过(绿) / 已驳回(灰)
 
     数据来源合并：
-      pending_tasks           → ApprovalTask(PENDING)
-      waiting_requests        → WorkflowRequest(WAITING_WAREHOUSE)
-      completed_tasks         → ApprovalTask(APPROVED/REJECTED) 最近 N 条
+      pending_tasks             → ApprovalTask(PENDING)
+      waiting_requests          → WorkflowRequest(WAITING_WAREHOUSE)
+      completed_tasks           → ApprovalTask(APPROVED/REJECTED) 最近 20 条
       pending_purchase_requests → PurchaseRequest(PENDING_APPROVAL)
+
+    Bug 修复（2026-12-04）：
+      原 _filter_workflow_queryset 会把 GET 的 status 当数据库字段过滤，
+      而 UI 状态筛选只是显示用，两者叠加导致其他分组被过滤成 0，
+      表现为「点一次全部，数量从 199 跳到 4」。现在 UI 不再有状态筛选，
+      也不再把这个参数传给筛选函数。
     """
-    # 自愈：补建缺失的审批任务（2026-12-03 R14-P1-02）
     ensure_approval_tasks()
     if not (can_approve_workflow(request.user) or can_execute_inventory(request.user)):
         messages.error(request, '当前账号没有仓库审批权限，如需开通请联系系统管理员。')
         return redirect('home')
 
+    # 只把真正的筛选条件传给查询函数（去掉 status，避免与 UI 状态冲突）
+    filter_params = request.GET.copy()
+    filter_params.pop('status', None)
+    filter_params.pop('page', None)
+
     def _prefetch_lines(qs, prefix=''):
-        # ApprovalTask 的 lines 需经 request 关联
         key = (prefix + 'lines__') if prefix else 'lines__'
         return qs.prefetch_related(
             key + 'asset__item_type', key + 'asset__warehouse',
@@ -286,14 +295,14 @@ def approval_queue(request):
     ).select_related('request', 'request__applicant', 'assigned_to').order_by(
         'request__application_date', 'request__created_at',
     )
-    pending_tasks = _filter_workflow_queryset(pending_tasks, request.GET, prefix='request__')
+    pending_tasks = _filter_workflow_queryset(pending_tasks, filter_params, prefix='request__')
     pending_tasks = _prefetch_lines(pending_tasks, prefix='request__')
 
     # ── 2. 待执行出入库 ──
     waiting_requests = WorkflowRequest.objects.filter(
         status=WorkflowRequest.Status.WAITING_WAREHOUSE,
     ).select_related('applicant').order_by('application_date', 'created_at')
-    waiting_requests = _filter_workflow_queryset(waiting_requests, request.GET)
+    waiting_requests = _filter_workflow_queryset(waiting_requests, filter_params)
     waiting_requests = _prefetch_lines(waiting_requests)
 
     # ── 3. 近期已办（最近 20 条）──
@@ -301,22 +310,43 @@ def approval_queue(request):
         approver=request.user,
         status__in=[ApprovalTask.Status.APPROVED, ApprovalTask.Status.REJECTED],
     ).select_related('request').order_by('-acted_at')
-    completed_tasks = _filter_workflow_queryset(completed_tasks, request.GET, prefix='request__')[:20]
+    completed_tasks = _filter_workflow_queryset(completed_tasks, filter_params, prefix='request__')[:20]
     completed_tasks = _prefetch_lines(completed_tasks, prefix='request__')
 
     # ── 4. 采购申请审批 ──
+    #
+    # 2026-12-04 修复：采购申请原先完全不走筛选函数，
+    # 导致搜索 q=zzzzz 仍返回全部采购申请。
+    # 这里补上与出入库申请一致的筛选语义。
     pending_purchase_requests = PurchaseRequest.objects.none()
-    if can_approve_workflow(request.user):
+    _purchase_type_filter = filter_params.get('request_type', '').strip()
+    _has_warehouse_filter = bool(filter_params.get('warehouse', '').strip())
+    # 类型筛选：选了「采购申请」或其他类型时不显示采购行
+    _show_purchase_rows = (
+        can_approve_workflow(request.user)
+        and (not _purchase_type_filter or _purchase_type_filter == 'purchase')
+        and not _has_warehouse_filter  # 采购申请无仓库归属，有仓库筛选就排除
+    )
+    if _show_purchase_rows:
         pending_purchase_requests = PurchaseRequest.objects.filter(
             status=PurchaseRequest.Status.PENDING_APPROVAL,
         ).filter(
             Q(designated_approver__isnull=True) | Q(designated_approver=request.user),
-        ).select_related('applicant', 'designated_approver').prefetch_related('lines').order_by(
-            'application_date', 'created_at',
         )
+        _pq = filter_params.get('q', '').strip()
+        if _pq:
+            pending_purchase_requests = pending_purchase_requests.filter(
+                Q(purchase_no__icontains=_pq)
+                | Q(reason__icontains=_pq)
+                | Q(applicant__username__icontains=_pq)
+                | Q(lines__name_snapshot__icontains=_pq)
+                | Q(lines__code_snapshot__icontains=_pq)
+            ).distinct()
+        pending_purchase_requests = pending_purchase_requests.select_related(
+            'applicant', 'designated_approver'
+        ).prefetch_related('lines').order_by('application_date', 'created_at')
 
-    # ── 5. 合并为统一列表 ──
-    # 每行统一结构：kind / status_key / status_label / date / sort_key / payload
+    # ── 5. 合并为统一列表（单表格，全部记录）──
     unified_rows = []
 
     for task in pending_tasks:
@@ -324,22 +354,18 @@ def approval_queue(request):
         unified_rows.append({
             'kind': 'request',
             'status_key': 'pending',
-            'status_label': '待审批',
             'date': r.application_date,
             'sort_key': (0, r.application_date, r.created_at),
             'request': r,
-            'task': task,
         })
 
     for r in waiting_requests:
         unified_rows.append({
             'kind': 'request',
             'status_key': 'waiting_warehouse',
-            'status_label': '待执行出入库',
             'date': r.application_date,
             'sort_key': (1, r.application_date, r.created_at),
             'request': r,
-            'task': None,
         })
 
     for task in completed_tasks:
@@ -347,55 +373,26 @@ def approval_queue(request):
         unified_rows.append({
             'kind': 'request',
             'status_key': 'done' if task.status == ApprovalTask.Status.APPROVED else 'rejected',
-            'status_label': '已通过' if task.status == ApprovalTask.Status.APPROVED else '已驳回',
             'date': r.application_date,
             'sort_key': (2, r.application_date, r.created_at),
             'request': r,
-            'task': task,
         })
 
     for purchase in pending_purchase_requests:
         unified_rows.append({
             'kind': 'purchase',
             'status_key': 'pending',
-            'status_label': '待审批',
             'date': purchase.application_date,
             'sort_key': (0, purchase.application_date, purchase.created_at),
             'purchase': purchase,
-            'task': None,
         })
 
-    # 排序：待审批 → 待执行 → 已办；同组内按日期升序（老的先处理）
+    # 排序：待审批 → 待执行 → 已办；同组内老的先处理
     unified_rows.sort(key=lambda x: x['sort_key'])
-
-    # ── 6. 状态筛选 ──
-    selected_status = request.GET.get('status', '').strip()
-    STATUS_FILTERS = [
-        ('all', '全部'),
-        ('pending', '待审批'),
-        ('waiting_warehouse', '待执行出入库'),
-        ('done', '已办'),
-    ]
-    status_counts = {
-        'all': len(unified_rows),
-        'pending': sum(1 for row in unified_rows if row['status_key'] == 'pending'),
-        'waiting_warehouse': sum(1 for row in unified_rows if row['status_key'] == 'waiting_warehouse'),
-        'done': sum(1 for row in unified_rows if row['status_key'] in ('done', 'rejected')),
-    }
-    if selected_status and selected_status != 'all':
-        if selected_status == 'done':
-            unified_rows = [row for row in unified_rows if row['status_key'] in ('done', 'rejected')]
-        else:
-            unified_rows = [row for row in unified_rows if row['status_key'] == selected_status]
-    else:
-        selected_status = 'all'
 
     return render(request, 'workflow/approval_queue.html', {
         **_base_context(request.user),
         'unified_rows': unified_rows,
-        'status_counts': status_counts,
-        'status_filters': STATUS_FILTERS,
-        'selected_status': selected_status,
         'query': request.GET.get('q', '').strip(),
         'selected_request_type': request.GET.get('request_type', ''),
         'selected_warehouse': request.GET.get('warehouse', ''),
