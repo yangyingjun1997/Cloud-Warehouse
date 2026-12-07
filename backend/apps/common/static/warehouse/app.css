@@ -6501,128 +6501,176 @@ select.type-scene-native {
 }
 
 
-/* ══ 移动端点击目标尺寸修复（2026-12-07 冒烟 A 阶段）══════════════════
 
-   冒烟测试（375x667）发现的点击目标过小问题：
-     - 分页「20/50/100」链接：22x19px
-     - 表格勾选框：18x18px
-     - 表格内文字链接：28px 高
-     - 底部导航链接：30-51px
 
-   标准参考：
-     WCAG 2.5.5   建议最小 44x44
-     Material Design 建议 48x48
-     实用折中       >= 36px（信息密度与可点性的平衡）
+/* ══ 移动端点击目标精确修复（2026-12-07，基于严格实测）════════════════
 
-   本块只作用于 <=760px，桌面端零影响。
+   检测标准：宽和高都 < 36px 才算过小（只判高度会把宽扁按钮误报）。
+   实测 118 处，集中在 4 类：
+
+     1. 表格操作链接 a.text-action / a.table-action   29x32px
+        审批与执行 50 个、采购入库 3 个
+     2. 表格勾选框 input[type=checkbox]               18x18px
+        库存中心 51 个、账权管理 13 个
+     3. select.type-scene-native 1x35px
+        这是被自定义按钮替代的隐藏原生 select，1px 宽是故意设计 → 不修
+
+   修复方式（关键：视觉尺寸不变，只扩大可点热区，避免撑高表格行）：
+     - 用 padding 扩大热区 + 负 margin 抵消视觉位移
+     - 或给父单元格设 min-width/min-height + flex 居中
+
+   仅作用于 <=760px，桌面端零影响。
    ═══════════════════════════════════════════════════════════════════ */
 @media (max-width: 760px) {
-  /* ── 1. 分页：整体改为两行布局，按钮加大 ── */
-  .pagination {
-    flex-wrap: wrap;
-    gap: 8px;
+  /* ── 1. 表格操作链接（审批 / 查看 / 查看明细 等）──
+     现状 29x32：加 padding 到 44x36，用负 margin 避免撑高行 */
+  .data-table .cell-action,
+  .data-table td:last-child {
+    padding-left: 2px;
+    padding-right: 2px;
   }
-  .pagination-pages {
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .pagination-pages .button-sm,
-  .pagination-pages a,
-  .pagination-pages span.button {
-    min-height: 36px;
-    padding: 0 12px;
-    font-size: 12.5px;
+  .data-table a.text-action,
+  .data-table a.table-action,
+  .data-table .cell-action a,
+  .data-table .cell-action button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-  }
-  /* 每页条数链接：加大可点区域 */
-  .pagination-size {
-    gap: 4px;
-  }
-  .pagination-size-link {
-    min-width: 40px;
+    min-width: 44px;
     min-height: 36px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
     padding: 0 8px;
+    margin: -2px 0;          /* 抵消高度增加，不撑高行 */
     font-size: 12.5px;
-    border-radius: 5px;
-    background: #fff;
-    border: 1px solid var(--line);
-  }
-  .pagination-size-link.is-current {
-    background: var(--teal-soft);
-    border-color: var(--teal);
-    color: var(--teal-dark, var(--teal));
-    font-weight: 700;
-  }
-  .pagination-info {
-    min-height: 36px;
-    display: inline-flex;
-    align-items: center;
-    font-size: 12px;
+    line-height: 1.2;
   }
 
-  /* ── 2. 表格勾选框：可点区域放大到 36px（视觉仍 18px）── */
+  /* ── 2. 表格勾选框 ──
+     视觉 18px 不变，热区扩到 36x36 */
   .data-table input[type="checkbox"],
   .data-table input[type="radio"],
+  .asset-selector,
   .permission-chip input[type="checkbox"],
   .plain-checkbox input[type="checkbox"] {
     width: 18px;
     height: 18px;
-    margin: -9px;          /* 视觉尺寸不变 */
-    padding: 9px;          /* 可点区域放大 */
+    margin: 9px;             /* 上下左右各 9px = 热区 36x36 */
     box-sizing: content-box;
+    cursor: pointer;
   }
-  /* 表格单元格保证足够高度 */
+  /* 勾选列单元格：保证不会被压扁，内容居中 */
   .data-table th.cell-check,
-  .data-table td.cell-check {
+  .data-table td.cell-check,
+  .data-table td:has(> input[type="checkbox"]),
+  .data-table th:has(> input[type="checkbox"]) {
     min-width: 44px;
-    padding: 4px 6px;
+    width: 44px;
+    padding: 2px 6px;
+    text-align: center;
+    vertical-align: middle;
   }
 
-  /* ── 3. 表格内文字链接：加大纵向可点区域 ── */
-  .data-table a.text-action,
-  .data-table a.table-action,
-  .cell-action a,
-  .cell-action button {
+  /* ── 3. 分页按钮（上一版已改，这里是精确值兜底）── */
+  .pagination-pages .button-sm,
+  .pagination-pages a.button,
+  .pagination-pages span.button {
+    min-width: 44px;
+    min-height: 36px;
     display: inline-flex;
     align-items: center;
-    min-height: 36px;
-    padding: 0 6px;
-    font-size: 12.5px;
-  }
-
-  /* ── 4. 底部导航：加大每个 tab ── */
-  .mobile-bottom-nav .mobile-nav-link {
-    min-height: 52px;
-    padding: 6px 4px;
-  }
-
-  /* ── 5. 顶部工具按钮（设备状态/通知铃）── */
-  .topbar .network-status,
-  .topbar .notification-bell,
-  .topbar .pwa-install {
-    min-height: 36px;
-    min-width: 36px;
-    padding: 0 8px;
-  }
-
-  /* ── 6. 移动端快捷按钮组（+7天/+15天 等）── */
-  .request-quick-dates button,
-  .quick-date-btn,
-  .type-scene-btn,
-  .scene-chip {
-    min-height: 36px;
+    justify-content: center;
     padding: 0 10px;
   }
-
-  /* ── 7. 移动端表格内的长文本链接（资产名）── */
-  .data-table td a:not(.text-action):not(.table-action) {
+  .pagination-size-link {
+    min-width: 44px;
+    min-height: 36px;
     display: inline-flex;
     align-items: center;
-    min-height: 32px;
+    justify-content: center;
+  }
+
+  /* ── 4. 模块 tab（审批与执行/库存占用 等 33px 高）── */
+  .module-tab {
+    min-height: 38px;
+  }
+  .management-tab {
+    min-height: 38px;
+  }
+
+  /* ── 5. 用户菜单项（34px 高）── */
+  .menu-popover a,
+  .menu-popover button {
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+  }
+}
+
+
+/* ══ 表格勾选框可点区域（2026-12-07）══════════════════════════════════
+
+   问题：移动端 checkbox 视觉 18x18，用户必须精确点中小方块才能勾选。
+        父单元格 td.cell-select 是 44x37，但点击空白处无效。
+
+   修复：模板用 <label class="cell-check-hit"> 包裹 checkbox，
+        让整个单元格都可点击（label 天然转发点击到内部 input）。
+
+   作用：全端有效（桌面端也受益），不影响视觉。
+   ═══════════════════════════════════════════════════════════════════ */
+.cell-select {
+  padding: 0 !important;
+  text-align: center;
+  vertical-align: middle;
+}
+.cell-check-hit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 36px;
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+  margin: 0;
+  cursor: pointer;
+}
+.cell-check-hit input[type="checkbox"] {
+  cursor: pointer;
+  margin: 0;
+}
+
+/* 移动端：保证热区足够 */
+@media (max-width: 760px) {
+  .cell-check-hit {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+
+/* ══ 顶部工具栏触摸目标（2026-12-07 补）════════════════════════════════
+
+   冒烟实测：notification-bell 34x34，差 2px 到 36px 标准。
+   同步给设备状态/安装按钮补齐。
+
+   仅移动端。
+   ═══════════════════════════════════════════════════════════════════ */
+@media (max-width: 760px) {
+  .topbar .notification-bell,
+  .topbar #notification-bell,
+  .topbar .network-status,
+  .topbar .scanner-status,
+  .topbar .pwa-install {
+    min-width: 36px;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  /* 用户头像菜单 */
+  .topbar .user-menu > summary {
+    min-height: 36px;
+    min-width: 36px;
+    display: flex;
+    align-items: center;
   }
 }

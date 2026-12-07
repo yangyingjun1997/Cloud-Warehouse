@@ -174,7 +174,7 @@
             <table class="data-table asset-table">
               <thead>
                 <tr>
-                  <th class="cell-select"><input type="checkbox" id="select-all-assets" data-no-row-nav aria-label="全选当前页"></th>
+                  <th class="cell-select"><label class="cell-check-hit"><input type="checkbox" id="select-all-assets" data-no-row-nav aria-label="全选当前页"></label></th>
                   <th>名称</th>
                   <th>资产编码</th>
                   <th>SN</th>
@@ -188,7 +188,7 @@
                 <tr class="asset-row has-row-arrow"
                     data-href="{% url 'warehouse_asset_edit' asset.id %}?next={{ request.get_full_path|urlencode }}"
                     tabindex="0">
-                  <td class="cell-select"><input class="asset-selector" type="checkbox" data-no-row-nav name="asset_ids" value="{{ asset.id }}" aria-label="选择 {{ asset.name }}"></td>
+                  <td class="cell-select"><label class="cell-check-hit"><input class="asset-selector" type="checkbox" data-no-row-nav name="asset_ids" value="{{ asset.id }}" aria-label="选择 {{ asset.name }}"></label></td>
                   <td>
                     <strong>{{ asset.name }}</strong>
                     {% if asset.model %}<small class="cell-sub">{{ asset.manufacturer }} {{ asset.model }}</small>{% endif %}
