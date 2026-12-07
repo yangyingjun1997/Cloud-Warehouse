@@ -1,0 +1,1093 @@
+/* 通用组件：工具类、筛选栏、表格、面板、指标卡、表单
+ * 拆分自 app.css L1414-L2501（2026-12-07 按顺序切片，保持规则顺序不变）
+ * 本文件由拆分脚本生成，修改请直接改本文件。
+ */
+
+/* ══ 样式工具类（2026-12-01）════════════════════════════════════════
+
+   为什么需要：
+   CSP 的 style-src 不覆盖 style="..." 属性（nonce 只对 <style> 标签有效），
+   全站 78 处内联样式全部被浏览器拦掉，表现为布局错乱与控制台刷警告。
+   把高频内联样式收敛成工具类，既消除 CSP 违规，也便于统一调整。
+
+   命名参考 Bootstrap：mt-14 = margin-top 14px，mb-10 = margin-bottom 10px。
+   这类工具类只用于「一次性微调间距」，不要用于组件主样式。 */
+
+.mt-6 { margin-top: 6px; }
+.mt-10 { margin-top: 10px; }
+.mt-12 { margin-top: 12px; }
+.mt-14 { margin-top: 14px; }
+.mt-16 { margin-top: 16px; }
+.mt-20 { margin-top: 20px; }
+.mt-22 { margin-top: 22px; }
+.mb-6 { margin-bottom: 6px; }
+.mb-8 { margin-bottom: 8px; }
+.mb-14 { margin-bottom: 14px; }
+.pb-9 { padding-bottom: 9px; }
+.w-72 { width: 72px; }
+.p-10-14 { padding: 10px 14px; }
+.d-inline { display: inline; }
+.text-coral { color: var(--coral); }
+.break-all { word-break: break-all; }
+.cursor-pointer { cursor: pointer; }
+
+/* ── 补充工具类（2026-12-01）─────────────────────────────────────
+   与内联样式替换配套使用。只放「单属性小工具」，
+   组件主样式仍在各组件区块定义。 */
+.d-inline { display: inline; }
+.d-block { display: block; }
+.d-none { display: none; }
+.d-flex { display: flex; }
+.d-grid { display: grid; }
+.gap-7 { gap: 7px; }
+.gap-8 { gap: 8px; }
+.gap-14 { gap: 14px; }
+.ml-12 { margin-left: 12px; }
+.text-11 { font-size: 11px; }
+.text-12 { font-size: 12px; }
+.text-13 { font-size: 13px; }
+.text-coral { color: var(--coral); }
+.text-muted { color: var(--muted); }
+.text-danger { color: #a33; }
+.break-all { word-break: break-all; }
+.cursor-pointer { cursor: pointer; }
+.max-720 { max-width: 720px; }
+.w-72 { width: 72px; }
+.w-fit { width: fit-content; }
+.opacity-5 { opacity: .5; }
+.link-reset { text-decoration: none; color: inherit; }
+.my-8 { margin: 8px 0; }
+.my-10 { margin: 10px 0; }
+.my-12 { margin: 12px 0; }
+.pb-9 { padding-bottom: 9px; }
+.p-10-14 { padding: 10px 14px; }
+.mt-6 { margin-top: 6px; }
+.mt-8 { margin-top: 8px; }
+.mt-10 { margin-top: 10px; }
+.mt-12 { margin-top: 12px; }
+.mt-14 { margin-top: 14px; }
+.mt-16 { margin-top: 16px; }
+.mt-20 { margin-top: 20px; }
+.mt-22 { margin-top: 22px; }
+.mb-6 { margin-bottom: 6px; }
+.mb-8 { margin-bottom: 8px; }
+.mb-10 { margin-bottom: 10px; }
+.mb-14 { margin-bottom: 14px; }
+
+/* 设备诊断面板按钮（web_base 内联 JS 动态创建，改用类名避免内联样式） */
+.diag-btn-toggle {
+  padding: 4px 10px; border-radius: 6px;
+  border: 1px solid #176e68; background: #e6f4f1;
+  color: #176e68; cursor: pointer;
+}
+.diag-btn-close {
+  padding: 4px 10px; border-radius: 6px;
+  border: 1px solid #cbd5d6; background: #fff; cursor: pointer;
+}
+
+/* 设备诊断面板（web_base 内联 JS 动态创建）
+   2026-12-01：原用 Object.assign(panel.style, {...}) 设置，
+   CSP 的 style-src 不覆盖 style 属性，会被拦掉，改为 class。 */
+.scan-diag-panel {
+  position: fixed;
+  top: 46px;
+  right: 16px;
+  z-index: 9999;
+  width: 330px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #d9e3e4;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
+  font-size: 12px;
+  line-height: 1.7;
+  color: #1c2d34;
+}
+
+/* 质保到期页的时间窗口切换：当前选中项加粗
+   （原用条件内联 style，CSP 会拦，改为类名） */
+.text-action.is-current { font-weight: 700; }
+
+/* ══ 成品设备页：新建折叠 + 危险操作分区（2026-12-01）════════════════
+
+   原因：新建成品与 BOM 导入常驻首屏占约 7 行，而这两件事不是高频操作；
+   拆散/删除/强制删除此前与「装入组件」混排，缺少视觉分隔。
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* 新建区 tab（手工创建 / BOM 导入） */
+.unit-create-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 8px 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.unit-create-tab {
+  padding: 7px 14px;
+  font-size: 13px;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+.unit-create-tab:hover { color: var(--teal); }
+.unit-create-tab.is-active {
+  color: var(--teal);
+  border-bottom-color: var(--teal);
+  font-weight: 600;
+}
+#unit-create-body > [data-create-panel] { padding: 12px 14px 4px; }
+#unit-create-body > [data-create-panel][hidden] { display: none; }
+
+/* 危险操作区：红色边框 + 明确标题，与正常操作视觉隔离 */
+.danger-zone-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--coral-soft);
+  border-bottom: 1px solid rgba(178, 59, 46, .2);
+}
+.danger-zone-head strong {
+  font-size: 13px;
+  color: var(--coral);
+}
+.danger-zone-head span {
+  font-size: 11px;
+  color: #8a5a54;
+}
+.danger-zone-body { padding: 12px 14px; }
+.danger-zone-body .inline-filter-form { margin: 0; }
+
+/* ══ 模板保存折叠区（2026-12-01）════════════════════════════════════
+   原「保存为常用模板」按钮与「保存草稿 / 提交并预占」并排，
+   提交时容易误点。移到折叠块，视觉权重低于主操作。 */
+.template-save-collapse {
+  margin-top: 12px;
+  border-top: 1px dashed var(--line);
+  padding-top: 10px;
+}
+.template-save-collapse > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+  transition: color 140ms ease;
+}
+.template-save-collapse > summary::-webkit-details-marker { display: none; }
+.template-save-collapse > summary::before {
+  content: "+";
+  font-weight: 700;
+  color: var(--teal);
+}
+.template-save-collapse[open] > summary::before { content: "−"; }
+.template-save-collapse > summary:hover { color: var(--teal); }
+.template-save-collapse .template-save-row { margin-top: 8px; }
+
+/* ══ 移动端：处理信息前置 ═══════════════════════════════════════════
+   快速出入库与新建申请在桌面端是「候选物品 | 表单」左右分栏。
+   手机上会上下堆叠，表单位于很下方，选完物品要滑很久才能填字段。
+
+   改法：760px 以下用 flex order 把表单提到候选物品之前。
+   这样用户先看到「选了什么类型、要填什么」，再去左侧（上方）挑物品。
+
+   注意：不改 DOM 顺序，只改视觉顺序 —— 键盘 Tab 顺序仍是
+   「候选物品 → 表单」，与桌面端一致，不影响读屏。 */
+@media (max-width: 760px) {
+  .request-workspace {
+    display: flex;
+    flex-direction: column;
+  }
+  .request-workspace .request-form { order: 1; }
+  .request-workspace .request-candidates { order: 2; }
+
+  /* 表单在手机上一屏放不下时，给主体留出滚动余量 */
+  .request-form .selected-items { max-height: 40vh; overflow-y: auto; }
+
+  /* 提交区吸底：手机上填完字段不用滑到最底才能提交 */
+  .request-form .form-actions {
+    position: sticky;
+    bottom: 0;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    padding: 10px 0;
+    z-index: 5;
+  }
+}
+
+/* ══ 成品设备页专属样式（2026-12-01 从模板内联 <style> 移出）════════
+
+   原本这些规则写在 composite_unit.html 的 <style> 里，每次访问都内联传输。
+   移到这里后可由浏览器缓存。同时解决了一个隐蔽问题：
+   模板内联的 .danger-zone 定义会覆盖 app.css 里的新版规则
+   （内联 style 位置更靠后，同优先级后者胜出）。 */
+
+.unit-row.selected { background: var(--teal-soft, #e6f5f3); box-shadow: inset 3px 0 0 var(--teal, #1f7a70); }
+  .unit-row.selected td { font-weight: 600; }
+  .unit-row:hover { background: #f4f8f8; }
+  .unit-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 960px) { .unit-layout { grid-template-columns: 1fr; } }
+  /* 左列只在自然高度内粘住顶部，避免短面板拉出大段空白 */
+  .unit-sticky { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+  /* 右列：筛选在上、列表在下，纵向紧密排列，避免网格自动换行错位 */
+  .unit-right { display: grid; gap: 14px; align-content: start; min-width: 0; }
+  /* 页面级紧凑化：压缩面板、表格、表单的留白，让一屏内容更满 */
+  .unit-page .panel { padding: 14px 16px; }
+  .unit-page .panel-head { margin-bottom: 10px; }
+  .unit-page .form-grid { gap: 10px; margin-top: 10px; }
+  .unit-page .form-field { gap: 4px; }
+  .unit-page .data-table th, .unit-page .data-table td { padding: 7px 6px; }
+  .unit-page .management-form .form-actions, .unit-page .form-actions { margin-top: 10px; }
+  .history-toggle { cursor: pointer; user-select: none; color: var(--teal, #1f7a70); font-weight: 600; }
+  .history-toggle:hover { text-decoration: underline; }
+  .danger-zone { margin-top: 14px; padding: 12px 14px; border: 1px dashed #d98a8a; border-radius: 8px; background: #fdf6f6; }
+  .unit-filter-form { grid-template-columns: minmax(220px, 1fr) minmax(160px, .6fr) auto; gap: 15px; }
+  .unit-filter-form .form-field input,
+  .unit-filter-form .form-field select { min-height: 38px; padding: 9px 10px; }
+  .inline-filter-form { display: flex; align-items: end; gap: 10px; }
+  .inline-filter-form .form-field { flex: 1; }
+  .inline-filter-form .form-field input { min-height: 38px; padding: 9px 10px; }
+
+/* ══ 「资产管住了」指标卡（2026-12-01）══════════════════════════════
+
+   甲方视角的核心指标：一屏回答"系统有没有用"。
+   口径：有编码 + 有库位 + 有序列号 = 管住了。
+   视觉上用一个进度条 + 待完善清单，比一堆指标卡更直击问题。
+   ═══════════════════════════════════════════════════════════════════ */
+
+.managed-panel { margin-bottom: 14px; }
+.managed-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  padding: 14px 16px;
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .managed-body { grid-template-columns: 1fr; gap: 12px; }
+}
+
+.managed-meter { display: flex; flex-direction: column; gap: 8px; }
+.managed-figure {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.managed-figure strong {
+  font-size: 34px;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--teal);
+  font-variant-numeric: tabular-nums;
+}
+.managed-figure span { font-size: 12px; color: var(--muted); }
+
+.managed-track {
+  height: 10px;
+  overflow: hidden;
+  background: #edf2f2;
+  border-radius: 6px;
+}
+.managed-fill {
+  height: 100%;
+  min-width: 3px;
+  border-radius: inherit;
+  /* 宽度由 filter-bar.js 读取 data-value 设置（避免内联 style 被 CSP 拦） */
+  background: var(--teal);
+  transition: width 400ms ease;
+}
+.managed-fill.is-good { background: var(--teal); }
+.managed-fill.is-fair { background: var(--amber); }
+.managed-fill.is-poor { background: var(--coral); }
+
+.managed-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.managed-hint a { color: var(--teal); }
+
+.managed-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.managed-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 10px;
+  background: #fafcfc;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+}
+.managed-list li a { color: var(--ink); font-weight: 600; }
+.managed-list li small {
+  color: var(--coral);
+  font-size: 11px;
+  font-family: ui-monospace, Consolas, monospace;
+}
+.managed-list .managed-more {
+  background: transparent;
+  border: none;
+  padding: 2px 10px;
+}
+.managed-list .managed-more a { color: var(--teal); font-weight: 500; }
+
+.justify-center { justify-content: center; }
+
+/* ══ 库存中心工具入口（2026-12-01）══════════════════════════════════
+   12 个入口平铺 → 4 个主入口 + 「更多工具」折叠。
+   甲方看不懂「改管理方式」「补货建议」，主入口只说人话。 */
+.tool-more {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  border-top: 1px dashed var(--line);
+  padding-top: 8px;
+}
+.tool-more > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+}
+.tool-more > summary::-webkit-details-marker { display: none; }
+.tool-more > summary::before {
+  content: "+";
+  font-weight: 700;
+  color: var(--teal);
+}
+.tool-more[open] > summary::before { content: "−"; }
+.tool-more-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.tool-more-body > a {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+  background: #fafcfc;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.tool-more-body > a:hover {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+.tool-more-body strong { display: block; font-size: 13px; }
+.tool-more-body span { color: var(--muted); font-size: 11px; }
+
+/* 筛选栏分档（2026-12-01，用户反馈「一律折叠矫枉过正」）
+   ≤3 项直接展开，不显示折叠按钮 —— 折叠 1-3 个筛选毫无意义。
+   4-6 项默认展开，保留收起能力。
+   ≥7 项默认折叠（见模板里的 hidden 属性）。 */
+.filter-static .filter-toggle-row { display: none; }
+.filter-static .filter-body { display: block !important; }
+
+/* ══ 报表时间范围标签（2026-12-01）══════════════════════════════════
+   「快捷日期」原来是折叠筛选里的一个下拉，用户想换时间要先点「筛选」。
+   改成常驻标签组，点一下直接切换，报表页打开即可操作。 */
+.period-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.period-tab {
+  padding: 6px 14px;
+  font-size: 13px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  text-decoration: none;
+  transition: color 140ms ease, border-color 140ms ease,
+              background-color 140ms ease;
+}
+.period-tab:hover { color: var(--teal); border-color: var(--teal); }
+.period-tab.is-active {
+  color: #fff;
+  background: var(--teal);
+  border-color: var(--teal);
+  font-weight: 600;
+}
+
+/* ══ 申请页一屏布局（2026-12-01）════════════════════════════════════
+
+   实测（1366x768）：
+     固定区域（顶栏+tab+面包屑+标题+提交区+边距）= 266px
+     新建申请表单 = 342px
+     快速出入库表单 = 528px
+   可用高度 502px —— 新建申请刚好够，快速出入库差 26px。
+
+   但页面上「候选物品」列表无高度限制，物品多时会把表单推下去。
+   本段给它限高并允许滚动，让表单始终在首屏。
+
+   同时压缩标题区与表单行距，为 1366 宽屏留出余量。 */
+
+/* 1. 页面标题区压缩：说明文字限制为一行，超出省略 */
+.request-create-head .page-copy,
+.quick-process-head .page-copy,
+.request-page-head .page-copy {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 720px;
+}
+
+/* 2. 候选物品列表限高：物品再多也不把表单推下去 */
+.request-candidates .candidate-list,
+.request-candidates .compact-choice-list {
+  max-height: 200px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* 已选物品列表也不限高但不超过 3 行 */
+.request-form .selected-items,
+.request-form .selected-item-list {
+  max-height: 132px;
+  overflow-y: auto;
+}
+
+/* 3. 表单紧凑化：行距从 10px 减到 8px，label 与控件间距 4px -> 3px */
+.request-form .form-grid,
+.quick-process-form .form-grid {
+  gap: 8px 10px;
+}
+.request-form .form-field,
+.quick-process-form .form-field {
+  gap: 3px;
+}
+.request-form .form-field label,
+.quick-process-form .form-field label {
+  line-height: 15px;
+}
+
+/* 4. 提交区吸底：即使内容略高，按钮也始终可见 */
+.request-form .form-actions,
+.quick-process-form .form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  margin-top: 8px;
+  padding: 8px 0;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+/* 5. 窄屏（<=1200px）进一步压缩：左右分栏改上下堆叠时减少留白 */
+@media (max-width: 1200px) {
+  .request-workspace { gap: 12px; }
+  .request-candidates .candidate-list,
+  .request-candidates .compact-choice-list { max-height: 160px; }
+}
+
+/* 6. 低高度屏幕（<=800px 高）：优先保证表单可见 */
+@media (max-height: 800px) {
+  .request-candidates .candidate-list,
+  .request-candidates .compact-choice-list { max-height: 140px; }
+  .request-form .form-grid,
+  .quick-process-form .form-grid { gap: 6px 8px; }
+}
+
+/* 无权限提示（2026-12-01）
+   此前普通员工打开管理页看到空白，不知道是没权限还是系统坏了。 */
+.no-permission {
+  max-width: 480px;
+  margin: 60px auto;
+  padding: 32px 24px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.no-permission-mark {
+  font-size: 34px;
+  line-height: 1;
+  margin-bottom: 14px;
+  opacity: .55;
+}
+.no-permission h2 { margin: 0 0 10px; font-size: 17px; color: var(--ink); }
+.no-permission p { margin: 0 0 8px; font-size: 13px; line-height: 1.7; color: var(--muted); }
+.no-permission .no-permission-hint { margin-bottom: 18px; }
+
+/* ══ 业务类型场景按钮（2026-12-01）══════════════════════════════════
+   从 quick_inventory_process.html 的内联 <style> 抽出，
+   供「新建申请」与「快速出入库」共用 —— 两个入口是同一套交互，
+   样式必须只有一份，否则必然漂移。 */
+
+  /* 出入库类型的场景按钮（2026-12-01）：22 项下拉改为 4 个场景大按钮。 */
+  .type-scene-field { gap: 8px; }
+  .type-scene-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 8px; margin: 6px 0 4px;
+  }
+  .type-scene {
+    display: flex; flex-direction: column; align-items: flex-start;
+    gap: 2px; padding: 10px 12px; text-align: left; cursor: pointer;
+    background: #fff; border: 1.5px solid var(--line); border-radius: 8px;
+    transition: border-color 140ms ease, background-color 140ms ease,
+                transform 120ms ease;
+  }
+  .type-scene:hover { border-color: var(--teal); background: var(--teal-soft); }
+  .type-scene:active { transform: translateY(1px); }
+  .type-scene.is-active {
+    border-color: var(--teal); background: var(--teal-soft);
+    box-shadow: 0 0 0 3px rgba(24, 115, 110, .10);
+  }
+  .ts-icon { font-size: 15px; line-height: 1; color: var(--teal); }
+  .ts-title { font-size: 13px; font-weight: 600; }
+  .ts-desc { font-size: 11px; color: var(--muted); }
+  .type-scene-sub {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    padding: 8px 10px; background: #fafcfc;
+    border: 1px dashed var(--line); border-radius: 8px;
+  }
+  .ts-sub-label { font-size: 11px; color: var(--muted); }
+  .ts-sub-sep { width: 1px; height: 14px; background: var(--line); }
+  .type-sub {
+    padding: 5px 12px; font-size: 12px; cursor: pointer;
+    background: #fff; border: 1px solid var(--line); border-radius: 20px;
+    transition: border-color 140ms ease, color 140ms ease,
+                background-color 140ms ease;
+  }
+  .type-sub:hover { border-color: var(--teal); color: var(--teal); }
+  .type-sub.is-active {
+    background: var(--teal); color: #fff; border-color: var(--teal);
+    font-weight: 600;
+  }
+  .type-scene-current { margin: 0; font-size: 11px; color: var(--muted); }
+  .type-scene-current strong { color: var(--ink); }
+  @media (max-width: 760px) {
+    .type-scene-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+/* ══ 相邻面板统一间距（2026-12-02）══════════════════════════════════
+
+   问题：两个相邻的 <section class="panel"> 直接贴合，视觉上像一个容器。
+   实测全站 10 个页面、20+ 处（工作台/成品设备/盘点/审计/一致性/
+   账权/导入/库存预警/审批/报表）。
+
+   原因：app.css 里没有 .panel 的 margin，也没有相邻间距规则。
+   此前只在「我的审批」手动加过一次 mb-14，属于打补丁。
+
+   现在用相邻兄弟选择器统一处理，模板零改动。
+
+   排除三种情况，避免双重间距：
+   1. grid 容器内部 —— 间距由 gap 负责
+   2. details 内部 —— 折叠区自带视觉分组
+   3. 已带 mt-*/mb-*/my-* 的 —— 尊重模板里显式写的间距
+*/
+
+.panel + .panel:not(.mt-6):not(.mt-8):not(.mt-10):not(.mt-12):not(.mt-14):not(.mt-16):not(.mt-20):not(.mt-22):not(.mb-6):not(.mb-8):not(.mb-10):not(.mb-14):not(.my-8):not(.my-10):not(.my-12) {
+  margin-top: 14px;
+}
+
+/* grid 内部的 panel 不加间距（gap 已处理） */
+.workflow-grid > .panel + .panel,
+.panel-grid > .panel + .panel,
+.report-grid > .panel + .panel,
+.metric-grid > .panel + .panel,
+.managed-body > .panel + .panel,
+.unit-layout .panel + .panel,
+.unit-right > .panel + .panel,
+.lifecycle-grid .panel + .panel {
+  margin-top: 0;
+}
+
+/* details 内部的 panel 不加间距 */
+details .panel + .panel {
+  margin-top: 0;
+}
+
+/* 移动端可折叠区内部的 panel 也不加 */
+.mobile-collapse .panel + .panel {
+  margin-top: 0;
+}
+
+/* ══ 筛选容器压缩（2026-12-02）══════════════════════════════════════
+
+   实测问题：筛选栏有两层容器叠加，折叠状态下只显示一个「筛选」按钮，
+   却占约 88px 高度：
+     .panel management-filter  padding 19×2 = 38
+     .filter-bar               padding 10×2 = 20
+     .filter-toggle            高约 30
+   
+   压缩措施：
+   1. 外层 .panel 在承载 filter-bar 时去掉 padding（避免双层面板感）
+   2. filter-bar 自身 padding 降到 8px 12px
+   3. 折叠按钮 padding 降到 5px 12px，字号 12px
+   4. filter-bar 的外边距由父级的 mt-14 负责，这里去掉 margin-bottom
+*/
+
+.panel.management-filter:has(.filter-bar) {
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+
+.filter-bar {
+  margin: 0;
+  padding: 8px 12px;
+}
+
+.filter-toggle {
+  padding: 5px 12px;
+  font-size: 12px;
+}
+
+.filter-toggle-row { gap: 8px; }
+.filter-body { margin-top: 8px; }
+
+/* 展开后字段更紧凑 */
+.filter-bar .management-filter-form {
+  gap: 6px 8px;
+}
+.filter-bar .management-filter-form .form-field {
+  grid-template-rows: 15px 30px;
+  gap: 3px;
+}
+.filter-bar .management-filter-form input,
+.filter-bar .management-filter-form select {
+  height: 30px;
+  min-height: 30px;
+  max-height: 30px;
+  padding: 3px 7px;
+  font-size: 12px;
+}
+
+/* ══ 页面操作按钮统一（2026-12-02）══════════════════════════════════
+
+   实测问题：各页面的操作按钮位置和大小不一致——
+   我的申请/出入库记录/报表中心 有 .page-actions（右上），
+   库存中心/审计日志 没有，按钮散落在页面各处。
+
+   统一规范：
+   - 位置：page-heading 内右侧，与标题同一行
+   - 尺寸：高度 32px，padding 7px 14px，字号 12px
+   - 间距：按钮之间 8px
+*/
+
+.page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.page-heading > div:first-child { min-width: 0; flex: 1; }
+
+.page-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.page-actions .button,
+.page-heading .page-actions .button {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 12px;
+  line-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+/* 页面顶部到第一个区块的间距由标题区负责，避免与 mt-14 叠加 */
+.page-heading + .panel,
+.page-heading + .metric-grid,
+.page-heading + .filter-bar,
+.page-heading + section {
+  margin-top: 14px;
+}
+
+/* 说明文字：压成一行，超出省略 */
+.page-copy {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 680px;
+}
+
+/* ══ 经营看板（2026-12-02）══════════════════════════════════════════
+
+   甲方视角：不看操作明细，只看「仓库运转得好不好」。
+   5 个指标 + 月度趋势 + 借用排行。
+
+   配色语义（与资产信息完整度一致）：
+     绿色 = 健康（利用率 ≥70% / 归还率 ≥90%）
+     黄色 = 一般
+     红色 = 需关注
+*/
+
+.biz-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.biz-card {
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.biz-label {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.biz-value {
+  margin: 0 0 6px;
+  font-size: 32px;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.biz-value small {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-left: 2px;
+}
+
+.biz-note {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.biz-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--teal);
+}
+
+.biz-track {
+  height: 8px;
+  overflow: hidden;
+  background: #edf2f2;
+  border-radius: 5px;
+  margin-top: 6px;
+}
+.biz-fill {
+  height: 100%;
+  min-width: 3px;
+  border-radius: inherit;
+  background: var(--teal);
+  transition: width 400ms ease;
+}
+.biz-fill.is-good { background: var(--teal); }
+.biz-fill.is-fair { background: var(--amber); }
+.biz-fill.is-poor { background: var(--coral); }
+
+/* 月度趋势条 */
+.biz-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0;
+}
+.biz-bar-row {
+  display: grid;
+  grid-template-columns: 74px 1fr 60px 110px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+.biz-bar-label {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.biz-bar-track {
+  height: 10px;
+  overflow: hidden;
+  background: #edf2f2;
+  border-radius: 5px;
+}
+.biz-bar-fill {
+  height: 100%;
+  min-width: 2px;
+  background: var(--blue);
+  border-radius: inherit;
+  transition: width 400ms ease;
+}
+.biz-bar-count {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.biz-bar-detail {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* 借用排行 */
+.biz-ranking {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.biz-rank-row {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.biz-rank-row:last-child { border-bottom: none; }
+.biz-rank-no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  background: #f2f5f5;
+  border-radius: 50%;
+}
+.biz-rank-row:first-child .biz-rank-no {
+  color: #fff;
+  background: var(--teal);
+}
+.biz-rank-name { color: var(--ink); }
+.biz-rank-count {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 指标说明 */
+.biz-defs {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.biz-defs dt {
+  color: var(--ink);
+  font-weight: 600;
+  margin-top: 10px;
+}
+.biz-defs dt:first-child { margin-top: 0; }
+.biz-defs dd {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+
+@media (max-width: 760px) {
+  .biz-bar-row {
+    grid-template-columns: 66px 1fr 52px;
+  }
+  .biz-bar-detail { display: none; }
+}
+
+/* 金额卡片（2026-12-02）
+   与其他指标卡区分：金额用青绿强调色，数字稍小避免溢出。
+   金额可能很大（如 168000），用 tabular-nums 对齐。 */
+.biz-card.is-money {
+  background: #fafcfc;
+  border-color: #d8e6e5;
+}
+.biz-value.money {
+  font-size: 24px;
+  color: var(--teal);
+  letter-spacing: -.02em;
+}
+.biz-value.money small { font-size: 12px; }
+
+/* 部门维度（2026-12-02）
+   与月度趋势共用 biz-bar-row，但部门名可能更长，调整第一列宽度。 */
+.biz-dept-row { grid-template-columns: 88px 1fr 68px 52px; }
+.biz-dept-row .biz-bar-fill { background: var(--teal); }
+
+/* 人员排行里的部门小字 */
+.biz-rank-dept {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--muted);
+  background: #f2f5f5;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
+/* 指标说明两列布局（项目变多后单列太长） */
+@media (min-width: 860px) {
+  .biz-defs-cols {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px 28px;
+  }
+  .biz-defs-cols dt { margin-top: 0; }
+}
+
+@media (max-width: 760px) {
+  .biz-dept-row { grid-template-columns: 72px 1fr 56px; }
+  .biz-dept-row .biz-bar-detail { display: none; }
+}
+
+/* 环比变化（2026-12-02）
+   显示「较上期 ↑12%」，与指标卡配套。
+   向上用绿色（业务增长）、向下用红色（业务萎缩），
+   这对仓库来说符合直觉：出库多说明用得多。 */
+.biz-delta {
+  margin: 4px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.biz-delta.is-up { color: var(--teal); }
+.biz-delta.is-down { color: var(--coral); }
+.biz-delta.is-flat { color: var(--muted); font-weight: 400; }
+.biz-delta-prev {
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* ══ 库存中心间距统一（2026-12-02）════════════════════════════════════
+
+   问题（实测）：
+     .metric-grid 有 5 处 margin-top（22/14/12/16px），
+     .management-bar 被后面的媒体查询覆盖成 margin-top: 0，
+     导致搜索栏紧贴指标卡，看起来"溢出堆叠"。
+
+   修法：
+     - 指标卡下间距用 --metric-gap 变量统一
+     - 搜索栏恢复自己的 margin-top，不再被覆盖
+     - 用 :where() 降权，不和其他规则打架
+*/
+:root {
+  --metric-gap: 14px;
+}
+
+/* 指标卡与下方搜索栏之间，始终留一个间距 */
+.management-metrics {
+  margin-top: var(--metric-gap);
+  margin-bottom: var(--metric-gap);
+}
+
+/* 搜索栏：紧跟指标卡时不要贴边 */
+.management-metrics + .management-bar,
+.management-metrics + form.management-bar {
+  margin-top: 0;   /* 由上面的 margin-bottom 提供间距 */
+}
+
+/* 若搜索栏前面不是指标卡（如直接用搜索栏的页面），给正常间距 */
+.management-bar {
+  margin-top: var(--metric-gap);
+}
+
+/* ══ 工作台：标题区按钮与下方内容分离（2026-12-02）══════════════════
+
+   问题：右上角三个操作按钮与「资产信息完整度」容器距离过近。
+   修法：给 hero-actions 所在区块和下方容器之间加间距。
+*/
+.hero-actions,
+.page-heading .page-actions {
+  margin-bottom: 2px;
+}
+
+/* 工作台首屏区块与后续容器的分离 */
+.workspace-hero,
+.hero-panel {
+  margin-bottom: 20px;
+}
+
+/* 2026-12-02：工作台首屏底部原来只有 2px padding
+   （.workspace-hero { padding: 4px 0 2px }），
+   导致右上角按钮与下方「资产信息完整度」贴太近。
+   这里显式补足底部间距。 */
+.workspace-hero {
+  padding-bottom: 18px;
+}
+
+/* 首屏概览卡与标题区之间由 padding-bottom 提供间距，不再叠加 margin */
+.workspace-hero + .metric-grid,
+.workspace-hero + .task-summary {
+  margin-top: 0;
+}
+
+/* 资产信息完整度这类首屏卡片，上方留白 */
+.metric-grid:first-of-type,
+.completeness-card {
+  margin-top: 20px;
+}
+
+/* ══ 系统配置中心（2026-12-02）════════════════════════════════════════
+
+   12 项基础资料的卡片网格。
+   每张卡片显示名称和条目数，点击进入对应维护页。
+*/
+.setup-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.setup-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  background: #fafcfc;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  text-decoration: none;
+  transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+.setup-card:hover {
+  border-color: #8ebbb6;
+  box-shadow: 0 4px 12px rgba(28, 45, 52, .08);
+  transform: translateY(-1px);
+}
+.setup-card strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.setup-card-count {
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+

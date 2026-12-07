@@ -1,0 +1,3008 @@
+/* 页面专属：库存中心、审批、成品设备、申请、看板、报表
+ * 拆分自 app.css L2502-L5504（2026-12-07 按顺序切片，保持规则顺序不变）
+ * 本文件由拆分脚本生成，修改请直接改本文件。
+ */
+
+/* ══ 库存中心重做（2026-12-02）════════════════════════════════════════
+
+  设计：极简列表版
+    - 顶部数字并入副标题，不占首屏
+    - tab 行 + 视图切换同一行
+    - 表格 6 个数据列：名称/资产编码/SN/状态/位置/持有人
+    - 分组视图用 details 折叠
+    - 浮动批量操作条
+*/
+
+/* tab 行与视图切换同一水平线 */
+.warehouse-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.warehouse-toolbar .management-tabs {
+  margin: 0;
+}
+
+/* 视图切换：小尺寸文字按钮，不抢视觉焦点 */
+.view-switch {
+  display: inline-flex;
+  padding: 2px;
+  background: #f0f4f4;
+  border-radius: 6px;
+  gap: 2px;
+}
+.view-switch-btn {
+  padding: 5px 12px;
+  font-size: 12px;
+  color: var(--muted);
+  text-decoration: none;
+  border-radius: 4px;
+  transition: background-color 140ms ease, color 140ms ease;
+  white-space: nowrap;
+}
+.view-switch-btn:hover {
+  color: var(--ink);
+}
+.view-switch-btn.is-active {
+  color: var(--ink);
+  font-weight: 600;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(23, 50, 57, .08);
+}
+
+/* 资产表格：信息密度优先 */
+.asset-table th,
+.asset-table td {
+  padding: 9px 12px;
+  vertical-align: middle;
+}
+.asset-table td strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+.cell-sub {
+  display: block;
+  margin-top: 1px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.cell-select {
+  width: 34px;
+  text-align: center;
+}
+.cell-action {
+  width: 92px;
+  text-align: right;
+  white-space: nowrap;
+}
+.cell-action a {
+  font-size: 12px;
+}
+
+/* 分组视图 */
+.asset-group {
+  margin-top: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.asset-group + .asset-group {
+  margin-top: 8px;
+}
+.asset-group-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  cursor: pointer;
+  list-style: none;
+  background: #fafcfc;
+  border-bottom: 1px solid transparent;
+  transition: background-color 140ms ease;
+  user-select: none;
+}
+.asset-group-head::-webkit-details-marker { display: none; }
+.asset-group-head:hover { background: #f4f9f8; }
+.asset-group[open] > .asset-group-head {
+  border-bottom-color: var(--line);
+}
+/* 折叠箭头：用 CSS 伪元素，避免额外标签 */
+.asset-group-head::before {
+  content: '▸';
+  color: var(--muted);
+  font-size: 11px;
+  transition: transform 160ms ease;
+}
+.asset-group[open] > .asset-group-head::before {
+  transform: rotate(90deg);
+}
+.asset-group-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.asset-group-name code {
+  margin-left: 6px;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--muted);
+  background: #eef3f2;
+  border-radius: 3px;
+}
+.asset-group-count {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.asset-group-stats {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 分组内的表格去掉重复边框 */
+.asset-group .table-scroll { border: none; }
+.asset-group .asset-table thead th {
+  background: #fbfdfd;
+  font-size: 11px;
+}
+
+/* 浮动批量操作条 */
+.bulk-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--nav);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(23, 50, 57, .22);
+  color: #fff;
+}
+.bulk-bar[hidden] { display: none; }
+.bulk-bar-count {
+  font-size: 12px;
+  color: #c7d6d5;
+  white-space: nowrap;
+}
+.bulk-bar-count strong {
+  color: #fff;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+/* 移动端让出底部导航栏 */
+@media (max-width: 760px) {
+  .bulk-bar {
+    bottom: 76px;
+    left: 12px;
+    right: 12px;
+    transform: none;
+    justify-content: space-between;
+  }
+}
+
+/* 分页 */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 12px;
+}
+.pagination-info {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ══ 资产表格列宽修复（2026-12-02）════════════════════════════════════
+
+   bug：全局 .data-table 用 table-layout: fixed，
+        但 .asset-table 没设列宽，8 列平分后每格几十 px，
+        内容换行堆叠，完全看不清。
+
+   修法：asset-table 改回 auto 布局（按内容分配），
+        给关键列设 min-width 兜底。
+*/
+.asset-table {
+  table-layout: auto;
+}
+.asset-table th:nth-child(1),
+.asset-table td:nth-child(1) { width: 36px; }          /* 复选框 */
+.asset-table th:nth-child(2),
+.asset-table td:nth-child(2) { min-width: 180px; }     /* 名称 */
+.asset-table th:nth-child(3),
+.asset-table td:nth-child(3) { min-width: 110px; }     /* 资产编码 */
+.asset-table th:nth-child(4),
+.asset-table td:nth-child(4) { min-width: 150px; }     /* SN */
+.asset-table th:nth-child(5),
+.asset-table td:nth-child(5) { width: 90px; }          /* 状态 */
+.asset-table th:nth-child(6),
+.asset-table td:nth-child(6) { min-width: 130px; }     /* 位置 */
+.asset-table th:nth-child(7),
+.asset-table td:nth-child(7) { min-width: 90px; }      /* 持有人 */
+
+/* 行可点击进入详情 */
+.asset-row {
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+.asset-row:hover {
+  background: #f4f9f8;
+}
+.asset-row:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+}
+/* 行内复选框和链接保持自己的点击行为，不触发跳转 */
+.asset-row .cell-select { cursor: default; }
+
+/* 分组行（单表格里的分组头） */
+.asset-group-row > td {
+  padding: 0 !important;
+  background: #fafcfc;
+  border-top: 2px solid var(--line);
+}
+.asset-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+.asset-group-toggle:hover {
+  background: #f4f9f8;
+}
+.asset-group-toggle strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+.asset-group-toggle code {
+  padding: 1px 5px;
+  font-size: 10px;
+  color: var(--muted);
+  background: #eef3f2;
+  border-radius: 3px;
+}
+.asset-group-caret {
+  display: inline-block;
+  font-size: 10px;
+  color: var(--muted);
+  transition: transform 160ms ease;
+}
+.asset-group-toggle[aria-expanded="false"] .asset-group-caret {
+  transform: rotate(-90deg);
+}
+.asset-group-count {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.asset-group-stats {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* tab 上的数量徽标 */
+.tab-count {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 4px;
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--muted);
+  text-align: center;
+  background: #eef3f2;
+  border-radius: 8px;
+}
+.management-tab.active .tab-count {
+  color: #fff;
+  background: var(--teal);
+}
+
+/* 搜索栏里的功能按钮靠右 */
+.management-bar .management-search {
+  flex: 1 1 auto;
+}
+.management-bar > .button:first-of-type {
+  margin-left: auto;
+}
+
+/* ══ 类型卡片网格（2026-12-03）════════════════════════════════════════
+
+   用户反馈：分组视图和列表视图没区别，类型名不醒目。
+
+   现在分组视图 = 类型卡片网格（看大盘）
+        列表视图 = 明细表格（查具体）
+   两者定位完全不同，一眼就能区分。
+*/
+.type-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
+}
+
+.type-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  text-decoration: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.type-card:hover {
+  border-color: #8ebbb6;
+  box-shadow: 0 6px 18px rgba(23, 50, 57, .10);
+  transform: translateY(-2px);
+}
+
+.type-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.type-card-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.3;
+}
+.type-card-head code {
+  padding: 1px 6px;
+  font-size: 10px;
+  color: var(--muted);
+  background: #eef3f2;
+  border-radius: 3px;
+}
+
+/* 大数字：卡片的视觉焦点 */
+.type-card-total {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+}
+.type-card-total strong {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--teal);
+  font-variant-numeric: tabular-nums;
+}
+.type-card-total span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.type-card-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.type-stat {
+  padding: 2px 8px;
+  font-size: 11px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+.type-stat.is-in {
+  color: #1f6f64;
+  background: #e2f2ef;
+}
+.type-stat.is-out {
+  color: #a35a1b;
+  background: #fdf0e2;
+}
+.type-stat.is-min {
+  color: var(--muted);
+  background: #f0f4f4;
+}
+
+.type-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.type-card-arrow {
+  font-size: 16px;
+  line-height: 1;
+  color: var(--muted);
+  transition: transform 160ms ease, color 160ms ease;
+}
+.type-card:hover .type-card-arrow {
+  color: var(--teal);
+  transform: translateX(3px);
+}
+
+/* ══ 行可点击的视觉提示（2026-12-03）══════════════════════════════════
+
+   用户担心：点行进入但看不出能点。
+   三处提示：
+     1. 行尾 › 箭头（用 CSS 伪元素，不加 HTML 列）
+     2. hover 整行变色 + 箭头往右移
+     3. 光标手型
+     4. 复选框点击区加大到 40px（减少误触）
+*/
+.has-row-arrow > td:last-child {
+  position: relative;
+}
+.has-row-arrow > td:last-child::after {
+  content: '›';
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 16px;
+  line-height: 1;
+  color: #c4d2d1;
+  transition: transform 140ms ease, color 140ms ease;
+}
+.has-row-arrow:hover > td:last-child::after {
+  color: var(--teal);
+  transform: translateY(-50%) translateX(3px);
+}
+/* 给箭头留出位置，避免压住文字 */
+.has-row-arrow > td:last-child {
+  padding-right: 26px;
+}
+
+/* 复选框点击区加大（移动端友好） */
+.asset-table .cell-select {
+  width: 44px;
+  padding-left: 12px;
+}
+.asset-table .cell-select input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+/* 列表视图的行也要能看出可点 */
+.asset-row.has-row-arrow {
+  cursor: pointer;
+}
+
+/* 个人资料页的系统维护入口（2026-12-03） */
+.maintenance-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.maintenance-link {
+  display: block;
+  padding: 12px 14px;
+  background: #fafcfc;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  text-decoration: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.maintenance-link:hover {
+  background: #f4f9f8;
+  border-color: #8ebbb6;
+}
+.maintenance-link strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--ink);
+  font-size: 13px;
+}
+.maintenance-link span {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* ══ 成品设备页（2026-12-03 重设计）════════════════════════════════════
+
+   改动：
+     1. 去掉左右分栏，改单栏（与资产页一致）
+     2. 筛选栏一栏紧凑，节省垂直空间
+     3. 表格撑满剩余高度，消除底部空白
+     4. 新建/详情改弹窗
+*/
+.unit-table-panel {
+  /* 撑满剩余高度，不留空 */
+  min-height: calc(100vh - 320px);
+}
+
+/* 筛选栏里的下拉框，与搜索框等高 */
+.management-bar .management-bar-select {
+  flex: 0 0 auto;
+  min-width: 180px;
+  height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+
+/* 成品列表行的箭头提示复用 .has-row-arrow（已在资产页统一定义） */
+.unit-row.cursor-pointer {
+  cursor: pointer;
+}
+
+/* 弹窗尺寸：成品弹窗比账号弹窗宽一些（有表格） */
+.unit-dialog {
+  width: min(920px, 92vw);
+  max-height: 88vh;
+}
+.unit-detail-dialog {
+  width: min(1040px, 94vw);
+}
+
+.unit-dialog .account-dialog-body {
+  max-height: calc(88vh - 120px);
+  overflow-y: auto;
+}
+
+/* 详情弹窗内的区块标题 */
+.unit-section-title {
+  margin: 16px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.unit-section-title:first-child {
+  margin-top: 0;
+}
+
+/* 新建弹窗内的 tab（复用已有的 unit-create-tabs 样式，仅调整间距） */
+.unit-dialog .unit-create-tabs {
+  margin-bottom: 14px;
+}
+
+/* ══ 成品设备弹窗重构（2026-12-03）════════════════════════════════════
+
+   问题：
+     1. X 按钮用 × 字符，部分字体下渲染成异形
+     2. 弹窗内容全堆在一起，没有层次
+
+   修法：
+     1. X 按钮改用内联 SVG，不依赖字体
+     2. 内容用 details 分区折叠，降低信息密度
+*/
+.unit-dialog-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+.unit-dialog-x:hover {
+  color: var(--ink);
+  background: #f0f4f4;
+}
+.unit-dialog-x svg {
+  display: block;
+}
+
+/* 弹窗内的可折叠分区 */
+.unit-dialog-section {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.unit-dialog-section > summary {
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.unit-dialog-section > summary::-webkit-details-marker {
+  display: none;
+}
+.unit-dialog-section > summary::before {
+  content: '\25B8';
+  font-size: 10px;
+  color: var(--muted);
+  transition: transform 150ms ease;
+}
+.unit-dialog-section[open] > summary::before {
+  transform: rotate(90deg);
+}
+.unit-dialog-section > summary span {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.unit-section-danger {
+  color: var(--coral);
+}
+.unit-section-danger span {
+  color: var(--muted);
+}
+
+/* 弹窗内表格紧凑一些 */
+.unit-detail-dialog .data-table th,
+.unit-detail-dialog .data-table td {
+  padding: 7px 9px;
+  font-size: 12px;
+}
+.unit-detail-dialog .data-table thead th {
+  font-size: 10px;
+}
+
+/* 行点击跳转时的加载态 */
+body.is-navigating .unit-row {
+  opacity: 0.6;
+  pointer-events: none;
+}
+body.is-navigating::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: rgba(255, 255, 255, .35);
+  cursor: progress;
+}
+
+/* 新建弹窗的 tab 样式 */
+.unit-create-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.unit-create-tab {
+  padding: 8px 14px;
+  font-size: 13px;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+.unit-create-tab:hover {
+  color: var(--ink);
+}
+.unit-create-tab.is-active {
+  color: var(--teal);
+  font-weight: 600;
+  border-bottom-color: var(--teal);
+}
+
+/* ══ 成品设备列表 + 详情（2026-12-03 改独立页）════════════════════════
+
+   弹窗方案已废弃，改为独立详情页。
+   原因：弹窗内表单提交/回车会整页跳转，弹窗消失（用户"闪退"）。
+*/
+.unit-create-panel {
+  padding: 16px 18px;
+}
+.unit-table-panel {
+  min-height: calc(100vh - 300px);
+}
+.management-bar .management-bar-select {
+  flex: 0 0 auto;
+  min-width: 180px;
+  height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.unit-row.cursor-pointer {
+  cursor: pointer;
+}
+
+/* 详情页的可折叠区块（历史组件 / 危险操作） */
+.unit-section > summary {
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.unit-section > summary::-webkit-details-marker {
+  display: none;
+}
+.unit-section-summary {
+  position: relative;
+  padding-left: 22px;
+}
+.unit-section-summary::before {
+  content: '\25B8';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--muted);
+  transition: transform 150ms ease;
+}
+.unit-section[open] > .unit-section-summary::before {
+  transform: translateY(-50%) rotate(90deg);
+}
+.unit-danger-panel {
+  border-color: #f0d5d0;
+}
+.unit-danger-body {
+  padding: 4px 18px 18px;
+}
+.unit-danger-panel .text-danger {
+  color: var(--coral);
+}
+
+/* 行点击跳转的加载态 */
+body.is-navigating .unit-row {
+  opacity: 0.6;
+  pointer-events: none;
+}
+body.is-navigating::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: rgba(255, 255, 255, .35);
+  cursor: progress;
+}
+
+/* 新建区的 tab */
+.unit-create-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.unit-create-tab {
+  padding: 8px 14px;
+  font-size: 13px;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+.unit-create-tab:hover {
+  color: var(--ink);
+}
+.unit-create-tab.is-active {
+  color: var(--teal);
+  font-weight: 600;
+  border-bottom-color: var(--teal);
+}
+
+/* ══ 我的申请 / 我的借用改表格（2026-12-03）════════════════════════════
+
+   用户反馈：
+     已审批和未审批的行高不一致（待审批多一个撤回按钮，差 69%），
+     几百条时看起来乱七八糟。
+
+   根因：
+     用 <article> 卡片做行，高度由内容撑开；
+     <form> 嵌在 <a> 里，HTML 语义无效。
+
+   修法：改标准表格
+     - 行高固定，有无操作按钮不影响
+     - form 在 td 里（合法）
+     - 与全站 13 个列表页一致
+*/
+.request-table td,
+.request-table th {
+  vertical-align: middle;
+}
+
+/* 操作列固定宽度，避免按钮长短影响行高 */
+.request-table .cell-action {
+  width: 100px;
+  white-space: nowrap;
+}
+
+/* 逾期行高亮（借用页） */
+.data-table tr.is-overdue {
+  background: #fff8f6;
+}
+.data-table tr.is-overdue:hover {
+  background: #fdf0ec;
+}
+
+/* 行内折叠延期表单：不撑高行（details 收起时只占一行） */
+.loan-extension-inline {
+  font-size: 12px;
+}
+.loan-extension-inline > summary {
+  cursor: pointer;
+  color: var(--teal);
+  list-style: none;
+  white-space: nowrap;
+}
+.loan-extension-inline > summary::-webkit-details-marker {
+  display: none;
+}
+.loan-extension-inline > summary::before {
+  content: '\25B8';
+  display: inline-block;
+  margin-right: 3px;
+  font-size: 9px;
+  color: var(--muted);
+  transition: transform 150ms ease;
+}
+.loan-extension-inline[open] > summary::before {
+  transform: rotate(90deg);
+}
+.loan-extension-form {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 8px;
+  background: #fafcfc;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  min-width: 200px;
+}
+.loan-extension-form input {
+  height: 28px;
+  padding: 0 7px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.loan-extension-form .button-sm {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+/* 表格单元格里的次要信息 */
+.cell-sub.text-danger {
+  color: var(--coral);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   视口自适应布局（2026-12-03 R14-P1-03）
+
+   目标：页面框架固定，只有数据区内部滚动。
+   任何屏幕尺寸自适应，一页看全，不滚动整页。
+
+   为什么这样写：
+     1. .app-shell 必须 height:100vh（不是 min-height），
+        否则侧边栏和内容区会随内容被拉长，整页滚动。
+     2. 每一层 flex 子容器都要 min-height:0。
+        flex 子元素默认 min-height:auto，不会收缩到内容高度以下；
+        不加 min-height:0，overflow 永远不触发，表格会撑破容器。
+     3. .table-scroll 用 flex:1 吃掉剩余空间，
+        而不是写死 max-height（不同屏幕会溢出或浪费）。
+
+   移动端（<=760px）不启用，保持整页滚动：
+     手机屏幕小，容器内滚动嵌套页面滚动体验差，
+     主流 App 都是整页滚动。
+   ══════════════════════════════════════════════════════════════════════ */
+
+@media (min-width: 761px) {
+  /* ── 1. 打通滚动链路 ── */
+  .app-shell {
+    height: 100vh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .main {
+    height: 100vh;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* 顶栏、模块 tab 不参与伸缩 */
+  .main > .topbar,
+  .main > .module-tabs {
+    flex: 0 0 auto;
+  }
+
+  .content {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  /* 内容区里滚动的是最外层，列表页内部再单独控制 */
+
+  /* ── 2. 列表页：表格区自适应撑满 ── */
+  .content > .page-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 列表页里的固定区（标题/筛选/分页）不伸缩 */
+  .page-list > .page-heading,
+  .page-list > .management-bar,
+  .page-list > .management-filter,
+  .page-list > .panel-head,
+  .page-list > .list-footer,
+  .page-list > .pagination {
+    flex: 0 0 auto;
+  }
+
+  /* 列表页里的表格面板：吃掉剩余高度 */
+  .page-list > .table-panel,
+  .page-list > .panel.table-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .page-list > .table-panel > .table-scroll,
+  .page-list .table-panel > .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: auto;
+  }
+
+  /* 表头 sticky，滚动时始终可见 */
+  .page-list .table-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #f6f8f7;
+  }
+
+  /* ── 3. 非列表页（表单/详情/看板）：内容区滚动 ── */
+  .content > :not(.page-list) {
+    flex: 0 0 auto;
+  }
+
+  /* 表单页：提交按钮固定底部 */
+  .page-form {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .page-form > .form-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .page-form > .form-actions-sticky {
+    flex: 0 0 auto;
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    padding: 12px 18px;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+
+  /* 详情页：内容区滚动，操作区固定 */
+  .page-detail {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .page-detail > .detail-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+/* ── 4. 移动端：保持整页滚动 ── */
+@media (max-width: 760px) {
+  .app-shell,
+  .main,
+  .content {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .page-list,
+  .page-form,
+  .page-detail {
+    display: block;
+  }
+  .page-list .table-scroll {
+    max-height: 52vh;
+    overflow: auto;
+  }
+}
+
+/* ══ 审批队列分区布局（2026-12-03 Chrome 实测修正）══════════════════
+
+   Chrome 实测发现的问题（视口 1582x748）：
+     待审批 task-list clientH 只有 6px，几乎不可见！
+
+   根因：
+     1. min-height: 140px 与 flex 冲突 —— 固定部分（panel-head +
+        batch-toolbar + padding）本身就有约 100px，
+        min-height 设 140px 时内容区只剩 40px，再被 flex 压缩就没了。
+     2. 三个区块都用 flex-grow，但固定高度区（done-section 180px）
+        占掉了本该给列表的空间。
+
+   正确策略：
+     1. 区块本身不设 min-height（让 flex 完全接管）
+     2. 只给「滚动容器」设 min-height，保证至少能看到几行
+     3. done-section 固定 120px（足够看 3 行，不浪费）
+     4. 待审批 flex:3（主要工作），待执行 flex:2
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  /* ── 1. 外层 ── */
+  .content > .page-list.approval-page {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+  }
+
+  /* 固定区 */
+  .approval-page > .page-heading,
+  .approval-page > .management-filter,
+  .approval-page > form.management-filter {
+    flex: 0 0 auto;
+  }
+
+  /* page-heading 高度异常修复（Chrome 实测 140px → 正常 ~60px）
+     根因：.page-heading 用 align-items（值异常）+ 内部 div 有 flex:1，
+           导致内部 div 被拉伸到整个可用高度。
+     修复：显式 flex-start + 内部 div 不拉伸。
+  */
+  .approval-page > .page-heading {
+    align-items: flex-start;
+    align-content: flex-start;
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+  .approval-page > .page-heading > div:first-child {
+    flex: 0 1 auto;      /* 不拉伸高度，只按内容 */
+    align-self: flex-start;
+    min-width: 0;
+  }
+
+  /* page-heading 保护：明确不允许被拉伸
+     （双保险，即使选择器意外命中也不会撑高） */
+  .approval-page > .page-heading {
+    flex: 0 0 auto !important;
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: space-between !important;
+    align-items: flex-start !important;
+    height: auto !important;
+    gap: 16px !important;
+  }
+
+  /* ── 2. 中间层 1：HTMX 容器 div ──
+     注意：必须精确排除 page-heading！
+     page-heading 也是 .approval-page 的直接子 div，
+     如果被这条规则命中，会变成 flex column + flex:1 1 auto，
+     叠加原有的 justify-content: space-between，
+     单个子元素被推到两端 → 高度被撑到 140px（实测确认）。
+  */
+  .approval-page > div:not(.page-heading):not(.batch-dialog):not(.page-heading-wrap) {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+  }
+
+  /* ── 3. 中间层 2：workflow-grid ── */
+  .approval-page .workflow-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+  }
+
+  /* ── 4. 三个工作区块：只用 flex，不设 min-height ── */
+  .approval-page .approval-pending-section {
+    flex: 3 1 0;          /* 主要工作，占最多 */
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .approval-page .approval-execute-section {
+    flex: 2 1 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  /* ── 5. 区块内部 form 传递 flex ── */
+  .approval-page .approval-pending-section > form,
+  .approval-page .approval-execute-section > form {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* 区块头部固定（h2 标题行） */
+  .approval-page .approval-pending-section > .panel-head,
+  .approval-page .approval-execute-section > .panel-head {
+    flex: 0 0 auto;
+  }
+
+  /* 批量操作栏固定 */
+  .approval-page .batch-toolbar {
+    flex: 0 0 auto;
+  }
+
+  /* ── 6. 滚动容器：给一个合理的最小高度，保证能看到至少 3 行 ── */
+  .approval-page .approval-pending-section .task-list,
+  .approval-page .approval-execute-section .task-list {
+    flex: 1 1 auto;
+    min-height: 140px;      /* 至少 4 行可见 */
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-bottom: 6px;
+  }
+
+  /* ── 7. 我的近期已办：固定较矮（3 行即可）── */
+
+  /* ── 8. 采购申请审批（通常 0 项）── */
+  .approval-page .approval-purchase-section {
+    flex: 0 0 auto;
+    max-height: 140px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .approval-page .approval-purchase-section .task-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+
+  /* ── 9. 滚动条样式（让用户看出可以滚）── */
+  .approval-page .task-list::-webkit-scrollbar {
+    width: 8px;
+  }
+  .approval-page .task-list::-webkit-scrollbar-track {
+    background: #f0f4f4;
+  }
+  .approval-page .task-list::-webkit-scrollbar-thumb {
+    background: #b8cbc8;
+    border-radius: 4px;
+  }
+  .approval-page .task-list::-webkit-scrollbar-thumb:hover {
+    background: #8ea9a5;
+  }
+}
+
+/* ══ 库存中心 flex 链路修复（2026-12-03 Chrome 实测）══════════════════
+
+   Chrome 实测发现：库存中心 .table-scroll 高度 4140px，完全不滚动。
+
+   DOM 链（比预期多两层）：
+     content
+       └ .page-list
+           └ div.management-page          ← 多一层
+               └ form.mt-14               ← 多一层（包裹整个列表）
+                   └ section.panel.table-panel
+                       └ div.table-scroll  ← 没拿到约束
+
+   修复：给中间层也加 flex 传递，让 table-scroll 能撑满剩余高度。
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  /* 中间层 1：management-page */
+  .page-list .management-page {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* 中间层 2：包裹列表的 form（库存中心用 form 做批量选择的容器） */
+  /* 注意：management-bar 也是 <form>，必须排除
+     （2026-12-04 修复：之前误伤导致筛选栏被撑到 136px、内部变成纵向排列） */
+  .page-list .management-page > form:not(.management-bar) {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* 筛选栏显式锁定横向、不参与 flex 增长 */
+  .page-list .management-page > form.management-bar,
+  .management-page .management-bar {
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    min-height: 0;
+    height: auto;
+    overflow: visible;
+  }
+
+  /* 中间层 3：table-panel */
+  .page-list .management-page > form > .table-panel,
+  .page-list .management-page .table-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* 最终滚动容器 */
+  .page-list .management-page .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: auto;
+  }
+
+  /* 表头 sticky */
+  .page-list .management-page .table-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #f6f8f7;
+  }
+
+  /* 库存中心里的非列表区块（工具栏、视图切换等）不伸缩 */
+  .page-list .management-page > .warehouse-toolbar,
+  .page-list .management-page > .view-switch,
+  .page-list .management-page > .page-heading,
+  .page-list .management-page > .management-bar {
+    flex: 0 0 auto;
+  }
+}
+
+/* ══ 审批页布局（2026-12-03 第三轮：待审批优先）══════════════════════
+
+   Chrome 实测 748px 视口：
+     page-list 569 - heading 33 - 筛选 46 - gaps 18 = 472px 可用
+
+   分配（待审批是主战场，给最多）：
+     待审批  flex:3  ≈ 300px  → 5-6 行可见
+     待执行  flex:1  ≈ 100px  → 2 行可见
+     已办    折叠 34px
+
+   每条 task-row 42px，待审批 300px - head 20 - toolbar 34 = 246px → 5 行
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  .content > .page-list.approval-page {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    overflow: hidden;
+  }
+
+  /* 固定区 */
+  .approval-page > .page-heading,
+  .approval-page > .management-filter {
+    flex: 0 0 auto;
+  }
+  .approval-page > .page-heading {
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: space-between !important;
+    align-items: flex-start !important;
+    height: auto !important;
+    padding-bottom: 0;
+  }
+  .approval-page > .page-heading > div:first-child {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .approval-page > .management-filter {
+    padding: 4px 10px;
+  }
+
+  /* 中间层 1 */
+  .approval-page > div:not(.page-heading):not(.batch-dialog) {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    overflow: hidden;
+  }
+
+  /* 中间层 2 */
+  .approval-page .workflow-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    overflow: hidden;
+  }
+
+  /* ── 区块：紧凑 padding ── */
+  .approval-page .approval-pending-section,
+  .approval-page .approval-execute-section {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+    padding: 6px 9px;
+  }
+  /* 待审批占最大空间 */
+  .approval-page .approval-pending-section {
+    flex: 3.2 1 0;
+  }
+  /* 待执行次之 */
+  .approval-page .approval-execute-section {
+    flex: 2 1 0;
+  }
+
+  /* 区块标题 */
+  .approval-page .approval-pending-section > .panel-head,
+  .approval-page .approval-execute-section > .panel-head {
+    flex: 0 0 auto;
+    padding: 0 0 2px;
+    margin: 0;
+    min-height: 16px;
+  }
+  .approval-page .approval-pending-section > .panel-head h2,
+  .approval-page .approval-execute-section > .panel-head h2 {
+    font-size: 11.5px;
+    margin: 0;
+  }
+  .approval-page .approval-pending-section > .panel-head span,
+  .approval-page .approval-execute-section > .panel-head span {
+    font-size: 10px;
+  }
+
+  /* form 传递 flex */
+  .approval-page .approval-pending-section > form,
+  .approval-page .approval-execute-section > form {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* 批量操作栏：压到 30px */
+  .approval-page .batch-toolbar {
+    flex: 0 0 auto;
+    padding: 0;
+    margin: 0 0 1px;
+    gap: 4px;
+    min-height: 0;
+    height: 26px;
+  }
+  .approval-page .batch-toolbar .button-sm {
+    height: 22px;
+    padding: 0 7px;
+    font-size: 10.5px;
+    line-height: 20px;
+  }
+  .approval-page .batch-toolbar span,
+  .approval-page .batch-toolbar label {
+    font-size: 10.5px;
+  }
+
+  /* 滚动容器 */
+  .approval-page .approval-pending-section .task-list,
+  .approval-page .approval-execute-section .task-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-bottom: 2px;
+  }
+
+  /* ── 已办：折叠时只占标题行 ── */
+  .approval-page .approval-done-section {
+    flex: 0 0 auto;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: hidden;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+  .approval-page .approval-done-summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    min-height: 0;
+  }
+  .approval-page .approval-done-summary::-webkit-details-marker {
+    display: none;
+  }
+  .approval-page .approval-done-summary::before {
+    content: '\25B8';
+    font-size: 9px;
+    color: var(--muted);
+    transition: transform 150ms ease;
+  }
+  .approval-page .approval-done-details[open] > .approval-done-summary::before {
+    transform: rotate(90deg);
+  }
+  .approval-page .approval-done-summary h2 {
+    font-size: 11.5px;
+    margin: 0;
+  }
+  .approval-page .approval-done-summary span {
+    font-size: 10px;
+    color: var(--muted);
+    margin-left: auto;
+  }
+  /* ── 已办展开：fixed 底部抽屉 ──
+     为什么用 fixed：
+       已办和待审批/待执行在同一个 flex 容器里，
+       展开必然抢占空间（实测把待审批压到 56px，只能看 1 行）。
+       fixed 定位脱离文档流，列表空间完全不变。
+     交互：
+       点标题展开 → 底部浮出抽屉（约 40vh）
+       点标题再收起 / 点抽屉外 / 按 Esc 关闭
+  */
+  .approval-page .approval-done-details[open] {
+    position: fixed;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    z-index: 60;
+    width: min(1100px, 92vw);
+    max-height: 46vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: 0 -10px 32px rgba(23, 50, 57, 0.22);
+    overflow: hidden;
+  }
+  /* 抽屉里的标题栏固定顶部 */
+  .approval-page .approval-done-details[open] > .approval-done-summary {
+    flex: 0 0 auto;
+    border-radius: 8px 8px 0 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: #f6f9f9;
+  }
+  /* 抽屉里的表格滚动 */
+  .approval-page .approval-done-details[open] .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+  /* 抽屉遮罩 */
+  .approval-page .approval-done-details[open]::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: rgba(16, 32, 38, 0.28);
+  }
+  /* 折叠状态下的已办区块：只占标题行 */
+  .approval-page .approval-done-section {
+    flex: 0 0 auto;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    overflow: visible;
+  }
+  .approval-page .approval-done-details[open] .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+
+  /* 滚动条 */
+  .approval-page .task-list::-webkit-scrollbar,
+  .approval-page .table-scroll::-webkit-scrollbar {
+    width: 7px;
+  }
+  .approval-page .task-list::-webkit-scrollbar-track,
+  .approval-page .table-scroll::-webkit-scrollbar-track {
+    background: #f0f4f4;
+  }
+  .approval-page .task-list::-webkit-scrollbar-thumb,
+  .approval-page .table-scroll::-webkit-scrollbar-thumb {
+    background: #b8cbc8;
+    border-radius: 4px;
+  }
+}
+
+/* ══ task-row 紧凑化样式（保持）══════════════════════════════════════ */
+.approval-page .task-row-compact {
+  display: block;
+  padding: 3px 0;
+  border-bottom: 1px solid #eef2f2;
+  line-height: 1.3;
+}
+.approval-page .task-row-compact:last-child {
+  border-bottom: 0;
+}
+.approval-page .task-row-compact.task-row-selectable {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+}
+.approval-page .task-row-compact .task-checkbox {
+  padding: 6px 8px 0 2px;
+  align-items: flex-start;
+}
+.approval-page .task-row-compact .task-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: block;
+  padding: 2px 4px 2px 0;
+  text-decoration: none;
+}
+.approval-page .task-row-compact .task-main-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.approval-page .task-row-compact .task-main-line > strong {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.approval-page .task-row-compact .task-meta-inline {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.approval-page .task-row-compact .task-main-line > .tag {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: 10px;
+  padding: 1px 6px;
+}
+.approval-page .task-row-compact .task-sub-line {
+  display: block;
+  margin-top: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  color: #7a8c90;
+}
+.approval-page .task-row-compact small {
+  display: none;
+}
+
+/* ══ 审批页 Tab 切换布局（2026-12-03 最终方案）════════════════════════
+
+   用户反馈：「待审批 26 项（容器容 3 行）是不是太少了？」
+   —— 是，3 行太少。
+
+   问题本质：三个区块纵向并列，748px 视口下必然互相压缩。
+   解决方案：Tab 切换，单个区块占满全部可用空间。
+
+   效果对比（748px 视口）：
+     改造前：待审批 165px / 3 行，待执行 117px / 3 行
+     改造后：待审批 400px+ / 10-12 行
+   ═══════════════════════════════════════════════════════════════════ */
+
+.approval-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+.approval-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease;
+  white-space: nowrap;
+}
+.approval-tab:hover {
+  color: var(--ink);
+  background: #f6f9f9;
+}
+.approval-tab.is-active {
+  color: var(--teal);
+  font-weight: 600;
+  border-bottom-color: var(--teal);
+}
+.approval-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 17px;
+  padding: 0 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #fff;
+  background: #9aa9ad;
+  border-radius: 9px;
+}
+.approval-tab.is-active .approval-tab-badge {
+  background: var(--teal);
+}
+
+@media (min-width: 761px) {
+  /* Tab 面板：占满剩余空间 */
+  .approval-page .approval-pending-section,
+  .approval-page .approval-execute-section,
+  .approval-page .approval-done-section {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 5px 8px;
+  }
+  /* hidden 属性优先级最高 */
+  .approval-page [data-approval-panel][hidden] {
+    display: none !important;
+  }
+
+  /* 已办 Tab 里的表格滚动 */
+  .approval-page .approval-done-section .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+  .approval-page .approval-done-section .table-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #f6f8f7;
+  }
+
+  /* Tab 内容区占满，去掉 workflow-grid 的 flex 分配 */
+  .approval-page .workflow-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    overflow: hidden;
+  }
+
+  /* task-list 吃满 */
+  .approval-page .approval-pending-section .task-list,
+  .approval-page .approval-execute-section .task-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+}
+
+/* ══ 全站容器修复（2026-12-03 Chrome 实测）════════════════════════════
+
+   Chrome 实测发现 5 个容器可见行数过少：
+     离线操作   scroll=119px  可见 1/40 行
+     一致性检查 scroll=108px  可见 1/50 行
+     质保到期   scroll=158px  可见 2/60 行
+     出入库记录 scroll=367px  可见 2/22 行（每行 183px，12 列挤压换行）
+     价格历史   无 page-list
+
+   修复：
+     1. 出入库记录：13 列 → 9 列 + 禁止换行
+     2. 离线操作：本机待同步改 details 折叠（省 153px）
+     3. 质保到期：提醒范围改 details 折叠（省 113px）
+     4. 价格历史：加 page-list 包装
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 1. 出入库记录：紧凑表格 ── */
+@media (min-width: 761px) {
+  .transaction-table {
+    table-layout: auto;
+  }
+  .transaction-table th,
+  .transaction-table td {
+    white-space: nowrap;
+    padding: 6px 8px;
+    font-size: 11.5px;
+    vertical-align: middle;
+  }
+  .transaction-table th {
+    font-size: 10px;
+  }
+  /* 允许物品列稍宽 */
+  .transaction-table td:nth-child(5) {
+    white-space: normal;
+    min-width: 140px;
+    max-width: 260px;
+  }
+  .transaction-table .cell-sub {
+    display: block;
+    font-size: 10px;
+    color: var(--muted);
+    line-height: 1.25;
+  }
+}
+
+/* ── 2. 离线操作：本机待同步折叠 ── */
+@media (min-width: 761px) {
+  .offline-local-panel {
+    flex: 0 0 auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+  .offline-local-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .offline-local-summary::-webkit-details-marker { display: none; }
+  .offline-local-summary::before {
+    content: '\25B8';
+    font-size: 9px;
+    color: var(--muted);
+    transition: transform 150ms ease;
+  }
+  .offline-local-details[open] > .offline-local-summary::before {
+    transform: rotate(90deg);
+  }
+  .offline-local-summary h2 {
+    font-size: 12px;
+    margin: 0;
+  }
+  .offline-local-summary span {
+    font-size: 10px;
+    color: var(--muted);
+    margin-left: auto;
+  }
+  .offline-local-details[open] {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding-bottom: 8px;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+  /* 展开时隐藏重复的标题 */
+  .offline-local-details[open] > .offline-local-summary {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    border-radius: 6px 6px 0 0;
+  }
+}
+
+/* ── 3. 质保到期：提醒范围折叠 ── */
+@media (min-width: 761px) {
+  .warranty-range-panel {
+    flex: 0 0 auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+  .warranty-range-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .warranty-range-summary::-webkit-details-marker { display: none; }
+  .warranty-range-summary::before {
+    content: '\25B8';
+    font-size: 9px;
+    color: var(--muted);
+    transition: transform 150ms ease;
+  }
+  .warranty-range-details[open] > .warranty-range-summary::before {
+    transform: rotate(90deg);
+  }
+  .warranty-range-summary h2 {
+    font-size: 12px;
+    margin: 0;
+  }
+  .warranty-range-summary span {
+    font-size: 10px;
+    color: var(--muted);
+    margin-left: auto;
+  }
+  .warranty-range-details[open] {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding-bottom: 6px;
+  }
+}
+
+/* ── 4. 一致性检查 / 质保：指标卡压缩 ── */
+@media (min-width: 761px) {
+  .page-list > .metric-grid {
+    flex: 0 0 auto;
+    gap: 8px;
+  }
+  .page-list > .metric-grid .metric {
+    padding: 10px 12px;
+  }
+  .page-list > .metric-grid .metric-value {
+    font-size: 20px;
+  }
+  /* 筛选栏压缩 */
+  .page-list > .management-filter {
+    padding: 4px 8px;
+  }
+}
+
+/* ── 5. 价格历史：page-list 布局 ── */
+@media (min-width: 761px) {
+  .page-list > .panel:not(.table-panel) {
+    flex: 0 0 auto;
+  }
+}
+
+/* ══ 一致性检查 / 价格历史容器修复（2026-12-03）══════════════════════
+
+   1. 一致性检查：metric-grid 122px + 筛选 127px，表格只剩 119px
+      修复：指标卡紧凑 + 筛选栏折叠
+   2. 价格历史：3 层循环每组一个 panel，没有统一滚动容器
+      修复：加 .price-groups-scroll 统一滚动
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  /* ── 1. 一致性检查指标卡：紧凑横排 ── */
+  .page-list > .consistency-metrics {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 6px;
+  }
+  .page-list > .consistency-metrics .metric {
+    padding: 4px 9px;
+    min-height: 0;
+  }
+  .page-list > .consistency-metrics .metric-label {
+    font-size: 10px;
+    margin: 0;
+  }
+  .page-list > .consistency-metrics .metric-value {
+    font-size: 16px;
+    line-height: 1.05;
+    margin: 0;
+  }
+  .page-list > .consistency-metrics .metric-note {
+    display: none;
+  }
+
+  /* 一致性检查筛选栏：折叠 */
+  .page-list > .consistency-filter {
+    flex: 0 0 auto;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+  .page-list > .consistency-filter .filter-toggle-row {
+    padding: 6px 10px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+
+  /* ── 2. 价格历史：统一滚动容器 ── */
+  .page-list > .price-groups-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 2px;
+  }
+  /* 每个分组的表格不再单独滚动 */
+  .price-groups-scroll .price-group-table {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  /* 分组 panel 紧凑 */
+  .price-groups-scroll > .panel {
+    margin-top: 8px;
+  }
+  .price-groups-scroll > .panel:first-child {
+    margin-top: 0;
+  }
+  .price-groups-scroll .panel-head {
+    padding: 6px 10px;
+  }
+  .price-groups-scroll .panel-head h2 {
+    font-size: 12px;
+  }
+  .price-groups-scroll .data-table th,
+  .price-groups-scroll .data-table td {
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
+
+  /* 价格历史筛选栏固定 */
+  .page-list > .management-filter {
+    flex: 0 0 auto;
+  }
+  .page-list > .page-heading {
+    flex: 0 0 auto;
+  }
+}
+
+/* ══ 小屏优化（2026-12-03 Chrome 多分辨率实测）══════════════════════
+
+   1366×768 实测发现：
+     质保到期   h=254  可见 2/60 行
+     一致性检查 h=209  可见 2/50 行
+
+   原因：小屏下 page-heading 56px + metric-grid 122px 占比过高
+        （合计 178px，占 550px 可用空间的 32%）
+
+   优化：< 1500px 时压缩头部和指标卡
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) and (max-width: 1499px) {
+  /* 页面标题压缩 */
+  .page-list > .page-heading {
+    gap: 8px;
+  }
+
+  /* 指标卡：单行紧凑，只留数值 */
+  .page-list > .metric-grid {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+  }
+  .page-list > .metric-grid .metric {
+    flex: 1 1 0;
+    min-width: 90px;
+    padding: 5px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .page-list > .metric-grid .metric-label {
+    font-size: 9.5px;
+    line-height: 1.2;
+    margin: 0;
+  }
+  .page-list > .metric-grid .metric-value {
+    font-size: 17px;
+    line-height: 1.1;
+    margin: 0;
+  }
+  .page-list > .metric-grid .metric-note {
+    display: none;
+  }
+
+  /* 筛选栏压缩成一行 */
+  .page-list > .management-filter {
+    padding: 3px 8px;
+  }
+  .page-list > .management-filter .filter-toggle-row {
+    padding: 0;
+    min-height: 0;
+  }
+
+  /* 表格行更紧凑 */
+  .page-list .data-table th,
+  .page-list .data-table td {
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+  .page-list .data-table thead th {
+    font-size: 9.5px;
+  }
+
+  /* 审批页 Tab 栏压缩 */
+  .approval-tab {
+    padding: 4px 10px;
+    font-size: 11.5px;
+  }
+  .approval-tab-badge {
+    height: 15px;
+    font-size: 9.5px;
+    min-width: 17px;
+  }
+  /* 审批页 task-row 再压 */
+  .approval-page .task-row-compact {
+    padding: 2px 0;
+  }
+  .approval-page .task-row-compact .task-main-line > strong {
+    font-size: 11.5px;
+  }
+  .approval-page .task-row-compact .task-meta-inline,
+  .approval-page .task-row-compact .task-sub-line {
+    font-size: 10px;
+  }
+}
+
+/* ══ 质保到期专项：指标卡在中等屏改为行内 badge ═══════════════════ */
+@media (min-width: 761px) and (max-width: 1499px) {
+  .page-list > .metric-grid.warranty-metrics {
+    flex-wrap: wrap;
+    max-height: 52px;
+    overflow: hidden;
+  }
+}
+
+/* ══ 采购审批 Tab 面板（2026-12-04 第 3 批）════════════════════════════
+
+   用户要求：把 Tab 外的「采购申请审批」合并为第 4 个 Tab。
+   它现在和其他面板一样是 data-approval-panel，需要相同的 flex 布局。
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  .approval-page .approval-purchase-section {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 5px 8px;
+  }
+  .approval-page .approval-purchase-section > .panel-head {
+    flex: 0 0 auto;
+    padding: 0 0 2px;
+    margin: 0;
+    min-height: 16px;
+  }
+  .approval-page .approval-purchase-section > .panel-head h2 {
+    font-size: 11.5px;
+    margin: 0;
+  }
+  .approval-page .approval-purchase-section > .panel-head span {
+    font-size: 10px;
+  }
+  .approval-page .approval-purchase-section .task-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-bottom: 2px;
+  }
+}
+
+/* ══ 筛选栏高度统一（2026-12-04 第 9 项）══════════════════════════════
+
+   Chrome 实测高度不一致：
+     呆滞库存  46px（折叠态）/ 价格历史 60px / 采购到货 60px /
+     盘点任务 60px / 离线操作 60px / 库存中心 52px
+
+   统一为目标 52px（与库存中心一致）：
+     padding: 7px 10px
+     子元素高度 34px
+
+   这样各页面筛选栏视觉一致，且比原来的 60px 更紧凑。
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* 所有 management-bar 统一为紧凑尺寸 */
+.management-bar {
+  padding: 7px 10px;
+  gap: 8px;
+  min-height: 0;
+}
+
+/* 子元素统一高度 34px */
+.management-bar > .management-search,
+.management-bar > .management-bar-select,
+.management-bar > input:not([type="hidden"]),
+.management-bar > select {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+
+.management-bar > .button {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  line-height: 32px;
+}
+
+/* 日期输入框 */
+.management-bar > input[type="date"] {
+  height: 34px;
+  min-height: 34px;
+  font-size: 12px;
+}
+
+/* 高级筛选按钮 */
+.management-bar > .management-advanced > summary {
+  min-height: 34px;
+  height: 34px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+/* 窄屏仍允许换行 */
+@media (max-width: 1100px) {
+  .management-bar {
+    flex-wrap: wrap;
+    height: auto;
+  }
+}
+
+/* ══ 审批页统一列表（2026-12-04 重构）══════════════════════════════════
+
+   用户洞察：待审批和待执行是同一申请单的两个阶段，
+   拆 4 个 Tab 会让用户来回切换。改为单列表 + 状态标签。
+
+   设计：
+     状态筛选按钮（带数量）→ 搜索栏 → 统一表格
+     表头小字 + 浅底，数据正常字号（解决「表头与数据融为一体」）
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 状态筛选按钮 ── */
+
+/* ── 统一表格：表头与数据明确区分 ── */
+@media (min-width: 761px) {
+    .approval-page > .management-bar,
+  .approval-page > .page-heading {
+    flex: 0 0 auto;
+  }
+  .approval-page > .approval-table-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+  }
+  .approval-page > .approval-table-panel > .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+  .approval-page .approval-unified-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #eef3f3;
+    color: #5a6d72;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    padding: 8px 10px;
+    border-bottom: 2px solid #d8e3e3;
+  }
+  .approval-page .approval-unified-table tbody td {
+    padding: 8px 10px;
+    font-size: 12.5px;
+    vertical-align: middle;
+  }
+  /* 行间分隔更清晰 */
+  .approval-page .approval-unified-table tbody tr {
+    border-bottom: 1px solid #eef2f2;
+  }
+  .approval-page .approval-unified-table tbody tr:hover {
+    background: #f6f9f9;
+  }
+  /* 列宽 */
+  .approval-page .approval-unified-table th:nth-child(1),
+  .approval-page .approval-unified-table td:nth-child(1) {
+    width: 150px;
+  }
+  .approval-page .approval-unified-table th:nth-child(2),
+  .approval-page .approval-unified-table td:nth-child(2) {
+    width: 80px;
+  }
+  .approval-page .approval-unified-table th:nth-child(3),
+  .approval-page .approval-unified-table td:nth-child(3) {
+    width: 100px;
+  }
+  .approval-page .approval-unified-table th:nth-child(5),
+  .approval-page .approval-unified-table td:nth-child(5) {
+    width: 100px;
+  }
+  .approval-page .approval-unified-table th:nth-child(6),
+  .approval-page .approval-unified-table td:nth-child(6) {
+    width: 110px;
+  }
+  .approval-page .approval-unified-table .cell-action {
+    width: 100px;
+    white-space: nowrap;
+  }
+}
+
+/* ══ Excel 导入右栏拉满（2026-12-04 第 7 项）══════════════════════════
+
+   用户：最近导入容器为什么不拉满？底部留空干嘛？
+
+   根因：grid 用了 align-items: start，右栏高度贴合内容。
+
+   修复：align-items: stretch + 右栏 height:100%，
+        让「最近导入」表格撑满右栏，表格内部滚动。
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 1101px) {
+  .import-page .import-workspace {
+    align-items: stretch;
+  }
+  .import-page .import-right {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .import-page .import-right > .panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .import-page .import-right > .panel > .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+  .import-page .import-right > .panel > .table-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #eef3f3;
+  }
+  /* 左栏也拉满，上下两块用 flex 分配 */
+  .import-page .import-left {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+}
+
+/* ══ 价格历史单一汇总表格（2026-12-04 第 4 项）════════════════════════
+
+   用户：「价格历史有用嘛？一堆堆的容器看起来不方便分辨」
+
+   原来每个「供应商×物品」组合一个 panel，50 组 = 50 容器。
+   改为单一表格，点击「明细」在行内展开历史价格。
+
+   数据用途：采购议价参考（同物品不同供应商/时间的价格对比）
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  .page-list > .price-summary-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+  }
+  .price-summary-panel > .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+  .price-summary-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: #eef3f3;
+    font-size: 10.5px;
+    font-weight: 700;
+    border-bottom: 2px solid #d8e3e3;
+  }
+  .price-summary-table tbody td {
+    padding: 7px 10px;
+    font-size: 12px;
+    vertical-align: middle;
+  }
+  .price-summary-table .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .price-summary-table .cell-action {
+    width: 90px;
+  }
+}
+
+/* 明细展开：行内弹出，不撑高表格 */
+.price-history-details {
+  position: relative;
+  display: inline-block;
+}
+.price-history-details > summary {
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.price-history-details > summary::-webkit-details-marker {
+  display: none;
+}
+.price-history-details[open] > summary {
+  color: var(--teal);
+  font-weight: 600;
+}
+.price-history-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 40;
+  min-width: 380px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 10px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px rgba(20, 40, 45, 0.16);
+}
+.price-history-pop .mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+.price-history-pop .mini-table th {
+  padding: 4px 6px;
+  text-align: left;
+  font-size: 10px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.price-history-pop .mini-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid #f0f4f4;
+}
+
+/* ══ 库存预警左右布局（2026-12-04 第 3 项）════════════════════════════
+
+   用户：
+     「库存提醒和逾期借用未还，我建议把两个容器改为左右分布，
+      上下分布我看不到几个数据，并且上下分布理论给人一种分主次的感觉」
+
+   两者都是仓管的核心风险：
+     库存提醒 = 可用量 ≤ 安全库存（补货决策）
+     逾期借用 = 借出超期未还（催办决策）
+   地位平等，不该分主次。
+
+   比例 40:60：
+     库存提醒 列少 → 40%
+     逾期借用 列多 → 60%
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 1101px) {
+  .page-list > .alert-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 14px;
+    align-items: stretch;
+  }
+  .alert-grid > .panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    margin-top: 0;
+    min-height: 0;
+  }
+  .alert-grid > .panel > .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+  .alert-grid > .panel > .table-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #eef3f3;
+  }
+  .alert-grid .data-table th,
+  .alert-grid .data-table td {
+    padding: 6px 8px;
+    font-size: 11.5px;
+  }
+  .alert-grid .data-table th {
+    font-size: 10px;
+  }
+}
+
+/* ══ 采购到货单一汇总表格（2026-12-04 第 5 项）════════════════════════
+
+   用户：「汇总一个容器+两个明细容器，那如果10个汇总呢？1+10？这设计不合理」
+
+   原来 1 个汇总 panel + N 个供应商明细 panel。
+   改为单一表格，每家供应商一行，明细 details 行内展开。
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  .page-list > .recon-summary-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+  }
+  .page-list > .recon-summary-panel > .panel-head {
+    flex: 0 0 auto;
+    padding: 8px 12px;
+  }
+  .recon-summary-panel > .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+  .recon-summary-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: #eef3f3;
+    font-size: 10.5px;
+    font-weight: 700;
+    border-bottom: 2px solid #d8e3e3;
+  }
+  .recon-summary-table tbody td {
+    padding: 7px 10px;
+    font-size: 12px;
+    vertical-align: middle;
+  }
+  .recon-summary-table .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .recon-summary-table .cell-action {
+    width: 90px;
+  }
+}
+
+.recon-details {
+  position: relative;
+  display: inline-block;
+}
+.recon-details > summary {
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.recon-details > summary::-webkit-details-marker {
+  display: none;
+}
+.recon-details[open] > summary {
+  color: var(--teal);
+  font-weight: 600;
+}
+.recon-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 40;
+  min-width: 520px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 10px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px rgba(20, 40, 45, 0.16);
+}
+.recon-pop .mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+.recon-pop .mini-table th {
+  padding: 4px 6px;
+  text-align: left;
+  font-size: 10px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.recon-pop .mini-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid #f0f4f4;
+}
+
+/* ══ Excel 导入左栏拉满（2026-12-04 第 7 项）══════════════════════════
+
+   用户：「导入与标签左侧的上传工作簿底部也建议拉满容器」
+
+   左栏原来只有表单自然高度，底部留空。
+   改为：左栏 .import-left 撑满，「上传工作簿」panel flex:1，
+        表单区滚动，操作按钮贴底。
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 1101px) {
+  .import-page .import-left {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .import-page .import-left > form.panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .import-page .import-left > form.panel > .form-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    align-content: start;
+  }
+  .import-page .import-left > form.panel > .form-actions {
+    flex: 0 0 auto;
+    margin-top: auto;
+    padding: 8px 12px;
+    border-top: 1px solid var(--line);
+    background: #fbfdfd;
+  }
+}
+
+/* ══ 我的借用左右布局（2026-12-04 同类排查）════════════════════════════
+
+   排查发现「我的借用」和「库存预警」同属上下分主次的布局问题：
+     单件资产（38 行）+ 耗材配件借用（25 行）纵向堆叠
+     → 上下分布给人分主次的感觉，各自看不到几行
+
+   两者都是「我借的东西」，地位平等。
+   改为左右 50:50（列数相近）。
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 1101px) {
+  .page-list > .loans-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+    align-items: stretch;
+  }
+  .loans-grid > .panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    margin-top: 0;
+    min-height: 0;
+  }
+  .loans-grid > .panel > .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+  .loans-grid > .panel > .table-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #eef3f3;
+  }
+  .loans-grid .data-table th,
+  .loans-grid .data-table td {
+    padding: 6px 8px;
+    font-size: 11.5px;
+  }
+  .loans-grid .data-table th {
+    font-size: 10px;
+  }
+}
+
+/* ══ 采购管理页（2026-12-04 问题 5：草稿/订单/到货合并）══════════════════
+
+   用户对审批页的洞察同样适用：
+     草稿 → 订单 → 到货 是同一业务链的三个阶段，
+     拆成三个页面会让用户来回切换找同一份采购。
+
+   结构：Tab 切换 + 统一表格（表头加粗浅底，与数据区分）
+   ═══════════════════════════════════════════════════════════════════ */
+.purchase-tabs {
+  display: flex;
+  gap: 4px;
+  flex: 0 0 auto;
+  border-bottom: 1px solid var(--line);
+}
+.purchase-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  color: var(--muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+  white-space: nowrap;
+}
+.purchase-tab:hover {
+  color: var(--ink);
+  background: #f6f9f9;
+}
+.purchase-tab.is-active {
+  color: var(--teal);
+  font-weight: 600;
+  border-bottom-color: var(--teal);
+}
+.purchase-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 17px;
+  padding: 0 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #fff;
+  background: #9aa9ad;
+  border-radius: 9px;
+}
+.purchase-tab.is-active .purchase-tab-count {
+  background: var(--teal);
+}
+
+@media (min-width: 761px) {
+  .purchase-page > .purchase-tabs,
+  .purchase-page > .page-heading {
+    flex: 0 0 auto;
+  }
+  .purchase-page > .purchase-table-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+  }
+  .purchase-table-panel > .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+  .purchase-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: #eef3f3;
+    font-size: 10.5px;
+    font-weight: 700;
+    border-bottom: 2px solid #d8e3e3;
+  }
+  .purchase-table tbody td {
+    padding: 7px 10px;
+    font-size: 12px;
+    vertical-align: middle;
+  }
+  .purchase-table .cell-action {
+    width: 180px;
+    white-space: nowrap;
+  }
+}
+
+/* ══ 审批页状态标签（2026-12-04）══════════════════════════════════════
+
+   问题：原来 .tag.pending 和 .tag.waiting 共用琥珀色（L146），
+        表格里「待审批」和「待执行出入库」肉眼分不出。
+
+   4 种状态配色：
+     待审批      琥珀（需要我动作）
+     待执行出入库 蓝  （等仓管出库）
+     已通过      绿  （完成）
+     已驳回      灰  （终止）
+
+   放在审批页内部作用域，避免影响其他页面的 .tag 语义。
+   ═══════════════════════════════════════════════════════════════════ */
+.approval-page .tag.pending {
+  color: #90601b;
+  background: #fdf1d8;
+  font-weight: 600;
+}
+.approval-page .tag.waiting {
+  color: #1e4d8c;
+  background: #dfeaf7;
+  font-weight: 600;
+}
+.approval-page .tag.success {
+  color: #14664f;
+  background: #d9f0e6;
+  font-weight: 600;
+}
+.approval-page .tag.neutral {
+  color: #6b7280;
+  background: #e9ecee;
+  font-weight: 600;
+}
+
+/* ── 审批表格：表头与数据明确区分 ── */
+@media (min-width: 761px) {
+  .approval-page > .management-bar,
+  .approval-page > .page-heading {
+    flex: 0 0 auto;
+  }
+  .approval-page > .approval-table-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+  }
+  .approval-page > .approval-table-panel > .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+  .approval-page .approval-unified-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #eef3f3;
+    color: #5a6d72;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    padding: 8px 10px;
+    border-bottom: 2px solid #d8e3e3;
+    white-space: nowrap;
+  }
+  .approval-page .approval-unified-table tbody td {
+    padding: 8px 10px;
+    font-size: 12.5px;
+    vertical-align: middle;
+  }
+  .approval-page .approval-unified-table tbody tr {
+    border-bottom: 1px solid #eef2f2;
+  }
+  .approval-page .approval-unified-table tbody tr:hover {
+    background: #f6f9f9;
+  }
+  .approval-page .approval-unified-table th:nth-child(1),
+  .approval-page .approval-unified-table td:nth-child(1) {
+    width: 170px;
+  }
+  .approval-page .approval-unified-table th:nth-child(2),
+  .approval-page .approval-unified-table td:nth-child(2) {
+    width: 70px;
+  }
+  .approval-page .approval-unified-table th:nth-child(3),
+  .approval-page .approval-unified-table td:nth-child(3) {
+    width: 100px;
+  }
+  .approval-page .approval-unified-table th:nth-child(5),
+  .approval-page .approval-unified-table td:nth-child(5) {
+    width: 100px;
+  }
+  .approval-page .approval-unified-table th:nth-child(6),
+  .approval-page .approval-unified-table td:nth-child(6) {
+    width: 130px;
+  }
+  .approval-page .approval-unified-table .cell-action {
+    width: 110px;
+    white-space: nowrap;
+  }
+  .approval-page .approval-unified-table .cell-sub {
+    display: block;
+    font-size: 10px;
+    color: var(--muted);
+    line-height: 1.2;
+    margin-top: 1px;
+  }
+}
+
+/* ══ 审批页类型标签配色（2026-12-04 用户要求）══════════════════════════
+
+   用户：
+     「你将单子的类型和资产的状态类型一样做个明显的文字背景色区分我觉得比较好」
+
+   类型列从纯文字改为带背景色标签，扫一眼即可分辨业务类型。
+   与 .tag（状态标签）同一视觉体系，但颜色语义独立。
+
+   配色按业务语义分组：
+     流转类（借用/归还/领用/调拨）→ 冷色系，深浅区分
+     异常类（维修/报损）        → 暖色系，红色系
+     处置类（出售/退货/报废）    → 灰蓝/灰色系
+     采购                      → 靛蓝
+   ═══════════════════════════════════════════════════════════════════ */
+.approval-page .type-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  border-radius: 4px;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+/* ── 流转类 ── */
+.approval-page .type-borrow {
+  color: #0f5b73;
+  background: #d8eef4;
+  border-color: #b6dde7;
+}
+.approval-page .type-return {
+  color: #14664f;
+  background: #d9f0e6;
+  border-color: #b8e0d1;
+}
+.approval-page .type-issue {
+  color: #96540d;
+  background: #fdeedd;
+  border-color: #f5d8b4;
+}
+.approval-page .type-transfer {
+  color: #5b3a9c;
+  background: #e9e2f8;
+  border-color: #d3c6ee;
+}
+
+/* ── 异常类 ── */
+.approval-page .type-repair {
+  color: #a33a2c;
+  background: #fbe3df;
+  border-color: #f2c5bd;
+}
+.approval-page .type-damage {
+  color: #8a2519;
+  background: #f8d9d4;
+  border-color: #eeb5ab;
+}
+
+/* ── 处置类 ── */
+.approval-page .type-sale {
+  color: #1e4d8c;
+  background: #dfeaf7;
+  border-color: #bfd5ec;
+}
+.approval-page .type-return-vendor {
+  color: #4a5c73;
+  background: #e3e9f0;
+  border-color: #cbd5e1;
+}
+.approval-page .type-scrap {
+  color: #4b5157;
+  background: #e5e8ea;
+  border-color: #cfd4d8;
+}
+
+/* ── 采购 ── */
+.approval-page .type-purchase,
+.approval-page .type-purchase-receipt {
+  color: #3b3a8f;
+  background: #e2e1f7;
+  border-color: #c9c7ee;
+}
+
+/* ── 兜底 ── */
+.approval-page .type-other {
+  color: var(--muted);
+  background: #eef1f2;
+  border-color: #dde2e4;
+}
+
+/* 类型列宽稍微放开，容纳最长「退货给供应商」 */
+@media (min-width: 761px) {
+  .approval-page .approval-unified-table th:nth-child(2),
+  .approval-page .approval-unified-table td:nth-child(2) {
+    width: 110px;
+  }
+}
+
+/* ══ 场景类型原生 select 视觉隐藏（2026-12-04 修复）════════════════════
+
+   Bug：原本这条规则被包在 @media (max-height: 800px) 里，
+        视口高度 > 800px 时不生效，导致 <select class="type-scene-native">
+        按原始宽度渲染（实测 1567px），把新建申请页撑出 907px 横向滚动。
+
+   处理：移到全局作用域，并提高 CSS 特异性到 (0,2,0)。
+        原因：.form-field select { width: 100% } 特异性 (0,1,1)
+        高于 .type-scene-native (0,1,0)，直接覆盖 width:1px，
+        元素仍按包含块 100% 宽度参与布局（absolute 定位），
+        把 body 撑宽 907px。
+
+   影响面：只影响新建申请页的类型选择器视觉，不改变表单提交值。
+   ═══════════════════════════════════════════════════════════════════ */
+/* 提高特异性到 (0,2,0)，覆盖 .form-field select 的 width:100% */
+.type-scene .type-scene-native,
+.form-field .type-scene-native,
+select.type-scene-native {
+  position: absolute !important;
+  width: 1px !important;
+  max-width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+  opacity: 0 !important;
+}
+

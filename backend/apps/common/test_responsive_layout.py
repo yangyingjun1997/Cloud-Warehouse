@@ -34,10 +34,22 @@ class ResponsiveLayoutTests(TestCase):
         因此把 CSS 内容并入文本，断言逻辑保持不变。
         """
         from pathlib import Path as _Path
-        css = (_Path(__file__).resolve().parent
-               / 'static' / 'warehouse' / 'app.css')
-        if css.exists():
-            return html + "\n" + css.read_text(encoding='utf-8')
+        _base = _Path(__file__).resolve().parent / 'static' / 'warehouse'
+        _css_dir = _base / 'css'
+        _modules = ['00-base.css', '10-components.css', '20-pages.css',
+                    '30-responsive.css', '99-late-fixes.css']
+        if _css_dir.is_dir():
+            _parts = []
+            for _name in _modules:
+                _f = _css_dir / _name
+                if _f.exists():
+                    _parts.append(_f.read_text(encoding='utf-8'))
+            if _parts:
+                return html + "\n" + "\n".join(_parts)
+        _legacy = _base / 'app.css'
+        if _legacy.exists():
+            return html + "\n" + _legacy.read_text(encoding='utf-8')
+        return html + "\n" + css.read_text(encoding='utf-8')
         return html
 
     def _html(self, url='/'):

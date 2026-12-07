@@ -28,7 +28,16 @@
   导致新增样式（如场景按钮 type-scene）不生效。
   用 mtime 后每次改 CSS 自动变，不需要人工维护。
 {% endcomment %}
-  <link rel="stylesheet" href="{% static 'warehouse/app.css' %}?v={{ app_css_version }}">
+  {% comment %}
+    CSS 已拆分为 5 个模块（2026-12-07）。
+    必须按此顺序加载，因为 CSS 依赖顺序（同优先级后出现的覆盖前面的）。
+    版本号 app_css_version 覆盖全部模块，任一改动都会变。
+  {% endcomment %}
+  <link rel="stylesheet" href="{% static 'warehouse/css/00-base.css' %}?v={{ app_css_version }}">
+  <link rel="stylesheet" href="{% static 'warehouse/css/10-components.css' %}?v={{ app_css_version }}">
+  <link rel="stylesheet" href="{% static 'warehouse/css/20-pages.css' %}?v={{ app_css_version }}">
+  <link rel="stylesheet" href="{% static 'warehouse/css/30-responsive.css' %}?v={{ app_css_version }}">
+  <link rel="stylesheet" href="{% static 'warehouse/css/99-late-fixes.css' %}?v={{ app_css_version }}">
 
   <!-- build: 2026-11-05 scanner-status -->
 </head>

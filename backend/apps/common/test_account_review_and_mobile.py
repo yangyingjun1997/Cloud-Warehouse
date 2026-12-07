@@ -23,10 +23,21 @@ def _with_base_css(html):
     AttributeError）。断言逻辑不变。
     """
     from pathlib import Path as _Path
-    css = (_Path(__file__).resolve().parent
-           / 'static' / 'warehouse' / 'app.css')
-    if css.exists():
-        return html + "\n" + css.read_text(encoding='utf-8')
+    _css_dir = _Path(__file__).resolve().parent / 'static' / 'warehouse' / 'css'
+    _modules = ['00-base.css', '10-components.css', '20-pages.css',
+                '30-responsive.css', '99-late-fixes.css']
+    if _css_dir.is_dir():
+        parts = []
+        for _name in _modules:
+            _f = _css_dir / _name
+            if _f.exists():
+                parts.append(_f.read_text(encoding='utf-8'))
+        if parts:
+            return html + "\n" + "\n".join(parts)
+    # 兜底：旧单文件（拆分前的兼容路径）
+    _legacy = _Path(__file__).resolve().parent / 'static' / 'warehouse' / 'app.css'
+    if _legacy.exists():
+        return html + "\n" + _legacy.read_text(encoding='utf-8')
     return html
 
 class LocationActiveFlagTests(TestCase):

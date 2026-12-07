@@ -51,17 +51,29 @@ class FormLayoutConsistencyTests(TestCase):
         self.assertEqual(response.status_code, 200, f'{target} 未正常渲染')
         return self._with_base_css(response.content.decode('utf-8'))
     def _with_base_css(self, html):
-        """附加外部全站样式，供 CSS 断言使用（2026-12-01）。
+        """附加外部全站样式，供 CSS 断言使用（2026-12-01，2026-12-07 适配拆分）。
 
-        样式已从 web_base.html 抽到 static/warehouse/app.css，
-        渲染 HTML 里只剩 <link> 引用。测试需要检查样式规则，
-        因此把 CSS 内容并入文本，断言逻辑保持不变。
+        CSS 已于 2026-12-07 拆分为 static/warehouse/css/ 下的 5 个模块，
+        渲染 HTML 里只有 <link> 引用。测试需要检查样式规则，
+        因此把全部模块内容拼接后并入文本，断言逻辑保持不变。
         """
         from pathlib import Path as _Path
-        css = (_Path(__file__).resolve().parent
-               / 'static' / 'warehouse' / 'app.css')
-        if css.exists():
-            return html + "\n" + css.read_text(encoding='utf-8')
+        base = _Path(__file__).resolve().parent / 'static' / 'warehouse'
+        css_dir = base / 'css'
+        modules = ['00-base.css', '10-components.css', '20-pages.css',
+                   '30-responsive.css', '99-late-fixes.css']
+        if css_dir.is_dir():
+            parts = []
+            for name in modules:
+                f = css_dir / name
+                if f.exists():
+                    parts.append(f.read_text(encoding='utf-8'))
+            if parts:
+                return html + "\n" + "\n".join(parts)
+        # 兜底：拆分前的单文件
+        legacy = base / 'app.css'
+        if legacy.exists():
+            return html + "\n" + legacy.read_text(encoding='utf-8')
         return html
 
     def test_form_max_width_variable_defined(self):

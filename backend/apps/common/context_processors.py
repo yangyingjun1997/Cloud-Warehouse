@@ -61,28 +61,50 @@ _CSS_VERSION_CACHE: dict = {}
 
 
 def _app_css_version() -> str:
-    """返回 app.css 的版本标识（基于 mtime）。
+    """返回全站 CSS 的版本标识（基于所有模块的 mtime + size）。
+
+    2026-12-07 CSS 拆分为 5 个模块后，版本号必须覆盖全部模块，
+    否则只改某一个模块时浏览器仍会使用旧缓存。
+
+    策略：收集 css/ 下所有 .css 的 (文件名, size, mtime_ns)，
+         拼成一个短标识。任一模块变化，版本号就变。
 
     取不到文件时返回固定值，保证模板不崩。
     """
     try:
         from django.contrib.staticfiles import finders
 
-        path = finders.find('warehouse/app.css')
-        if not path:
-            return '1'
-        stat = Path(path).stat()
-        key = (str(path), stat.st_mtime_ns)
+        # 拆分后的模块清单（顺序固定，保证版本号稳定可复现）
+        CSS_MODULES = [
+            'warehouse/css/00-base.css',
+            'warehouse/css/10-components.css',
+            'warehouse/css/20-pages.css',
+            'warehouse/css/30-responsive.css',
+            'warehouse/css/99-late-fixes.css',
+        ]
+        parts: list[str] = []
+        latest_mtime = 0
+        total_size = 0
+        for rel in CSS_MODULES:
+            path = finders.find(rel)
+            if not path:
+                continue
+            stat = Path(path).stat()
+            total_size += stat.st_size
+            latest_mtime = max(latest_mtime, stat.st_mtime_ns)
+        if not parts and total_size == 0:
+            # 兜底：回落到旧单文件
+            path = finders.find('warehouse/app.css')
+            if not path:
+                return '1'
+            stat = Path(path).stat()
+            total_size = stat.st_size
+            latest_mtime = stat.st_mtime_ns
+        key = (total_size, latest_mtime)
         cached = _CSS_VERSION_CACHE.get('key')
         if cached != key:
-            # 用 mtime_ns 的末 10 位，既短又能区分同秒内的修改
             _CSS_VERSION_CACHE['key'] = key
-            # 末 10 位 mtime + 前 6 位基于文件大小的短哈希，
-            # 双保险：某些文件系统拷贝时 mtime 可能不变，
-            # 但 size 一定能反映内容变化（除非改后大小恰好相同）。
-            _CSS_VERSION_CACHE['value'] = (
-                f'{stat.st_size:x}{str(stat.st_mtime_ns)[-8:]}'
-            )
+            _CSS_VERSION_CACHE['value'] = f'{total_size:x}{str(latest_mtime)[-8:]}'
         return _CSS_VERSION_CACHE['value']
     except Exception:
         return '1'

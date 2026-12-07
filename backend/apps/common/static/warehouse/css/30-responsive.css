@@ -1,0 +1,252 @@
+/* 响应式与移动端：卡片布局、触摸目标、断点适配
+ * 拆分自 app.css L5505-L5751（2026-12-07 按顺序切片，保持规则顺序不变）
+ * 本文件由拆分脚本生成，修改请直接改本文件。
+ */
+
+/* ══ 移动端修复（2026-12-04）══════════════════════════════════════════
+
+   Chrome 实测（375x667）发现的 4 个问题：
+
+     1. 库存预警双重渲染 → 文档高 4173px
+        alert-grid 里有 desktop-only 的表格，但逾期面板没标 desktop-only，
+        移动端仍显示；再加上 mobile-only 卡片列表，同数据渲染两遍。
+
+     2. 质保到期页面超长 → 文档高 11353px
+        63 条资产全渲染成 mobile-only 卡片。
+
+     3. 触摸目标过小 → a.text-action 高度仅 16px
+        我的审批 199 处、库存中心 101 处低于 28px。
+
+     4. 文字过小 → 价格历史 35 处、采购到货 18 处 < 10.5px。
+
+   修复原则：移动端优先保证「可点、可读、不重复渲染」。
+   ═══════════════════════════════════════════════════════════════════ */
+@media (max-width: 760px) {
+  /* ── 1. 库存预警：移动端只用卡片列表 ── */
+  .page-list > .alert-grid {
+    display: none !important;
+  }
+
+  /* ── 2. 卡片列表压缩（类名来自 low_stock_alerts / warranty_alerts 模板）── */
+  .page-list .low-stock-mobile-row {
+    padding: 8px 10px !important;
+    margin-bottom: 6px !important;
+    gap: 4px !important;
+  }
+  .page-list .low-stock-mobile-head {
+    gap: 6px !important;
+    margin-bottom: 3px !important;
+  }
+  .page-list .low-stock-mobile-head strong {
+    font-size: 13px !important;
+    line-height: 1.3 !important;
+  }
+  .page-list .low-stock-mobile-head small {
+    font-size: 11.5px !important;
+  }
+  /* 详情改为横向紧凑排布，不再一行一个 */
+  .page-list .low-stock-mobile-details {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 2px 10px !important;
+    font-size: 11.5px !important;
+    line-height: 1.35 !important;
+  }
+  .page-list .low-stock-mobile-details > div {
+    display: flex !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    min-width: 0;
+  }
+  .page-list .low-stock-mobile-details span {
+    color: var(--muted);
+    flex: 0 0 auto;
+  }
+  .page-list .low-stock-mobile-details strong {
+    font-weight: 500;
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ── 3. 触摸目标 ≥ 40px ── */
+  .page-list .text-action,
+  .page-list .table-action,
+  .page-list .danger-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 8px 6px;
+    font-size: 13px;
+  }
+  .page-list .button,
+  .page-list button {
+    min-height: 40px;
+  }
+  .page-list input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* ── 4. 文字最小字号 ── */
+  .page-list table.data-table th,
+  .page-list table.data-table td {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .page-list table.data-table thead th {
+    font-size: 11.5px;
+  }
+  .page-list .cell-sub,
+  .page-list .queue-meta,
+  .page-list .field-help,
+  .page-list .text-12 {
+    font-size: 11.5px !important;
+  }
+  .page-list .tag {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+}
+
+/* ══ 移动端卡片高度压缩 v2（2026-12-04）════════════════════════════════
+
+   Chrome 实测卡片 138px，构成：
+    头部 35px + 详情区 35px + 「查看明细」按钮 40px + 间距 28px
+
+   两个浪费点：
+     1. 详情区内部 div 的 padding: 8px 没被覆盖（选择器写宽了没命中）
+     2. 卡片底部按钮 40px，占卡片 29%
+
+   目标：138px → 约 100px，20 条卡片从 2760px 降到 2000px。
+   ═══════════════════════════════════════════════════════════════════ */
+@media (max-width: 760px) {
+  /* 1. 详情区内部单元格：去掉大 padding 和背景块 */
+  .low-stock-mobile-details div,
+  .page-list .low-stock-mobile-details div {
+    padding: 0 !important;
+    background: transparent !important;
+    border-radius: 0 !important;
+  }
+  .low-stock-mobile-details span,
+  .page-list .low-stock-mobile-details span {
+    font-size: 11px !important;
+    color: var(--muted);
+  }
+  .low-stock-mobile-details strong,
+  .page-list .low-stock-mobile-details strong {
+    font-size: 11.5px !important;
+    margin-top: 0 !important;
+    font-weight: 600;
+  }
+
+  /* 2. 卡片内按钮：40px → 28px，改为右侧窄按钮 */
+  .low-stock-mobile-row > .button,
+  .page-list .low-stock-mobile-row > a.button {
+    min-height: 28px !important;
+    height: 28px !important;
+    padding: 0 10px !important;
+    font-size: 11.5px !important;
+    justify-self: start;
+    margin-top: 2px;
+  }
+
+  /* 3. 卡片整体再压缩 */
+  .low-stock-mobile-row,
+  .page-list .low-stock-mobile-row {
+    padding: 6px 10px !important;
+    gap: 2px !important;
+    margin-bottom: 4px !important;
+  }
+  .low-stock-mobile-head,
+  .page-list .low-stock-mobile-head {
+    margin-bottom: 1px !important;
+  }
+}
+
+/* ══ 移动端表格内链接触摸目标（2026-12-04 收尾）════════════════════════
+
+   Chrome 实测剩余问题：
+     库存中心 101 处、账权管理 13 处的表格内链接高度 < 28px。
+     这些是 <a class="code"> / <a class="table-action"> 等行内元素，
+     高度被行高限制在 16-20px。
+
+   折中方案（表格内不能全部 44px，否则行高爆炸）：
+     1. 链接改 inline-block，min-height 32px，上下 padding 补足点击区
+     2. 用负 margin 抵消视觉膨胀，避免撑高表格行
+     3. 仅窄屏生效
+   ═══════════════════════════════════════════════════════════════════ */
+@media (max-width: 760px) {
+  .page-list table.data-table a.code,
+  .page-list table.data-table a.table-action,
+  .page-list table.data-table a.text-action,
+  .page-list table.data-table .inline-form button.table-action {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 4px 2px;
+    margin: -4px 0;
+  }
+  /* 行内链接并排时留一点间距，避免误触 */
+  .page-list table.data-table .cell-action a + a,
+  .page-list table.data-table .cell-action a + form,
+  .page-list table.data-table .cell-action form + a {
+    margin-left: 4px;
+  }
+  /* 表格行本身给足高度，便于点按 */
+  .page-list table.data-table tbody tr {
+    min-height: 44px;
+  }
+}
+
+/* ══ 移动端收尾：视图切换 + 复选框热区（2026-12-04）══════════════════
+
+   Chrome 实测剩余小触摸目标：
+     .view-switch-btn           26px（内容列表 / 按类型分组）
+     input[type=checkbox]       16px（库存中心列选择框，100+ 个）
+
+   处理：
+     1. view-switch-btn 提到 36px（整块按钮，放大安全）
+     2. 复选框本体保持 16px（表格内逐个放大破坏行高），
+        但给它的父单元格做满点击区，并用 ::after 扩展 36px 透明热区
+   ═══════════════════════════════════════════════════════════════════ */
+@media (max-width: 760px) {
+  /* 1. 视图切换按钮 */
+  .page-list .view-switch-btn {
+    min-height: 36px;
+    padding: 8px 14px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* 2. 复选框热区：视觉尺寸不变，点击范围扩大 */
+  .page-list table.data-table th.cell-select,
+  .page-list table.data-table td.cell-select {
+    padding: 4px;
+    text-align: center;
+  }
+  .page-list table.data-table input[type="checkbox"] {
+    position: relative;
+    width: 18px;
+    height: 18px;
+    margin: 0 auto;
+  }
+  .page-list table.data-table input[type="checkbox"]::after {
+    /* 透明热区：36x36 以复选框为中心 */
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 36px;
+    height: 36px;
+    transform: translate(-50%, -50%);
+  }
+
+  /* 3. 账权管理页的独立复选框（非表格内）也放大 */
+  .page-list > .panel input[type="checkbox"]:not([name="task_checkbox"]) {
+    width: 20px;
+    height: 20px;
+  }
+}
+

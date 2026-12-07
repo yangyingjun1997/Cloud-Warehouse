@@ -1617,11 +1617,24 @@ class DashboardAndAdminTests(TestCase):
         })
 
         self.assertEqual(response.status_code, 200)
-        # 2026-12-01 样式已抽到 static/warehouse/app.css，
-        # 打印时隐藏导航的规则在那里，渲染 HTML 只有 <link>。
+        # 2026-12-01 样式抽到 app.css，2026-12-07 拆分为 css/ 下的 5 个模块。
+        # 打印时隐藏导航的规则在模块里，渲染 HTML 只有 <link>。
         from pathlib import Path as _Path
-        css = (_Path(__file__).resolve().parent
-               / 'static' / 'warehouse' / 'app.css').read_text(encoding='utf-8')
+        _base = _Path(__file__).resolve().parent / 'static' / 'warehouse'
+        _css_dir = _base / 'css'
+        _modules = ['00-base.css', '10-components.css', '20-pages.css',
+                    '30-responsive.css', '99-late-fixes.css']
+        _parts = []
+        if _css_dir.is_dir():
+            for _name in _modules:
+                _f = _css_dir / _name
+                if _f.exists():
+                    _parts.append(_f.read_text(encoding='utf-8'))
+        if not _parts:
+            _legacy = _base / 'app.css'
+            if _legacy.exists():
+                _parts.append(_legacy.read_text(encoding='utf-8'))
+        css = '\n'.join(_parts)
         self.assertIn('.mobile-bottom-nav', css)
 
     def test_superuser_can_open_warehouse_management(self):
