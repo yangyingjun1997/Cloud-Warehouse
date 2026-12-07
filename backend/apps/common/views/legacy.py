@@ -1096,8 +1096,22 @@ def home(request):
 
     _total_assets = asset_count
     _managed_qs = Asset.objects.filter(
-        ~_Q(asset_code=''), ~_Q(system_asset_no=''), location__isnull=False,
-    ).exclude(serial_number='')
+        # 完整度判定（2026-12-07 修正）
+        #
+        # 原逻辑：asset_code 非空 + location 非空 + serial_number 非空
+        #   问题：忽略了 sn_status。「厂家无 SN」是合法状态（no_sn），
+        #        这类资产永远没有序列号，却被永久判定为「待补全」。
+        #
+        # 新逻辑：有编码 + 有库位 + （有序列号 或 明确标记为无SN）
+        #   已提供/人工补充        → 必须有 serial_number
+        #   厂家无 SN（no_sn）    → 不要求 serial_number
+        #   暂未取得/标签无法识别   → 算待补全（确实还需要补）
+        ~_Q(asset_code=''),
+        ~_Q(asset_code__isnull=True),
+        location__isnull=False,
+    ).filter(
+        _Q(sn_status=Asset.SnStatus.NO_SN) | ~_Q(serial_number='')
+    )
     _managed_count = _managed_qs.count()
     # 待完善的资产：缺编码/库位/序列号 之一
     _unmanaged = (

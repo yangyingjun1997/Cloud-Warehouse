@@ -597,8 +597,31 @@ systemctl enable --now after-sales-warehouse-security-cleanup.timer
 systemctl enable --now after-sales-warehouse-dingtalk-outbox.timer
 systemctl enable --now after-sales-warehouse-media-gc.timer
 systemctl enable --now after-sales-warehouse-offsite-backup.timer
-# 隧道自愈依赖 cloudflared 已安装；未装时 enable 会失败，用 || true 跳过
-systemctl enable --now after-sales-warehouse-cloudflared-selfheal.timer || true
+# 隧道自愈：默认不启用（2026-12-07）
+#
+# 背景：用户确认近期不做外网访问，Cloudflare 隧道已停用。
+#      原实现无条件 enable，导致每次部署都重新打开自愈 timer，
+#      钉钉群持续收到「隧道已自动恢复」告警。
+#
+# 现在改为读配置开关，默认 false。
+# 需要恢复外网访问时，把 ENABLE_TUNNEL_SELFHEAL 改成 true 再部署：
+#   /etc/after-sales-warehouse/tunnel.conf
+TUNNEL_CONF=/etc/after-sales-warehouse/tunnel.conf
+TUNNEL_SELFHEAL_ON=false
+if [[ -f "$TUNNEL_CONF" ]]; then
+  # shellcheck disable=SC1090
+  source "$TUNNEL_CONF" || true
+  TUNNEL_SELFHEAL_ON="${ENABLE_TUNNEL_SELFHEAL:-false}"
+fi
+if [[ "$TUNNEL_SELFHEAL_ON" == "true" ]]; then
+  systemctl enable --now after-sales-warehouse-cloudflared-selfheal.timer || true
+  echo "隧道自愈已启用（ENABLE_TUNNEL_SELFHEAL=true）。"
+else
+  systemctl disable --now after-sales-warehouse-cloudflared-selfheal.timer 2>/dev/null || true
+  systemctl disable --now after-sales-warehouse-cloudflared-selfheal.service 2>/dev/null || true
+  systemctl stop cloudflared 2>/dev/null || true
+  echo "隧道自愈已关闭（ENABLE_TUNNEL_SELFHEAL 未开启）。"
+fi
 systemctl enable nginx
 # `enable --now` does not reload an already-running Nginx process.
 systemctl reload nginx
