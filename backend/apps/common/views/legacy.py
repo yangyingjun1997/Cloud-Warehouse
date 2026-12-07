@@ -2389,6 +2389,56 @@ def low_stock_alerts(request):
     page_obj = _paginator.get_page(request.GET.get('page', '1'))
     rows = list(page_obj.object_list)
 
+    # 右侧「逾期借用未还」独立分页（2026-12-07 问题 2）
+    #
+    # 原来左右分栏只有左侧被分页，右侧全量渲染，一个分页条只管左半边。
+    # 现在两侧各自独立：左侧 page/page_size，右侧 opage/osize。
+    _overdue_rows = []
+    for line in overdue_asset_rows:
+        _overdue_rows.append({
+            'borrower': line.request.applicant.username,
+            'item': line.asset.name,
+            'code': line.asset.asset_code or '',
+            'due_date': line.request.expected_return_date,
+            'location': (line.asset.warehouse.name if line.asset.warehouse else '未分配')
+                        + ' / ' + (line.asset.location.code if line.asset.location else '—'),
+            'request_no': line.request.request_no,
+            'request_id': line.request.id,
+        })
+    for loan in overdue_stock_rows:
+        _overdue_rows.append({
+            'borrower': loan.borrower.username,
+            'item': f'{loan.stock_item.name} × {loan.outstanding_quantity}',
+            'code': loan.stock_item.code or '',
+            'due_date': loan.expected_return_date,
+            'location': (loan.stock_item.warehouse.name if loan.stock_item.warehouse else '未分配')
+                        + ' / ' + (loan.stock_item.location.code if loan.stock_item.location else '—'),
+            'request_no': loan.source_line.request.request_no,
+            'request_id': loan.source_line.request.id,
+        })
+
+    try:
+        overdue_page_size = int(request.GET.get('osize', '50'))
+    except (TypeError, ValueError):
+        overdue_page_size = 50
+    if overdue_page_size not in (20, 50, 100):
+        overdue_page_size = 50
+    _overdue_paginator = _Paginator(_overdue_rows, overdue_page_size)
+    overdue_page_obj = _overdue_paginator.get_page(request.GET.get('opage', '1'))
+    overdue_rows = list(overdue_page_obj.object_list)
+
+    # 右侧分页链接保留左侧页码，避免左侧被重置
+    _oparams = request.GET.copy()
+    _oparams.pop('opage', None)
+    _oparams.pop('osize', None)
+    overdue_filter_suffix = ('&' + _oparams.urlencode()) if _oparams else ''
+
+    # 左侧分页链接保留右侧参数
+    _params = request.GET.copy()
+    _params.pop('page', None)
+    _params.pop('page_size', None)
+    filter_suffix = ('&' + _params.urlencode()) if _params else ''
+
     _params = request.GET.copy()
     _params.pop('page', None)
     _params.pop('page_size', None)
@@ -2405,6 +2455,10 @@ def low_stock_alerts(request):
         'mobile_has_more': mobile_has_more,
         'mobile_next_limit': mobile_next_limit,
         'mobile_limit_query': mobile_limit_query,
+        'overdue_rows': overdue_rows,
+        'overdue_page_obj': overdue_page_obj,
+        'overdue_page_size': overdue_page_size,
+        'overdue_filter_suffix': overdue_filter_suffix,
         'overdue_asset_rows': overdue_asset_rows,
         'overdue_stock_rows': overdue_stock_rows,
         'overdue_total': overdue_total,
@@ -6636,9 +6690,45 @@ def my_loans(request):
     if page_size not in (20, 50, 100):
         page_size = 50
 
-    _paginator = _Paginator(stock_loans, page_size)
+    # 合并为统一列表（2026-12-07 问题 2：左右分栏 → 单列表）
+    #
+    # 原来资产和耗材分两栏，但只有耗材那侧被分页，资产侧全量，
+    # 底部一个分页条只控右侧，行为混乱。改为合并成一个列表统一分页。
+    merged_rows = []
+    for asset in assets:
+        merged_rows.append({
+            'kind': 'asset',
+            'kind_label': '单件资产',
+            'name': asset.name or asset.asset_code,
+            'code': asset.asset_code or asset.system_asset_no or '',
+            'item_type': asset.item_type.name if asset.item_type else '',
+            'borrowed_at': asset.loan_request.created_at if asset.loan_request else None,
+            'due_date': asset.loan_request.expected_return_date if asset.loan_request else None,
+            'extension': getattr(asset, 'loan_extension', None),
+            'request_no': asset.loan_request.request_no if asset.loan_request else '',
+            'detail_url': f'/workflow/{asset.loan_request.id}/' if asset.loan_request else '',
+            'raw': asset,
+        })
+    for loan in stock_loans:
+        merged_rows.append({
+            'kind': 'stock',
+            'kind_label': '耗材配件',
+            'name': loan.stock_item.name or loan.stock_item.code,
+            'code': loan.stock_item.code,
+            'item_type': loan.stock_item.item_type.name if loan.stock_item.item_type else '',
+            'borrowed_at': loan.created_at,
+            'due_date': loan.expected_return_date,
+            'extension': getattr(loan, 'loan_extension', None),
+            'request_no': loan.source_line.request.request_no if loan.source_line else '',
+            'detail_url': f'/workflow/{loan.source_line.request_id}/' if loan.source_line else '',
+            'raw': loan,
+        })
+    # 排序：应还日期早的在前（快逾期的先看到）
+    merged_rows.sort(key=lambda r: (r['due_date'] is None, r['due_date']))
+
+    _paginator = _Paginator(merged_rows, page_size)
     page_obj = _paginator.get_page(request.GET.get('page', '1'))
-    stock_loans = list(page_obj.object_list)
+    merged_rows = list(page_obj.object_list)
 
     _params = request.GET.copy()
     _params.pop('page', None)
@@ -6646,6 +6736,7 @@ def my_loans(request):
     filter_suffix = ('&' + _params.urlencode()) if _params else ''
 
     return render(request, 'my_loans.html', {
+        'merged_rows': merged_rows,
         'page_obj': page_obj,
         'page_size': page_size,
         'filter_suffix': filter_suffix,

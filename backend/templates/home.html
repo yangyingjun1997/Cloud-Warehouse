@@ -17,7 +17,13 @@
   资产信息完整度指标（2026-12-01）。陈述事实，不做价值判断。
   口径：资产编码、库位、序列号三项齐全计为完整；缺任一项计为待补全。
 {% endcomment %}
-  {% if user_is_operator %}
+  {% if user_is_operator and managed_pending %}
+  {% comment %}
+    资产信息完整度（2026-12-07 问题 3 优化）
+    原实现：只要操作员登录就显示，即使 100% 完整也占一块面板。
+    用户反馈：100% 时是纯占位，工作台信息繁杂还要滚动。
+    改为：只在存在待补全资产（managed_pending > 0）时显示。
+  {% endcomment %}
   <section class="panel managed-panel">
     <div class="panel-head">
       <h2>资产信息完整度</h2>

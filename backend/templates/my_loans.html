@@ -31,144 +31,73 @@
 </div>
 
 {# ── 单件资产 ── #}
-<div class="loans-grid">
 <section class="panel table-panel mt-14">
-  <div class="panel-head">
-    <h2>单件资产</h2>
-    <span>{{ asset_loans|length }} 件未归还</span>
-  </div>
-  <div class="table-scroll">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>资产编码</th>
-          <th>名称</th>
-          <th>物品类型</th>
-          <th>预计归还</th>
-          <th>关联单据</th>
-          <th>延期</th>
-          <th class="cell-action">操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for asset in asset_loans %}
-        <tr class="{% if asset.loan_is_overdue %}is-overdue{% endif %}">
-          <td class="code">{{ asset.asset_code|default:'未编号' }}</td>
-          <td>
-            <strong>{{ asset.name }}</strong>
-            {% if asset.loan_is_overdue %}<small class="cell-sub text-danger">已逾期</small>{% endif %}
-          </td>
-          <td>{{ asset.item_type.name }}</td>
-          <td>{{ asset.loan_due_date|date:'Y-m-d'|default:'未记录' }}</td>
-          <td>
-            {% if asset.loan_request %}
-            <a class="text-action" href="{% url 'workflow_detail' asset.loan_request.id %}">{{ asset.loan_request.request_no }}</a>
-            {% else %}<span class="text-muted">—</span>{% endif %}
-          </td>
-          <td>
-            {% if asset.loan_request %}
-            <details class="loan-extension-inline">
-              <summary>{% if asset.loan_extension.status == 'pending' %}审批中{% else %}申请延期{% endif %}</summary>
-              {% if asset.loan_extension %}
-              <p class="cell-sub">最近：{{ asset.loan_extension.get_status_display }}，至 {{ asset.loan_extension.requested_return_date|date:'Y-m-d' }}</p>
-              {% endif %}
-              {% if asset.loan_extension.status != 'pending' %}
-              <form method="post" action="{% url 'loan_extension_create' asset.loan_request.id %}" class="loan-extension-form">
-                {% csrf_token %}
-                <input name="requested_return_date" type="date" min="{{ today|date:'Y-m-d' }}" required>
-                <input name="reason" placeholder="延期原因 *" required maxlength="120">
-                <button class="button button-secondary button-sm" type="submit">提交</button>
-              </form>
-              {% endif %}
-            </details>
-            {% else %}<span class="text-muted">—</span>{% endif %}
-          </td>
-          <td class="cell-action">
-            <a class="text-action" href="{% url 'request_create' %}?request_type=return&amp;asset_ids={{ asset.id }}">快捷归还</a>
-            {% if asset.loan_request %}<a class="text-action" href="{% url 'workflow_detail' asset.loan_request.id %}">查看</a>{% endif %}
-          </td>
-        </tr>
-        {% empty %}
-        <tr>
-          <td colspan="7">
-            <div class="empty-state">
-              <p>当前没有未归还的单件资产。</p>
-              <p class="text-muted text-12">借出的资产会在这里显示，归还后自动消失。</p>
-              <div class="form-actions justify-center">
-                <a class="button button-secondary" href="{% url 'quick_inventory_process' %}">去办理借用</a>
+    <div class="panel-head">
+      <h2>我的借用</h2>
+      <span>共 {{ page_obj.paginator.count }} 项 · 按应还日期排序</span>
+    </div>
+    <div class="table-scroll">
+      <table class="data-table my-loans-table">
+        <thead>
+          <tr>
+            <th>类型</th>
+            <th>物品</th>
+            <th>编码</th>
+            <th>物品类型</th>
+            <th>借出日期</th>
+            <th>应还日期</th>
+            <th>延期</th>
+            <th class="cell-action">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in merged_rows %}
+          <tr>
+            <td>
+              <span class="tag {% if row.kind == 'asset' %}neutral{% else %}waiting{% endif %}">{{ row.kind_label }}</span>
+            </td>
+            <td>{{ row.name }}</td>
+            <td class="code">{{ row.code|default:'—' }}</td>
+            <td>{{ row.item_type|default:'—' }}</td>
+            <td>{{ row.borrowed_at|date:'Y-m-d'|default:'—' }}</td>
+            <td>
+              {% if row.due_date %}
+                {{ row.due_date|date:'Y-m-d' }}
+                {% if row.due_date < today %}
+                <span class="tag danger">已逾期</span>
+                {% endif %}
+              {% else %}—{% endif %}
+            </td>
+            <td>
+              {% if row.extension %}
+                <span class="tag {% if row.extension.status == 'pending' %}pending{% elif row.extension.status == 'approved' %}success{% else %}neutral{% endif %}">
+                  {{ row.extension.get_status_display }}
+                </span>
+              {% else %}—{% endif %}
+            </td>
+            <td class="cell-action">
+              {% if row.request_no %}
+              <a class="text-action" href="{{ row.detail_url }}">{{ row.request_no }}</a>
+              {% else %}—{% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="8">
+              <div class="empty-state">
+                <p>当前没有借用中的物品。</p>
+                <p class="text-muted text-12">借用的资产和耗材配件会显示在这里，按应还日期排序。</p>
+                <div class="form-actions justify-center">
+                  <a class="button button-primary" href="{% url 'request_create' %}">新建申请</a>
+                </div>
               </div>
-            </div>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
-
-{# ── 耗材配件 ── #}
-<section class="panel table-panel mt-14">
-  <div class="panel-head">
-    <h2>耗材配件借用</h2>
-    <span>按每次借用分别记录</span>
-  </div>
-  <div class="table-scroll">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>物料编码</th>
-          <th>名称</th>
-          <th>未归还数量</th>
-          <th>预计归还</th>
-          <th>关联单据</th>
-          <th>延期</th>
-          <th class="cell-action">操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for loan in stock_loans %}
-        <tr class="{% if loan.expected_return_date < today %}is-overdue{% endif %}">
-          <td class="code">{{ loan.stock_item.code }}</td>
-          <td>
-            <strong>{{ loan.stock_item.name }}</strong>
-            {% if loan.expected_return_date < today %}<small class="cell-sub text-danger">已逾期</small>{% endif %}
-          </td>
-          <td>{{ loan.outstanding_quantity }} {{ loan.stock_item.unit }}</td>
-          <td>{{ loan.expected_return_date|date:'Y-m-d' }}</td>
-          <td><a class="text-action" href="{% url 'workflow_detail' loan.source_line.request.id %}">{{ loan.source_line.request.request_no }}</a></td>
-          <td>
-            <details class="loan-extension-inline">
-              <summary>{% if loan.loan_extension.status == 'pending' %}审批中{% else %}申请延期{% endif %}</summary>
-              {% if loan.loan_extension %}
-              <p class="cell-sub">最近：{{ loan.loan_extension.get_status_display }}，至 {{ loan.loan_extension.requested_return_date|date:'Y-m-d' }}</p>
-              {% endif %}
-              {% if loan.loan_extension.status != 'pending' %}
-              <form method="post" action="{% url 'loan_extension_create' loan.source_line.request.id %}" class="loan-extension-form">
-                {% csrf_token %}
-                <input name="requested_return_date" type="date" min="{{ today|date:'Y-m-d' }}" required>
-                <input name="reason" placeholder="延期原因 *" required maxlength="120">
-                <button class="button button-secondary button-sm" type="submit">提交</button>
-              </form>
-              {% endif %}
-            </details>
-          </td>
-          <td class="cell-action">
-            <a class="text-action" href="{% url 'request_create' %}?request_type=return&amp;stock_item_ids={{ loan.stock_item.id }}&amp;stock_quantity_{{ loan.stock_item.id }}={{ loan.outstanding_quantity }}">归还这批</a>
-            <a class="text-action" href="{% url 'workflow_detail' loan.source_line.request.id %}">查看</a>
-          </td>
-        </tr>
-        {% empty %}
-        <tr>
-          <td colspan="7">
-            <div class="empty-state">当前没有未归还的耗材配件</div>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
-</div>{# /.loans-grid #}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
 
   {% include "includes/pagination.html" %}
 
