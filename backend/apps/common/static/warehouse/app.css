@@ -3843,13 +3843,7 @@ body.is-navigating::after {
     flex: 0 1 auto;
     min-width: 0;
   }
-  .approval-page > .page-heading .page-copy {
-    display: none;
-  }
-  .approval-page > .page-heading h1 {
-    font-size: 17px;
-    line-height: 1.2;
-  }
+
   .approval-page > .management-filter {
     padding: 4px 10px;
   }
@@ -4530,13 +4524,6 @@ body.is-navigating::after {
   /* 页面标题压缩 */
   .page-list > .page-heading {
     gap: 8px;
-  }
-  .page-list > .page-heading h1 {
-    font-size: 17px;
-    line-height: 1.2;
-  }
-  .page-list > .page-heading .page-copy {
-    display: none;
   }
 
   /* 指标卡：单行紧凑，只留数值 */
@@ -6253,11 +6240,6 @@ select.type-scene-native {
     gap: 12px;
     margin-bottom: 0;
   }
-  .management-page > .page-heading h1 {
-    font-size: 18px;
-    line-height: 1.25;
-    margin: 0;
-  }
   .management-page > .page-heading .page-copy {
     margin: 2px 0 0;
     font-size: 11.5px;
@@ -6389,4 +6371,93 @@ select.type-scene-native {
     min-width: 100px;
     padding: 5px 9px;
   }
+}
+
+
+/* ══ 页面标题统一（2026-12-07 问题 4）══════════════════════════════════
+
+   问题：审批页 h1 只有 17px、注释被 display:none 隐藏；
+        库存中心 h1 18px。
+        而库存占用/出入库/呆滞库存是 25px + 注释可见。
+   根因：我之前为「小屏优化」加了 4 处覆盖规则：
+        .approval-page > .page-heading h1 { font-size: 17px }
+        .approval-page > .page-heading .page-copy { display: none }
+        .page-list > .page-heading h1 { font-size: 17px }
+        .page-list > .page-heading .page-copy { display: none }
+        这些规则不在 media 内（或 media 失效），误伤了全部桌面端。
+
+   修复：删除上述规则，统一为：
+        h1       25px / 700
+        page-copy 12px / 可见
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  .page-list > .page-heading h1,
+  .page-list > .management-page > .page-heading h1,
+  .management-page > .page-heading h1,
+  .approval-page > .page-heading h1 {
+    font-size: 25px !important;
+    font-weight: 700 !important;
+    line-height: 1.24 !important;
+    margin: 0 !important;
+  }
+  .page-list > .page-heading .page-copy,
+  .page-list > .management-page > .page-heading .page-copy,
+  .management-page > .page-heading .page-copy,
+  .approval-page > .page-heading .page-copy {
+    display: block !important;
+    font-size: 12px !important;
+    line-height: 1.5 !important;
+    margin: 3px 0 0 !important;
+    color: var(--muted) !important;
+  }
+}
+
+/* ── 筛选栏主控件（下拉）统一 34px（问题 5）── */
+.filter-unified > .filter-unified-select {
+  flex: 0 0 auto;
+  height: 34px;
+  min-height: 34px;
+  min-width: 140px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+
+
+/* ══ 库存占用指标一行摘要（2026-12-07 问题 3）══════════════════════════
+
+   用户要求：顶部 4 个大卡片压成一行文字，把空间让给表格。
+   原：4 个 .metric 卡片，每个 92px 高
+   新：一行文字摘要，约 36px
+   ═══════════════════════════════════════════════════════════════════ */
+.metric-line-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  flex: 0 0 auto;
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+}
+.metric-line-summary .summary-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.metric-line-summary .summary-label {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.metric-line-summary .summary-item strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
