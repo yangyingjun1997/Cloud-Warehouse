@@ -538,7 +538,11 @@ def export_inventory_v3_workbook(asset_queryset=None, stock_queryset=None, *, in
             '资产状态': asset.get_status_display(), '到货日期': asset.received_date,
             '采购订单号': asset.purchase_order_no, '采购金额': asset.purchase_amount if include_financials else '',
             '质保到期日': asset.warranty_until, '别名标签': asset.search_aliases,
-            '当前持有人': asset.external_holder_name, '持有人单位': asset.external_holder_company,
+            # 方案 B（2026-12-07）：优先输出系统账号名，没有关联用户才退回外部姓名。
+            # 这样「导出 → 修改 → 再导入」不会丢失持有人关联。
+            '当前持有人': (asset.current_holder.username if asset.current_holder_id
+                          else asset.external_holder_name),
+            '持有人单位': asset.external_holder_company,
             '联系电话': asset.external_holder_phone, '备注': asset.remarks, '父资产永久编号': '',
         }
         asset_sheet.append([values.get(header.rstrip('*'), '') for header in ASSET_HEADERS])

@@ -1,17 +1,17 @@
 ---
 # 机器可读状态块（2026-11-23 加入）
-# 目的：接手者 3 秒内知道「当前停在哪」，不必读完 690 行正文。
+# 目的：接手者 3 秒内知道「当前停在哪」，不必读完正文。
 # 更新规则：每次部署或状态变更后同步此块；正文可以落后，此块不能落后。
-git_base: 4c0569e
-working_tree: dirty（R14 全站视口自适应改造未提交）
-release_deployed: 未复核（NUC 192.168.123.101 不可达）
-release_working_tree_dirty: 未复核
-tests: 943 passed / 8 skipped
-migrations_applied: [inventory.0033]
+git_base: a473e31
+working_tree: clean（除 MaterialIMS exe 与 release-manifest.json 外无未跟踪文件）
+release_deployed: 20261207_152400-20261207-152304-a473e31（192.168.23.41）
+release_working_tree_dirty: false
+tests: 943 passed / 22 skipped
+migrations_applied: [inventory.0033_asset_source]
 blocking: []
-open_issues: [R14-P1-02, R14-P1-03, R14-P2-01, R14-P2-02, R14-P2-03, R14-P2-04]
+open_issues: [数据治理-261件盲区资产, 真实母版待导入]
 issue_index: ISSUES.md
-updated: 2026-12-03T20:00+08:00
+updated: 2026-12-07T17:40+08:00
 ---
 
 # Project Status

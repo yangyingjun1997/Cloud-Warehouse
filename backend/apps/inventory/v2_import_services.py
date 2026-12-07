@@ -41,6 +41,63 @@ HEADERS = [
     '别名标签', '当前持有人', '持有人单位', '联系电话', '备注', '父资产永久编号',
 ]
 
+def _build_holder_index() -> dict:
+    """构建持有人查找索引（方案 B，2026-12-07）。
+
+    支持三种写法匹配到系统用户：
+      - username      如 zhangwei
+      - 中文姓名      如 张伟
+      - 中文姓名（账号）如 张伟（zhangwei）
+
+    返回 {小写键: User}，键包含 username 和 get_full_name()。
+    """
+    from django.contrib.auth import get_user_model
+
+    User = get_user_model()
+    index: dict[str, object] = {}
+    for user in User.objects.filter(is_active=True).only(
+        'id', 'username', 'first_name', 'last_name',
+    ):
+        index[user.username.strip().lower()] = user
+        full = (user.get_full_name() or '').strip()
+        if full:
+            index.setdefault(full.lower(), user)
+    return index
+
+
+def _resolve_holder_user(raw: str, index: dict):
+    """把「当前持有人」单元格解析成系统用户。
+
+    返回 (user_or_None, matched_bool)。
+
+    匹配顺序：
+      1. 严格等于 username 或中文姓名
+      2. 去掉括号后（如「张伟（zhangwei）」取 zhangwei）再试
+      3. 都不中 → 视为外部人员
+    """
+    if not raw:
+        return None, False
+    key = raw.strip().lower()
+    user = index.get(key)
+    if user is not None:
+        return user, True
+    # 处理「张伟（zhangwei）」这类写法：取括号内
+    m = re.search(r'[（(]([^）)]+)[）)]', raw)
+    if m:
+        inner = m.group(1).strip().lower()
+        user = index.get(inner)
+        if user is not None:
+            return user, True
+    # 处理「zhangwei（张伟）」：取括号外
+    m2 = re.match(r'^([^（(]+)', raw)
+    if m2:
+        outer = m2.group(1).strip().lower()
+        user = index.get(outer)
+        if user is not None:
+            return user, True
+    return None, False
+
+
 # 父资产列用于“同一套设备的多个部件”：填主件的系统永久编号（AST-xxxxxxxx），
 # 导入后自动建立装配关系。留空表示独立资产。
 OPTIONAL_HEADERS = {
@@ -289,7 +346,7 @@ def build_asset_v2_template() -> BytesIO:
         ('生产厂家与供应商', '两者是独立资料，必须使用系统中已有代码/名称，导入不会静默建档。'),
         ('资产状态', '留空按“在库”导入。支持在库、已借出、已领用、待出库、待归还验收、待质检、待维修、维修中、已售出、内部借用库、已出库、已组装、已退供应商、已报废、已报损、已丢失、已转为耗材配件；填写中文标签或英文枚举均可，不接受“已停用”。导入时按该状态自动同步实物位置/可用性/质量/处置四维。'),
         ('项目与工单', '均为选填；同时填写时工单必须属于所选项目。'),
-        ('持有人信息', '资产状态为已借出或已领用时建议填写当前持有人；外部人员可直接填写姓名，不要求创建系统账号。'),
+        ('当前持有人', '自动判断：填系统账号（如 zhangwei）或中文姓名（如 张伟）且系统里有此人 → 自动关联为持有人，可催办可追责；填其他人名 → 视为外部人员，仅记录姓名。资产状态为已借出/已领用/内部借用时强烈建议填写，否则工作台会把它统计为「盲区资产」。'),
         ('警告确认', '存在重复 SN 等警告时，正式导入必须填写确认原因。'),
     ]
     for row in instruction_rows:
@@ -324,7 +381,11 @@ def export_asset_v2_workbook(queryset=None) -> BytesIO:
             asset.project.code if asset.project_id else '', asset.work_order.code if asset.work_order_id else '',
             asset.get_status_display(), asset.received_date, asset.purchase_order_no, asset.purchase_amount,
             asset.warranty_until, asset.search_aliases,
-            asset.external_holder_name, asset.external_holder_company, asset.external_holder_phone,
+            # 方案 B（2026-12-07）：导出时优先给系统账号名，
+            # 没有关联用户的才退回外部姓名。这样「导出→修改→再导入」闭环不丢关联。
+            (asset.current_holder.username if asset.current_holder_id
+             else asset.external_holder_name),
+            asset.external_holder_company, asset.external_holder_phone,
             asset.remarks, '',
         ])
     output = BytesIO()
@@ -428,7 +489,12 @@ def parse_asset_v2_workbook(content: bytes, *, sheet_name: str = SHEET_NAME) -> 
             'purchase_order_no': _text(get('采购订单号')), 'purchase_amount': _decimal_value(get('采购金额'), row_number),
             'warranty_until': _date_value(get('质保到期日'), '质保到期日', row_number),
             'search_aliases': _text(get('别名标签')),
-            'external_holder_name': _text(get('当前持有人')),
+            # 方案 B（2026-12-07）：当前持有人一列自动判断
+            #   能在系统匹配到用户 → 关联 current_holder
+            #   匹配不到 → 存 external_holder_name（外部人员）
+            # 解析阶段先原样保留，写库时判断（需要查库）
+            'holder_raw': _text(get('当前持有人')),
+            'holder_unmatched': '',
             'external_holder_company': _text(get('持有人单位')),
             'external_holder_phone': _text(get('联系电话')),
             'remarks': remarks_value,
@@ -646,6 +712,8 @@ def apply_asset_v2_import(
     asset_type_codes_map = {t.code: t for t in AssetTypeCode.objects.filter(code__in=asset_type_codes)}
     projects = {p.code: p for p in Project.objects.filter(code__in=project_codes)}
     work_orders = {w.code: w for w in WorkOrder.objects.filter(code__in=work_order_codes)}
+    # 方案 B（2026-12-07）：预加载用户索引，用于「当前持有人」自动判断
+    holders_by_key = _build_holder_index()
 
     represented_warehouse_ids = {
         warehouses[record['warehouse_code']].id
@@ -733,7 +801,29 @@ def apply_asset_v2_import(
         asset.purchase_amount = record['purchase_amount']
         asset.warranty_until = record['warranty_until']
         asset.search_aliases = record['search_aliases']
-        asset.external_holder_name = record.get('external_holder_name', '')
+        # 方案 B（2026-12-07）：当前持有人自动判断
+        #
+        # 为什么需要：
+        #   原实现无论填什么都只写 external_holder_name（纯文本），
+        #   导致「已借出/已领用」资产 current_holder 永远 NULL，
+        #   工作台统计成「盲区资产」，无法催办、无法追责。
+        #
+        # 规则：
+        #   1. 填系统 username 或中文姓名 → 关联 current_holder
+        #   2. 匹配不到 → 原样存 external_holder_name（外部人员）
+        #   3. 空值 → 不清空已有持有人（更新场景保留原值）
+        _holder_raw = (record.get('holder_raw') or '').strip()
+        if _holder_raw:
+            _holder_user, _holder_matched = _resolve_holder_user(_holder_raw, holders_by_key)
+            if _holder_user is not None:
+                asset.current_holder = _holder_user
+                asset.external_holder_name = ''
+            else:
+                asset.current_holder = None
+                asset.external_holder_name = _holder_raw
+                record['holder_unmatched'] = _holder_raw
+        elif asset.pk is None:
+            asset.external_holder_name = ''
         asset.external_holder_company = record.get('external_holder_company', '')
         asset.external_holder_phone = record.get('external_holder_phone', '')
         asset.remarks = record['remarks']
@@ -797,6 +887,13 @@ def apply_asset_v2_import(
         'assembly_link_count': assembly_count,
         'external_row_asset_map': external_row_asset_map,
         'warning_confirmation': warning_reason.strip(),
+        # 方案 B（2026-12-07）：记录未匹配到系统用户的持有人
+        # 这些被当作外部人员存进 external_holder_name，
+        # 让用户能一眼看到「哪些名字没关联到账号」，而不是静默降级。
+        'unmatched_holders': sorted({
+            r.get('holder_raw') for r in records
+            if r.get('holder_raw') and r.get('holder_unmatched')
+        }),
     }
     update_fields = ['imported_asset_count', 'summary', 'updated_at']
     if finalize_batch:
