@@ -560,6 +560,24 @@ install -m 644 "$SCRIPT_DIR/after-sales-warehouse-offsite-backup.service" /etc/s
 install -m 644 "$SCRIPT_DIR/after-sales-warehouse-offsite-backup.timer" /etc/systemd/system/after-sales-warehouse-offsite-backup.timer
 install -m 644 "$SCRIPT_DIR/after-sales-warehouse-cloudflared-selfheal.service" /etc/systemd/system/after-sales-warehouse-cloudflared-selfheal.service
 install -m 644 "$SCRIPT_DIR/after-sales-warehouse-cloudflared-selfheal.timer" /etc/systemd/system/after-sales-warehouse-cloudflared-selfheal.timer
+# 隧道开关配置（2026-12-07）
+#
+# 只在文件不存在时写入默认值，避免每次部署覆盖管理员的手工修改。
+# 默认 ENABLE_TUNNEL_SELFHEAL=false：内网使用，关闭隧道与自愈告警。
+# 需要恢复外网访问时：
+#   sudo vi /etc/after-sales-warehouse/tunnel.conf   # 改成 true
+#   sudo bash deploy/ubuntu22/install.sh ...
+if [[ ! -f /etc/after-sales-warehouse/tunnel.conf ]]; then
+  install -d -m 755 /etc/after-sales-warehouse
+  if [[ -f "$SCRIPT_DIR/tunnel.conf" ]]; then
+    install -m 644 "$SCRIPT_DIR/tunnel.conf" /etc/after-sales-warehouse/tunnel.conf
+    echo "已写入默认隧道配置：/etc/after-sales-warehouse/tunnel.conf（ENABLE_TUNNEL_SELFHEAL=false）"
+  else
+    echo "警告：$SCRIPT_DIR/tunnel.conf 不存在，跳过隧道配置写入。" >&2
+  fi
+else
+  echo "隧道配置已存在，保留现有设置：/etc/after-sales-warehouse/tunnel.conf"
+fi
 install -m 644 "$SCRIPT_DIR/after-sales-warehouse-logrotate" /etc/logrotate.d/after-sales-warehouse
 install -d -m 755 /etc/systemd/journald.conf.d
 install -m 644 "$SCRIPT_DIR/after-sales-warehouse-journald.conf" /etc/systemd/journald.conf.d/after-sales-warehouse.conf
