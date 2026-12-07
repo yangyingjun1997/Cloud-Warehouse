@@ -71,18 +71,19 @@
 </div>
 
 {# ── 筛选栏 ── #}
-<form method="get" class="management-bar mt-14">
-  <input class="management-search" name="q" value="{{ query }}"
-         placeholder="搜索成品名称、编码或型号" aria-label="搜索成品设备">
-  <select name="status" class="management-bar-select" aria-label="状态">
-    <option value="">进行中（隐藏已拆散）</option>
-    {% for value, label in status_choices %}
-    <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
-    {% endfor %}
-  </select>
-  <button class="button button-primary" type="submit">筛选</button>
-  <a class="button button-secondary" href="?" title="清空全部筛选条件">重置</a>
-</form>
+<form method="get" class="filter-unified mt-14">
+    <input class="filter-unified-search" name="q" value="{{ query }}"
+           placeholder="搜索成品名称、编码或型号" aria-label="搜索成品设备">
+    <label class="filter-inline-label" for="f-unit-status">状态</label>
+    <select id="f-unit-status" name="status" class="filter-unified-select" aria-label="状态">
+      <option value="">进行中（隐藏已拆散）</option>
+      {% for value, label in status_choices %}
+      <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button class="button button-primary" type="submit">搜索</button>
+    <a class="button filter-clear" href="?" title="清空筛选">清空</a>
+  </form>
 
 {# ── 成品列表 ── #}
 <section class="panel table-panel unit-table-panel mt-14">

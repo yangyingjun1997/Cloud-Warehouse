@@ -377,9 +377,32 @@
   .data-table:not(.mobile-keep-table) > tbody > tr > td:last-child::before {
     display: none;
   }
-  /* 勾选列：不占独立一行 */
+  /* 勾选列：定位到卡片右上角（2026-12-07 修复：不能隐藏，批量操作要用） */
+  .data-table:not(.mobile-keep-table) > tbody > tr {
+    position: relative;
+    padding-right: 48px;      /* 给右上角勾选框留位置 */
+  }
   .data-table:not(.mobile-keep-table) > tbody > tr > td.cell-select {
+    display: flex;
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    align-items: center;
+    justify-content: center;
+  }
+  .data-table:not(.mobile-keep-table) > tbody > tr > td.cell-select::before {
     display: none;
+  }
+  .data-table:not(.mobile-keep-table) > tbody > tr > td.cell-select .cell-check-hit {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
   }
   /* 表格容器取消横向滚动 */
   .table-scroll:has(.data-table:not(.mobile-keep-table)) {
