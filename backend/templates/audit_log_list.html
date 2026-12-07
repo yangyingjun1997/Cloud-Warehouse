@@ -10,8 +10,7 @@
   <span class="tag neutral">当前筛选 {{ audit_logs.paginator.count }} 条</span>
 </div>
 
-<section class="panel mt-14 management-filter">
-  <form method="get" class="filter-unified mt-14">
+<form method="get" class="filter-unified mt-14">
   <input class="filter-unified-search" name="q" value="{{ query }}"
          placeholder="摘要、动作、对象或操作人" aria-label="关键词">
   <button class="button button-primary" type="submit">搜索</button>
@@ -58,7 +57,6 @@
     </div>
   </details>
 </form>
-</section>
 
 <section class="panel mt-14 table-panel">
   <div class="panel-head"><h2>操作记录</h2><span>第 {{ audit_logs.number }} / {{ audit_logs.paginator.num_pages }} 页</span></div>

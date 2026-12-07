@@ -6499,3 +6499,130 @@ select.type-scene-native {
     padding-bottom: calc(64px + 16px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
+
+
+/* ══ 移动端点击目标尺寸修复（2026-12-07 冒烟 A 阶段）══════════════════
+
+   冒烟测试（375x667）发现的点击目标过小问题：
+     - 分页「20/50/100」链接：22x19px
+     - 表格勾选框：18x18px
+     - 表格内文字链接：28px 高
+     - 底部导航链接：30-51px
+
+   标准参考：
+     WCAG 2.5.5   建议最小 44x44
+     Material Design 建议 48x48
+     实用折中       >= 36px（信息密度与可点性的平衡）
+
+   本块只作用于 <=760px，桌面端零影响。
+   ═══════════════════════════════════════════════════════════════════ */
+@media (max-width: 760px) {
+  /* ── 1. 分页：整体改为两行布局，按钮加大 ── */
+  .pagination {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .pagination-pages {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pagination-pages .button-sm,
+  .pagination-pages a,
+  .pagination-pages span.button {
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  /* 每页条数链接：加大可点区域 */
+  .pagination-size {
+    gap: 4px;
+  }
+  .pagination-size-link {
+    min-width: 40px;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    font-size: 12.5px;
+    border-radius: 5px;
+    background: #fff;
+    border: 1px solid var(--line);
+  }
+  .pagination-size-link.is-current {
+    background: var(--teal-soft);
+    border-color: var(--teal);
+    color: var(--teal-dark, var(--teal));
+    font-weight: 700;
+  }
+  .pagination-info {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    font-size: 12px;
+  }
+
+  /* ── 2. 表格勾选框：可点区域放大到 36px（视觉仍 18px）── */
+  .data-table input[type="checkbox"],
+  .data-table input[type="radio"],
+  .permission-chip input[type="checkbox"],
+  .plain-checkbox input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin: -9px;          /* 视觉尺寸不变 */
+    padding: 9px;          /* 可点区域放大 */
+    box-sizing: content-box;
+  }
+  /* 表格单元格保证足够高度 */
+  .data-table th.cell-check,
+  .data-table td.cell-check {
+    min-width: 44px;
+    padding: 4px 6px;
+  }
+
+  /* ── 3. 表格内文字链接：加大纵向可点区域 ── */
+  .data-table a.text-action,
+  .data-table a.table-action,
+  .cell-action a,
+  .cell-action button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 6px;
+    font-size: 12.5px;
+  }
+
+  /* ── 4. 底部导航：加大每个 tab ── */
+  .mobile-bottom-nav .mobile-nav-link {
+    min-height: 52px;
+    padding: 6px 4px;
+  }
+
+  /* ── 5. 顶部工具按钮（设备状态/通知铃）── */
+  .topbar .network-status,
+  .topbar .notification-bell,
+  .topbar .pwa-install {
+    min-height: 36px;
+    min-width: 36px;
+    padding: 0 8px;
+  }
+
+  /* ── 6. 移动端快捷按钮组（+7天/+15天 等）── */
+  .request-quick-dates button,
+  .quick-date-btn,
+  .type-scene-btn,
+  .scene-chip {
+    min-height: 36px;
+    padding: 0 10px;
+  }
+
+  /* ── 7. 移动端表格内的长文本链接（资产名）── */
+  .data-table td a:not(.text-action):not(.table-action) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+  }
+}

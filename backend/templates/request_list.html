@@ -43,8 +43,7 @@
 </div>
 
 {# ── 筛选栏 ── #}
-<section class="panel management-filter filter-compact mt-14">
-  <form method="get" class="filter-unified mt-14">
+<form method="get" class="filter-unified mt-14">
   {% if show_all_requests %}<input type="hidden" name="scope" value="all">{% endif %}
   <input class="filter-unified-search" name="q" value="{{ query }}"
          placeholder="单号、物品、项目、工单或使用人" aria-label="关键词">
@@ -88,7 +87,6 @@
     </div>
   </details>
 </form>
-</section>
 
 {# ── 申请列表（表格）── #}
 <section class="panel table-panel mt-14">

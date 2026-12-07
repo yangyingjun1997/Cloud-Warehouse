@@ -5,7 +5,7 @@
 <div class="page-list">
 
 <div class="page-heading"><div><h1>呆滞库存</h1><p class="page-copy">超过设定天数无库存动作的在库物品。</p></div><div class="page-actions"><a class="button button-secondary" href="{% url 'stale_inventory_export' %}?days={{ days }}&q={{ query|urlencode }}&warehouse={{ selected_warehouse }}&item_type={{ selected_item_type }}">导出 CSV</a>{# 2026-12-02：删除「返回报表」，tab 栏已有入口。 #}</div></div>
-<section class="panel mt-14 management-filter"><form method="get" class="filter-unified mt-14">
+<form method="get" class="filter-unified mt-14">
   <input class="filter-unified-search" name="q" value="{{ query }}"
          placeholder="名称、编码、物品类型或库位" aria-label="关键词">
   <button class="button button-primary" type="submit">搜索</button>
@@ -36,7 +36,7 @@
       </div>
     </div>
   </details>
-</form></section>
+</form>
 <section class="metric-grid"><article class="metric"><div class="metric-label">呆滞项目</div><div class="metric-value">{{ row_count }}</div><div class="metric-note">最后活动日不晚于 {{ cutoff|date:'Y-m-d' }}</div></article>{% if global_can_view_financials %}<article class="metric"><div class="metric-label">库存成本价值</div><div class="metric-value">{{ total_cost|floatformat:2 }}</div><div class="metric-note">按当前采购成本估算（元）</div></article>{% endif %}</section>
 <section class="panel mt-14 table-panel"><div class="panel-head"><h2>呆滞明细</h2><span>第 {{ rows.number }} / {{ rows.paginator.num_pages }} 页</span></div><div class="table-scroll"><table class="data-table"><thead><tr><th>管理方式</th><th>名称</th><th>系统编号 / 编码</th><th>物品类型</th><th>仓库 / 库位</th><th>当前数量</th><th>最后活动日期</th><th>闲置天数</th>{% if global_can_view_financials %}<th>成本价值</th>{% endif %}</tr></thead><tbody>{% for row in rows %}<tr><td>{{ row.kind }}</td><td><a href="{{ row.url }}"><strong>{{ row.name }}</strong></a></td><td class="code">{{ row.code }}</td><td>{{ row.item_type }}</td><td>{{ row.warehouse }}<div class="queue-meta">{{ row.location }}</div></td><td>{{ row.quantity }} {{ row.unit }}</td><td>{{ row.last_activity|date:'Y-m-d' }}</td><td><span class="tag pending">{{ row.idle_days }} 天</span></td>{% if global_can_view_financials %}<td>{{ row.cost_value|floatformat:2 }}</td>{% endif %}</tr>{% empty %}<tr><td colspan="{% if global_can_view_financials %}9{% else %}8{% endif %}"><div class="empty-state">当前筛选没有呆滞库存。</div></td></tr>{% endfor %}</tbody></table></div>{% if rows.paginator.num_pages > 1 %}<div class="form-actions"><a class="button button-secondary" {% if rows.has_previous %}href="?days={{ days }}&q={{ query|urlencode }}&warehouse={{ selected_warehouse }}&item_type={{ selected_item_type }}&page={{ rows.previous_page_number }}"{% else %}aria-disabled="true"{% endif %}>上一页</a><span>第 {{ rows.number }} / {{ rows.paginator.num_pages }} 页</span><a class="button button-secondary" {% if rows.has_next %}href="?days={{ days }}&q={{ query|urlencode }}&warehouse={{ selected_warehouse }}&item_type={{ selected_item_type }}&page={{ rows.next_page_number }}"{% else %}aria-disabled="true"{% endif %}>下一页</a></div>{% endif %}</section>
 

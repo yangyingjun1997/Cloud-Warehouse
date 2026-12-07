@@ -11,7 +11,9 @@
 <section class="panel table-panel desktop-only"><div class="panel-head"><h2>库存提醒</h2><span>共 {{ page_obj.paginator.count|default:alert_rows|length }} 项</span></div><div class="table-scroll"><table class="data-table"><thead><tr><th>物品</th><th>管理方式</th><th>当前可用</th><th>最低库存提醒值</th><th>缺口</th><th>仓库 / 库位</th><th>最后变化</th><th></th></tr></thead><tbody>{% for row in alert_rows %}<tr><td><strong>{{ row.name }}</strong><div class="queue-meta code">{{ row.code }}</div></td><td>{{ row.kind }}</td><td>{{ row.current }} {{ row.unit }}</td><td>{{ row.safety_stock }} {{ row.unit }}</td><td><span class="tag pending">缺 {{ row.shortage }} {{ row.unit }}</span></td><td>{{ row.warehouse.name|default:'未定位' }}{% if row.location %}<div class="queue-meta">{{ row.location.code }}</div>{% endif %}</td><td>{{ row.updated_at|date:'Y-m-d H:i' }}</td><td><a class="table-action" href="{{ row.url }}">查看明细</a></td></tr>{% empty %}<tr><td colspan="8"><div class="empty-state">
           <p>当前没有需要补货的物品。</p>
           <p class="text-muted text-12">当物品数量低于「最低库存提醒值」时会出现在这里。</p>
-        </div></td></tr>{% endfor %}</tbody></table></div></section>
+        </div></td></tr>{% endfor %}</tbody></table></div>
+  {% include "includes/pagination.html" %}
+</section>
 
   {% if overdue_total %}
   {% comment %}
@@ -71,8 +73,5 @@
   </div>
   {% endif %}
 </section>
-
-  {% include "includes/pagination.html" %}
-
 </div>{# /.page-list #}
 {% endblock %}
