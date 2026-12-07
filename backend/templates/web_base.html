@@ -417,6 +417,43 @@
       });
     });
   })();
+
+  // 移动端表格卡片化：把表头列名同步到每个单元格的 data-label（2026-12-07）
+  //
+  // 为什么用 JS 而不是改模板：
+  //   全站 20+ 个表格模板，逐个加 data-label 容易漏且难维护。
+  //   CSS 的 ::before { content: attr(data-label) } 需要 td 上有 data-label，
+  //   所以用这段 JS 在页面加载后自动从 thead 复制列名。
+  //
+  // 性能：只在 <=760px 执行，且只处理可见表格，一次性遍历。
+  (() => {
+    const syncTableLabels = () => {
+      if (window.innerWidth > 760) return;
+      document.querySelectorAll('table.data-table:not(.mobile-keep-table)').forEach((table) => {
+        const headers = table.querySelectorAll('thead th');
+        if (!headers.length) return;
+        const labels = Array.from(headers).map((th) => th.textContent.trim());
+        table.querySelectorAll('tbody tr').forEach((row) => {
+          // 跳过空状态行（含 colspan 的单元格）
+          if (row.querySelector('td[colspan]')) return;
+          Array.from(row.children).forEach((cell, idx) => {
+            if (cell.tagName !== 'TD') return;
+            if (idx < labels.length && labels[idx]) {
+              cell.setAttribute('data-label', labels[idx]);
+            }
+          });
+        });
+      });
+    };
+    syncTableLabels();
+    // 窗口尺寸变化时重新同步（从桌面拖窄的情况）
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(syncTableLabels, 200);
+    });
+  })();
+
 </script>
 </body>
 </html>
