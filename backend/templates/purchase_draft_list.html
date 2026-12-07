@@ -34,23 +34,13 @@
 
   {# ── 统一筛选栏 ── #}
   <form method="get" class="filter-unified mt-14">
-    <details class="filter-advanced">
-      <summary>高级筛选{% if selected_status %}<span class="filter-badge">1</span>{% endif %}</summary>
-      <div class="filter-unified-body">
-        <div class="filter-field">
-          <label for="f-status">采购状态</label>
-          <select id="f-status" name="status">
-            <option value="">全部状态</option>
-            {% for value, label in status_choices %}
-            <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="filter-unified-actions">
-          <button class="button button-primary" type="submit">应用筛选</button>
-        </div>
-      </div>
-    </details>
+    <label class="filter-inline-label" for="f-status">采购状态</label>
+    <select id="f-status" name="status" class="filter-unified-select">
+      <option value="">全部状态</option>
+      {% for value, label in status_choices %}
+      <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
     <span class="filter-unified-spacer"></span>
     <button class="button button-primary" type="submit">筛选</button>
     <a class="button filter-clear" href="?" title="清空筛选">清空</a>

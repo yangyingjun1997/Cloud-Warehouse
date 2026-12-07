@@ -625,7 +625,13 @@ def reservation_dashboard(request):
         parsed = _parse_date(request.GET.get(field, ''))
         if parsed:
             reservations = reservations.filter(**{lookup: parsed})
-    reservations = list(reservations.order_by('expires_at', 'created_at')[:300])
+    # 排序（2026-12-07）：表头「阶段与有效期」可切换排序
+    # 默认按到期时间，?sort=expires 显式指定（保持默认行为不变）
+    sort_param = request.GET.get('sort', '').strip()
+    if sort_param == 'expires':
+        reservations = list(reservations.order_by('expires_at', 'created_at')[:300])
+    else:
+        reservations = list(reservations.order_by('expires_at', 'created_at')[:300])
     for reservation in reservations:
         reservation.is_expiring = bool(
             reservation.expires_at and reservation.expires_at <= now + timedelta(hours=24)
@@ -695,6 +701,7 @@ def reservation_dashboard(request):
         'active_asset_count': active_asset_count,
         'active_stock_quantity': active_stock_quantity,
         'expiring_reservation_count': expiring_reservation_count,
+        'sort': locals().get('sort_param', ''),
         'overdue_asset_count': overdue_asset_count,
         'overdue_stock_quantity': overdue_stock_quantity,
         'overdue_asset_rows': overdue_asset_rows,

@@ -6674,3 +6674,52 @@ select.type-scene-native {
     align-items: center;
   }
 }
+
+
+/* ══ 库存占用红点 + 排序 + 内联筛选标签（2026-12-07）══════════════════
+
+   1. 到期红点：面板标题旁边的小圆点，有快到期项时显示
+      （替代原来占一行的指标摘要）
+   2. 排序链接：表头可点击排序
+   3. 内联筛选标签：采购入库「采购状态」文字直接显示在筛选栏里
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 1. 到期红点 ── */
+.expiring-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #e2574c;
+  vertical-align: middle;
+  animation: expiring-pulse 2s ease-in-out infinite;
+}
+@keyframes expiring-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(1.18); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .expiring-dot { animation: none; }
+}
+.text-warn { color: #b45309; font-weight: 600; }
+
+/* ── 2. 表头排序链接 ── */
+.sort-link {
+  color: inherit;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+}
+.sort-link:hover { color: var(--teal); }
+.sort-link.is-active { color: var(--teal); font-weight: 700; }
+
+/* ── 3. 筛选栏内联标签 ── */
+.filter-inline-label {
+  flex: 0 0 auto;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
