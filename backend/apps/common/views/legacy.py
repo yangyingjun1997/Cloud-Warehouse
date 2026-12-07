@@ -1800,7 +1800,10 @@ def consistency_check(request):
         ]
     page = Paginator(issues, 50).get_page(request.GET.get('page'))
     return render(request, 'consistency_check.html', {
-        'issues': page,
+'page_obj': page,
+        'page_size': page.paginator.per_page,
+        'filter_suffix': _build_filter_suffix(request),
+                'issues': page,
         'issue_count': len(issues),
         'error_count': sum(item['severity'] == 'error' for item in issues),
         'warning_count': sum(item['severity'] == 'warning' for item in issues),
@@ -2043,7 +2046,10 @@ def warehouse_management(request):
         ).first()
         if preference and isinstance(preference.columns, dict):
             page_size = str(preference.columns.get('page_size', ''))
-    page_size = int(page_size) if page_size in {'50', '100', '200'} else 100
+    # 2026-12-07 问题 4 修复：
+    # 原白名单 {50,100,200} + 默认 100，与其他页面 {20,50,100} + 默认 50 不一致，
+    # 导致 ?page_size=20 不合法被静默回退成 100，用户看到「切换无效」。
+    page_size = int(page_size) if page_size in {'20', '50', '100'} else 50
     # 列排序：同一列再次点击切换升降序，白名单之外一律回落默认排序。
     asset_sort_fields = {
         'code': 'asset_code',
@@ -2078,7 +2084,9 @@ def warehouse_management(request):
         assets = assets.order_by(
             'warehouse__name', 'location__code', 'asset_code', 'system_asset_no',
         )
-    asset_page = Paginator(assets, page_size).get_page(request.GET.get('asset_page'))
+    # 2026-12-07：页码参数兼容统一分页组件的 page
+    _asset_page_no = request.GET.get('asset_page') or request.GET.get('page') or '1'
+    asset_page = Paginator(assets, page_size).get_page(_asset_page_no)
 
     # 标记每个资产的预占状态（2026-12-03 R14-P2-02）
     #
@@ -2148,7 +2156,8 @@ def warehouse_management(request):
             bucket['safety_stock'] = meta.safety_stock if meta else 0
             bucket['total'] = len(bucket['assets'])
             grouped_assets.append(bucket)
-    stock_page = Paginator(stock_items, page_size).get_page(request.GET.get('stock_page'))
+    _stock_page_no = request.GET.get('stock_page') or request.GET.get('page') or '1'
+    stock_page = Paginator(stock_items, page_size).get_page(_stock_page_no)
     filter_params = {
         'q': query,
         'status': status,
@@ -3435,8 +3444,30 @@ def composite_unit_management(request):
         )
     units = units.order_by('-created_at')[:100]
 
+    # 分页（2026-12-07 问题 3 统一）
+    from django.core.paginator import Paginator as _Paginator
+
+    try:
+        page_size = int(request.GET.get('page_size', '50'))
+    except (TypeError, ValueError):
+        page_size = 50
+    if page_size not in (20, 50, 100):
+        page_size = 50
+
+    _paginator = _Paginator(units, page_size)
+    page_obj = _paginator.get_page(request.GET.get('page', '1'))
+    units = list(page_obj.object_list)
+
+    _params = request.GET.copy()
+    _params.pop('page', None)
+    _params.pop('page_size', None)
+    filter_suffix = ('&' + _params.urlencode()) if _params else ''
+
     return render(request, 'composite_unit.html', {
         'units': units,
+        'page_obj': page_obj,
+        'page_size': page_size,
+        'filter_suffix': filter_suffix,
         'status_choices': CompositeUnit.Status.choices,
         'status_filter': status_filter,
         'query': query,

@@ -17,7 +17,7 @@
   显示「第 X / Y 页，共 N 条」
   首页 / 上一页 / 下一页 / 末页
 {% endcomment %}
-{% if page_obj and page_obj.paginator.num_pages > 1 %}
+{% if page_obj %}
 <nav class="pagination mt-10" aria-label="分页">
   <div class="pagination-pages">
     {% if page_obj.has_previous %}
@@ -48,8 +48,4 @@
     <a class="pagination-size-link{% if page_obj.paginator.per_page == 100 %} is-current{% endif %}" href="?page=1&amp;page_size=100{{ filter_suffix|default:'' }}">100</a>
   </div>
 </nav>
-{% elif page_obj and page_obj.paginator.count > 0 %}
-<div class="pagination-summary mt-10">
-  共 {{ page_obj.paginator.count }} 条
-</div>
 {% endif %}

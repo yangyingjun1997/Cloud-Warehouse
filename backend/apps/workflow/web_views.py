@@ -667,9 +667,31 @@ def reservation_dashboard(request):
     ).select_related('applicant', 'source_request').prefetch_related(
         'source_request__lines__asset', 'source_request__lines__stock_item',
     ).order_by('created_at')
+    # 分页（2026-12-07 问题 3 统一）
+    from django.core.paginator import Paginator as _Paginator
+
+    try:
+        page_size = int(request.GET.get('page_size', '50'))
+    except (TypeError, ValueError):
+        page_size = 50
+    if page_size not in (20, 50, 100):
+        page_size = 50
+
+    _paginator = _Paginator(reservations, page_size)
+    page_obj = _paginator.get_page(request.GET.get('page', '1'))
+    reservations = list(page_obj.object_list)
+
+    _params = request.GET.copy()
+    _params.pop('page', None)
+    _params.pop('page_size', None)
+    filter_suffix = ('&' + _params.urlencode()) if _params else ''
+
     return render(request, 'workflow/reservation_dashboard.html', {
         **_base_context(request.user),
         'reservations': reservations,
+        'page_obj': page_obj,
+        'page_size': page_size,
+        'filter_suffix': filter_suffix,
         'active_asset_count': active_asset_count,
         'active_stock_quantity': active_stock_quantity,
         'expiring_reservation_count': expiring_reservation_count,

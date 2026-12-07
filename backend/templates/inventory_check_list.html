@@ -17,6 +17,9 @@
   本页只有「任务状态」一个条件，收进高级筛选。
 {% endcomment %}
 <form method="get" class="filter-unified mt-14">
+  <span class="filter-unified-spacer"></span>
+  <button class="button button-primary" type="submit">筛选</button>
+  <a class="button filter-clear" href="?" title="清空筛选">清空</a>
   <details class="filter-advanced">
     <summary>高级筛选{% if selected_status %}<span class="filter-badge">1</span>{% endif %}</summary>
     <div class="filter-unified-body">
@@ -32,9 +35,6 @@
       </div>
     </div>
   </details>
-  <span class="filter-unified-spacer"></span>
-  <button class="button button-primary" type="submit">筛选</button>
-  <a class="button filter-clear" href="?" title="清空筛选">清空</a>
 </form>
 <section class="panel mt-14 table-panel">
   <div class="panel-head"><h2>任务列表</h2><span>{{ tasks|length }} 项任务</span></div>

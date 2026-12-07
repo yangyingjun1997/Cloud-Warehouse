@@ -6,7 +6,7 @@
 {% block content %}
   <section class="workspace-hero">
     <div><h1>{% if user_is_operator %}仓库工作台{% else %}我的工作台{% endif %}</h1><p class="page-copy">{% if user_is_operator %}先处理待办，再查看库存和最近资产动作。{% else %}快速查询资产，跟进我的申请和借用。{% endif %}</p></div>
-    <div class="hero-actions">{% if global_can_view_reports %}<a class="button button-secondary" href="{% url 'business_dashboard' %}">经营看板</a>{% endif %}{% if user_is_operator %}<a class="button button-primary" href="{% url 'quick_inventory_process' %}">快速出入库</a>{% else %}<a class="button button-primary" href="{% url 'request_create' %}">新建申请</a>{% endif %}<a class="button button-secondary" href="{% if user_is_operator %}{% url 'warehouse_management' %}{% else %}{% url 'asset_lookup' %}{% endif %}">{% if user_is_operator %}查看库存{% else %}资产检索{% endif %}</a></div>
+    <div class="hero-actions">{% if global_can_view_reports %}<a class="button button-secondary" href="{% url 'business_dashboard' %}">经营看板</a>{% endif %}{% if user_is_operator %}<a class="button button-primary" href="{% url 'quick_inventory_process' %}">快速出入库</a>{% else %}<a class="button button-primary" href="{% url 'request_create' %}">新建申请</a>{% endif %}</div>
   </section>
   <form class="mobile-search mobile-only" action="{% url 'asset_lookup' %}" method="get" role="search"><input name="q" placeholder="输入资产编码、SN 或名称" aria-label="资产检索"><button type="submit">检索</button></form>
   <section class="mobile-action-grid" aria-label="常用操作">
@@ -69,4 +69,29 @@
   {% endif %}
   <details class="mobile-collapse"><summary>{% if user_is_operator %}最近资产动作与通知{% else %}我在用的资产与通知{% endif %}</summary><div class="panel-grid recent-work-grid"><section class="panel"><div class="panel-head"><h2>{% if user_is_operator %}最近资产动作{% else %}我正在使用的资产{% endif %}</h2>{% if user_is_operator %}<a href="{% url 'warehouse_management' %}">进入仓库管理</a>{% endif %}</div><table class="data-table"><thead><tr><th>资产编码</th><th>名称</th><th>{% if user_is_operator %}仓位{% else %}物品类型{% endif %}</th><th>状态</th></tr></thead><tbody>{% for asset in recent_assets %}<tr><td class="code">{% if asset.asset_code %}{{ asset.asset_code }}{% else %}<span class="tag pending">暂未赋码</span>{% endif %}</td><td>{{ asset.name }}</td><td>{% if user_is_operator %}{{ asset.location.code|default:'未定位' }}{% else %}{{ asset.item_type.name }}{% endif %}</td><td><span class="tag {{ asset.status }}">{{ asset.get_status_display }}</span></td></tr>{% empty %}<tr><td colspan="4"><div class="empty-state">暂无可显示的资产记录</div></td></tr>{% endfor %}</tbody></table></section><section class="panel"><div class="panel-head"><h2>最近通知</h2><a href="{% url 'notification_center' %}">查看全部</a></div>{% for notice in recent_notifications|slice:':4' %}<a class="queue-item" href="{% url 'notification_open' notice.id %}"><div><div class="queue-title">{{ notice.title }}</div><div class="queue-meta">{% if notice.is_read %}已读{% else %}未读{% endif %} · {{ notice.created_at|date:'m-d H:i' }}</div></div><span class="tag {% if notice.is_read %}neutral{% else %}pending{% endif %}">{% if notice.is_read %}已读{% else %}查看{% endif %}</span></a>{% empty %}<div class="empty-state">暂无通知</div>{% endfor %}</section></div></details>
   <div class="footer">售后仓库管理系统 · 内网 Web 控制台</div>
+<script nonce="{{ csp_nonce }}">
+  // 桌面端强制展开 mobile-collapse（2026-12-07 修复）
+  //
+  // 问题：<details class="mobile-collapse"> 在桌面端 open=false 时，
+  //      浏览器原生隐藏所有子元素，CSS 的 display:contents 无法覆盖
+  //      （HTML 规范行为，不是 CSS 能解决的）。
+  //      实测工作台「我在用的资产与通知」内部 panel-grid 高 401px 但完全不可见。
+  //
+  // 修复：桌面端（>=761px）强制 open=true，移动端默认折叠。
+  //      窗口缩放时自动同步。
+  (() => {
+    const MOBILE_COLLAPSE_SYNC = () => {
+      const desktop = window.matchMedia('(min-width: 761px)').matches;
+      document.querySelectorAll('details.mobile-collapse').forEach((d) => {
+        d.open = desktop;
+      });
+    };
+    MOBILE_COLLAPSE_SYNC();
+    let raf = null;
+    window.addEventListener('resize', () => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(MOBILE_COLLAPSE_SYNC);
+    });
+  })();
+</script>
 {% endblock %}

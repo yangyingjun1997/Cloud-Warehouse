@@ -5,6 +5,7 @@
 {% block crumb %}资产检索{% endblock %}
 
 {% block content %}
+<div class="page-list lookup-page">
   <div class="page-heading"><div><h1>综合检索</h1><p class="page-copy">输入任意一段资产信息或人员信息，系统会从可见业务记录中匹配。资产检索支持 <span class="code">!关键词</span> 排除、<span class="code">&amp;</span> 同时满足、<span class="code">|</span> 任一满足、<span class="code">()</span> 分组，例如 <span class="code">EDU &amp; !B1</span>。</p></div></div>
   <section class="lookup-card">
     <h2>输入关键词</h2>
@@ -88,4 +89,5 @@
   <script src="{% static 'warehouse/vendor/zxing-browser-0.1.5.min.js' %}"></script>
   <script src="{% static 'warehouse/scanner.js' %}?v=20261105-3"></script>
   <script src="{% static 'warehouse/asset-lookup-scan.js' %}" defer></script>
+</div>{# /.page-list #}
 {% endblock %}

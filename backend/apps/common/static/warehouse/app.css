@@ -602,7 +602,6 @@
     /* 台账表格撑满视口剩余高度：整页用弹性列布局，表格吃掉所有剩余空间，
        翻页和筛选都不会让页面整体跳动。高度由脚本按实际顶栏位置精确设定。 */
     .management-page { display: flex; flex-direction: column; min-height: 0; margin-top: -20px; }
-    .management-page .page-heading { display: none; }
     .management-page .management-more { margin-top: 0; margin-bottom: 6px; }
     .management-page .management-more > summary { padding: 4px 10px; font-size: 11px; }
     .management-page .management-bar { margin-top: 0; padding: 7px 10px; }
@@ -1662,7 +1661,6 @@ html:not(.js-enabled) .filter-toggle-row { display: none; }
   .inline-filter-form .form-field { flex: 1; }
   .inline-filter-form .form-field input { min-height: 38px; padding: 9px 10px; }
 
-
 /* ══ 「资产管住了」指标卡（2026-12-01）══════════════════════════════
 
    甲方视角的核心指标：一屏回答"系统有没有用"。
@@ -1756,7 +1754,6 @@ html:not(.js-enabled) .filter-toggle-row { display: none; }
 
 .justify-center { justify-content: center; }
 
-
 /* ══ 库存中心工具入口（2026-12-01）══════════════════════════════════
    12 个入口平铺 → 4 个主入口 + 「更多工具」折叠。
    甲方看不懂「改管理方式」「补货建议」，主入口只说人话。 */
@@ -1804,14 +1801,12 @@ html:not(.js-enabled) .filter-toggle-row { display: none; }
 .tool-more-body strong { display: block; font-size: 13px; }
 .tool-more-body span { color: var(--muted); font-size: 11px; }
 
-
 /* 筛选栏分档（2026-12-01，用户反馈「一律折叠矫枉过正」）
    ≤3 项直接展开，不显示折叠按钮 —— 折叠 1-3 个筛选毫无意义。
    4-6 项默认展开，保留收起能力。
    ≥7 项默认折叠（见模板里的 hidden 属性）。 */
 .filter-static .filter-toggle-row { display: none; }
 .filter-static .filter-body { display: block !important; }
-
 
 /* ══ 报表时间范围标签（2026-12-01）══════════════════════════════════
    「快捷日期」原来是折叠筛选里的一个下拉，用户想换时间要先点「筛选」。
@@ -1840,7 +1835,6 @@ html:not(.js-enabled) .filter-toggle-row { display: none; }
   border-color: var(--teal);
   font-weight: 600;
 }
-
 
 /* ══ 申请页一屏布局（2026-12-01）════════════════════════════════════
 
@@ -1924,7 +1918,6 @@ html:not(.js-enabled) .filter-toggle-row { display: none; }
   .quick-process-form .form-grid { gap: 6px 8px; }
 }
 
-
 /* 无权限提示（2026-12-01）
    此前普通员工打开管理页看到空白，不知道是没权限还是系统坏了。 */
 .no-permission {
@@ -1945,7 +1938,6 @@ html:not(.js-enabled) .filter-toggle-row { display: none; }
 .no-permission h2 { margin: 0 0 10px; font-size: 17px; color: var(--ink); }
 .no-permission p { margin: 0 0 8px; font-size: 13px; line-height: 1.7; color: var(--muted); }
 .no-permission .no-permission-hint { margin-bottom: 18px; }
-
 
 /* ══ 业务类型场景按钮（2026-12-01）══════════════════════════════════
    从 quick_inventory_process.html 的内联 <style> 抽出，
@@ -1998,7 +1990,6 @@ html:not(.js-enabled) .filter-toggle-row { display: none; }
     .type-scene-grid { grid-template-columns: repeat(2, 1fr); }
   }
 
-
 /* ══ 相邻面板统一间距（2026-12-02）══════════════════════════════════
 
    问题：两个相邻的 <section class="panel"> 直接贴合，视觉上像一个容器。
@@ -2041,7 +2032,6 @@ details .panel + .panel {
 .mobile-collapse .panel + .panel {
   margin-top: 0;
 }
-
 
 /* ══ 筛选容器压缩（2026-12-02）══════════════════════════════════════
 
@@ -2156,7 +2146,6 @@ details .panel + .panel {
   white-space: nowrap;
   max-width: 680px;
 }
-
 
 /* ══ 经营看板（2026-12-02）══════════════════════════════════════════
 
@@ -2338,7 +2327,6 @@ details .panel + .panel {
   .biz-bar-detail { display: none; }
 }
 
-
 /* 金额卡片（2026-12-02）
    与其他指标卡区分：金额用青绿强调色，数字稍小避免溢出。
    金额可能很大（如 168000），用 tabular-nums 对齐。 */
@@ -2352,7 +2340,6 @@ details .panel + .panel {
   letter-spacing: -.02em;
 }
 .biz-value.money small { font-size: 12px; }
-
 
 /* 部门维度（2026-12-02）
    与月度趋势共用 biz-bar-row，但部门名可能更长，调整第一列宽度。 */
@@ -2387,7 +2374,6 @@ details .panel + .panel {
   .biz-dept-row .biz-bar-detail { display: none; }
 }
 
-
 /* 环比变化（2026-12-02）
    显示「较上期 ↑12%」，与指标卡配套。
    向上用绿色（业务增长）、向下用红色（业务萎缩），
@@ -2405,7 +2391,6 @@ details .panel + .panel {
   color: var(--muted);
   font-size: 11px;
 }
-
 
 /* ══ 库存中心间距统一（2026-12-02）════════════════════════════════════
 
@@ -2476,7 +2461,6 @@ details .panel + .panel {
   margin-top: 20px;
 }
 
-
 /* ══ 系统配置中心（2026-12-02）════════════════════════════════════════
 
    12 项基础资料的卡片网格。
@@ -2514,7 +2498,6 @@ details .panel + .panel {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
-
 
 /* ══ 库存中心重做（2026-12-02）════════════════════════════════════════
 
@@ -2717,7 +2700,6 @@ details .panel + .panel {
   font-variant-numeric: tabular-nums;
 }
 
-
 /* ══ 资产表格列宽修复（2026-12-02）════════════════════════════════════
 
    bug：全局 .data-table 用 table-layout: fixed，
@@ -2840,7 +2822,6 @@ details .panel + .panel {
 .management-bar > .button:first-of-type {
   margin-left: auto;
 }
-
 
 /* ══ 类型卡片网格（2026-12-03）════════════════════════════════════════
 
@@ -3005,7 +2986,6 @@ details .panel + .panel {
   cursor: pointer;
 }
 
-
 /* 个人资料页的系统维护入口（2026-12-03） */
 .maintenance-links {
   display: flex;
@@ -3037,7 +3017,6 @@ details .panel + .panel {
   font-size: 11px;
   line-height: 1.5;
 }
-
 
 /* ══ 成品设备页（2026-12-03 重设计）════════════════════════════════════
 
@@ -3099,7 +3078,6 @@ details .panel + .panel {
 .unit-dialog .unit-create-tabs {
   margin-bottom: 14px;
 }
-
 
 /* ══ 成品设备弹窗重构（2026-12-03）════════════════════════════════════
 
@@ -3222,7 +3200,6 @@ body.is-navigating::after {
   border-bottom-color: var(--teal);
 }
 
-
 /* ══ 成品设备列表 + 详情（2026-12-03 改独立页）════════════════════════
 
    弹窗方案已废弃，改为独立详情页。
@@ -3325,7 +3302,6 @@ body.is-navigating::after {
   border-bottom-color: var(--teal);
 }
 
-
 /* ══ 我的申请 / 我的借用改表格（2026-12-03）════════════════════════════
 
    用户反馈：
@@ -3412,7 +3388,6 @@ body.is-navigating::after {
 .cell-sub.text-danger {
   color: var(--coral);
 }
-
 
 /* ══════════════════════════════════════════════════════════════════════
    视口自适应布局（2026-12-03 R14-P1-03）
@@ -3716,9 +3691,6 @@ body.is-navigating::after {
 
   /* ── 7. 我的近期已办：固定较矮（3 行即可）── */
 
-
-
-
   /* ── 8. 采购申请审批（通常 0 项）── */
   .approval-page .approval-purchase-section {
     flex: 0 0 auto;
@@ -3749,7 +3721,6 @@ body.is-navigating::after {
     background: #8ea9a5;
   }
 }
-
 
 /* ══ 库存中心 flex 链路修复（2026-12-03 Chrome 实测）══════════════════
 
@@ -3854,7 +3825,6 @@ body.is-navigating::after {
     gap: 5px;
     overflow: hidden;
   }
-
 
   /* 固定区 */
   .approval-page > .page-heading,
@@ -4173,7 +4143,6 @@ body.is-navigating::after {
   display: none;
 }
 
-
 /* ══ 审批页 Tab 切换布局（2026-12-03 最终方案）════════════════════════
 
    用户反馈：「待审批 26 项（容器容 3 行）是不是太少了？」
@@ -4285,7 +4254,6 @@ body.is-navigating::after {
     overflow-x: hidden;
   }
 }
-
 
 /* ══ 全站容器修复（2026-12-03 Chrome 实测）════════════════════════════
 
@@ -4460,7 +4428,6 @@ body.is-navigating::after {
   }
 }
 
-
 /* ══ 一致性检查 / 价格历史容器修复（2026-12-03）══════════════════════
 
    1. 一致性检查：metric-grid 122px + 筛选 127px，表格只剩 119px
@@ -4547,7 +4514,6 @@ body.is-navigating::after {
     flex: 0 0 auto;
   }
 }
-
 
 /* ══ 小屏优化（2026-12-03 Chrome 多分辨率实测）══════════════════════
 
@@ -4653,7 +4619,6 @@ body.is-navigating::after {
   }
 }
 
-
 /* ══ 采购审批 Tab 面板（2026-12-04 第 3 批）════════════════════════════
 
    用户要求：把 Tab 外的「采购申请审批」合并为第 4 个 Tab。
@@ -4690,8 +4655,6 @@ body.is-navigating::after {
     padding-bottom: 2px;
   }
 }
-
-
 
 /* ══ 筛选栏高度统一（2026-12-04 第 9 项）══════════════════════════════
 
@@ -4755,7 +4718,6 @@ body.is-navigating::after {
   }
 }
 
-
 /* ══ 审批页统一列表（2026-12-04 重构）══════════════════════════════════
 
    用户洞察：待审批和待执行是同一申请单的两个阶段，
@@ -4767,12 +4729,6 @@ body.is-navigating::after {
    ═══════════════════════════════════════════════════════════════════ */
 
 /* ── 状态筛选按钮 ── */
-
-
-
-
-
-
 
 /* ── 统一表格：表头与数据明确区分 ── */
 @media (min-width: 761px) {
@@ -4846,7 +4802,6 @@ body.is-navigating::after {
   }
 }
 
-
 /* ══ Excel 导入右栏拉满（2026-12-04 第 7 项）══════════════════════════
 
    用户：最近导入容器为什么不拉满？底部留空干嘛？
@@ -4894,7 +4849,6 @@ body.is-navigating::after {
     overflow-y: auto;
   }
 }
-
 
 /* ══ 价格历史单一汇总表格（2026-12-04 第 4 项）════════════════════════
 
@@ -4991,7 +4945,6 @@ body.is-navigating::after {
   border-bottom: 1px solid #f0f4f4;
 }
 
-
 /* ══ 库存预警左右布局（2026-12-04 第 3 项）════════════════════════════
 
    用户：
@@ -5044,7 +4997,6 @@ body.is-navigating::after {
     font-size: 10px;
   }
 }
-
 
 /* ══ 采购到货单一汇总表格（2026-12-04 第 5 项）════════════════════════
 
@@ -5142,7 +5094,6 @@ body.is-navigating::after {
   border-bottom: 1px solid #f0f4f4;
 }
 
-
 /* ══ Excel 导入左栏拉满（2026-12-04 第 7 项）══════════════════════════
 
    用户：「导入与标签左侧的上传工作簿底部也建议拉满容器」
@@ -5180,7 +5131,6 @@ body.is-navigating::after {
     background: #fbfdfd;
   }
 }
-
 
 /* ══ 我的借用左右布局（2026-12-04 同类排查）════════════════════════════
 
@@ -5228,7 +5178,6 @@ body.is-navigating::after {
     font-size: 10px;
   }
 }
-
 
 /* ══ 采购管理页（2026-12-04 问题 5：草稿/订单/到货合并）══════════════════
 
@@ -5320,7 +5269,6 @@ body.is-navigating::after {
     white-space: nowrap;
   }
 }
-
 
 /* ══ 审批页状态标签（2026-12-04）══════════════════════════════════════
 
@@ -5433,7 +5381,6 @@ body.is-navigating::after {
   }
 }
 
-
 /* ══ 审批页类型标签配色（2026-12-04 用户要求）══════════════════════════
 
    用户：
@@ -5536,7 +5483,6 @@ body.is-navigating::after {
   }
 }
 
-
 /* ══ 场景类型原生 select 视觉隐藏（2026-12-04 修复）════════════════════
 
    Bug：原本这条规则被包在 @media (max-height: 800px) 里，
@@ -5568,7 +5514,6 @@ select.type-scene-native {
   border: 0 !important;
   opacity: 0 !important;
 }
-
 
 /* ══ 移动端修复（2026-12-04）══════════════════════════════════════════
 
@@ -5677,7 +5622,6 @@ select.type-scene-native {
   }
 }
 
-
 /* ══ 移动端卡片高度压缩 v2（2026-12-04）════════════════════════════════
 
    Chrome 实测卡片 138px，构成：
@@ -5733,7 +5677,6 @@ select.type-scene-native {
   }
 }
 
-
 /* ══ 移动端表格内链接触摸目标（2026-12-04 收尾）════════════════════════
 
    Chrome 实测剩余问题：
@@ -5768,7 +5711,6 @@ select.type-scene-native {
     min-height: 44px;
   }
 }
-
 
 /* ══ 移动端收尾：视图切换 + 复选框热区（2026-12-04）══════════════════
 
@@ -5819,7 +5761,6 @@ select.type-scene-native {
     height: 20px;
   }
 }
-
 
 /* ══ 全站表格样式统一（2026-12-04 问题 1）══════════════════════════════
 
@@ -5907,7 +5848,6 @@ select.type-scene-native {
     font-size: 11px !important;
   }
 }
-
 
 /* ══ 统一筛选栏（2026-12-04 问题 3）════════════════════════════════════
 
@@ -6107,7 +6047,6 @@ select.type-scene-native {
   min-width: 0;
 }
 
-
 /* ══ 统一筛选栏高度修复（2026-12-04 问题 3 收尾）══════════════════════
 
    问题：资产与耗材的 filter-unified 高度只有 35px（应 50px）。
@@ -6142,7 +6081,6 @@ select.type-scene-native {
   height: 34px !important;
   min-height: 34px !important;
 }
-
 
 /* ══ 统一分页组件（2026-12-04 问题 2）══════════════════════════════════
 
@@ -6236,5 +6174,219 @@ select.type-scene-native {
   .pagination-pages,
   .pagination-size {
     justify-content: center;
+  }
+}
+
+/* ══ 新建申请候选物品容器修复（2026-12-07 问题 7）══════════════════════
+
+   问题：搜索「压测」出来 60 个物品，但候选区只有 140px 高，
+        2 列 × 2 行 = 只显示 4 个，要滚 15 次才能看完。
+
+   根因：多处 max-height 硬限制，且逻辑反了 ——
+        @media (max-height: 800px) { max-height: 140px }
+        屏幕越矮限制越狠，小屏用户更难找。
+
+   而容器本身有 381px 可用空间（498 面板 - 21 标题 - 58 搜索 - 38 padding）。
+
+   修复：
+     1. 删除所有 max-height 限制
+     2. 改为 flex: 1 撑满剩余空间
+     3. 网格从 2 列改 3 列（599px 宽够放）
+     4. min-height 保底 2 行，避免数据少时塌陷
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* 覆盖所有旧 max-height 规则（提高特异性） */
+.request-candidates .candidate-list,
+.request-candidates .compact-choice-list {
+  max-height: none !important;
+  flex: 1 1 auto;
+  min-height: 160px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 桌面端 3 列布局，可见数量翻倍 */
+@media (min-width: 761px) {
+  .request-candidates .candidate-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px;
+  }
+  /* 宽屏（>=1400px）4 列 */
+}
+@media (min-width: 1400px) {
+  .request-candidates .candidate-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
+
+/* 窄屏保持 2 列 / 移动端 1 列 */
+@media (max-width: 760px) {
+  .request-candidates .candidate-list {
+    grid-template-columns: 1fr !important;
+    min-height: 200px;
+  }
+}
+
+/* 确保面板本身是 flex 列布局，让 candidate-list 能 flex 撑满 */
+.request-candidates {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+
+/* ══ 资产与耗材标题恢复（2026-12-07 问题 6a）══════════════════════════
+
+   问题：资产与耗材页面没有标题（Chrome 实测 pageHeading: null）。
+   根因：L605 有一行全局规则 .management-page .page-heading { display: none; }
+        把模板里的标题完全隐藏了。
+
+   用户要求：保留标题+注释（问题 6 已确认）。
+   修复：删除隐藏规则，桌面端正常显示；移动端仍隐藏（节省空间）。
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  .management-page > .page-heading {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 0;
+  }
+  .management-page > .page-heading h1 {
+    font-size: 18px;
+    line-height: 1.25;
+    margin: 0;
+  }
+  .management-page > .page-heading .page-copy {
+    margin: 2px 0 0;
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  .management-page > .page-heading > div:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .management-page > .page-heading .page-actions {
+    flex: 0 0 auto;
+    margin-top: 0;
+  }
+}
+
+/* 移动端：管理页标题隐藏，把空间留给表格（保持原有行为） */
+@media (max-width: 760px) {
+  .management-page > .page-heading {
+    display: none;
+  }
+}
+
+
+/* ══ 综合检索页撑满（2026-12-07 问题 1）════════════════════════════════
+
+   问题：页面宽 1290px，但搜索结果容器 lookup-card 只有 315px（24%）。
+   根因：
+     1. 页面没有 .page-list 容器，不参与全局 flex 布局
+     2. .lookup-card { max-width: 1240px; margin: 28px auto } 居中限制
+
+   修复：
+     1. 模板包进 .page-list（本批已改）
+     2. CSS 让 lookup-card 撑满可用宽度和高度
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  .page-list.lookup-page {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .page-list.lookup-page > .page-heading {
+    flex: 0 0 auto;
+  }
+  .page-list.lookup-page > .lookup-card {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-width: none;
+    width: 100%;
+    margin: 14px 0 0;
+    overflow-y: auto;
+  }
+  .page-list.lookup-page .lookup-results {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  }
+}
+
+
+/* ══ 筛选栏面板定位兜底 + 指标卡压缩（2026-12-07 第 4 批）══════════════
+
+   问题 5：盘点任务/离线操作把「高级筛选」放在筛选栏最左侧，
+          .filter-unified-body { position: absolute; right: 0 }
+          导致展开面板向左溢出，被左侧导航栏遮挡。
+
+   修复：
+     1. 模板调整顺序（本批已改）——高级筛选移到最右
+     2. CSS 兜底：面板定位改为 left:0 时也不溢出
+     3. 指标卡压缩（问题 3b）：库存占用/成品设备顶部 4 个卡片占空间
+
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 高级筛选面板定位兜底 ── */
+.filter-unified > .filter-advanced {
+  position: relative;
+}
+.filter-unified-body {
+  /* 默认右对齐（details 在右侧时正常） */
+  right: 0;
+  left: auto;
+  /* 防止超出视口左边界 */
+  max-width: calc(100vw - 40px);
+}
+/* 当 details 靠近左边缘时，强制左对齐避免溢出 */
+@media (min-width: 761px) {
+  .filter-unified > .filter-advanced:first-child .filter-unified-body,
+  .filter-unified > .filter-advanced:nth-child(2) .filter-unified-body {
+    left: 0;
+    right: auto;
+  }
+}
+
+/* ── 指标卡压缩（问题 3b）── */
+@media (min-width: 761px) {
+  /* 列表页顶部的指标卡：压缩高度 */
+  .page-list > .metric-grid {
+    flex: 0 0 auto;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .page-list > .metric-grid .metric {
+    padding: 7px 10px;
+    min-height: 0;
+  }
+  .page-list > .metric-grid .metric-label {
+    font-size: 10px;
+    margin: 0;
+    line-height: 1.2;
+  }
+  .page-list > .metric-grid .metric-value {
+    font-size: 17px;
+    line-height: 1.1;
+    margin: 0;
+  }
+  .page-list > .metric-grid .metric-note {
+    display: none;   /* 副说明隐藏，省一行 */
+  }
+
+  /* 库存占用 / 成品设备专项：指标卡更紧凑 */
+  .page-list > .metric-grid.metric-grid-compact {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-height: 52px;
+  }
+  .page-list > .metric-grid.metric-grid-compact .metric {
+    flex: 1 1 0;
+    min-width: 100px;
+    padding: 5px 9px;
   }
 }
