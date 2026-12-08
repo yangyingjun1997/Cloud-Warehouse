@@ -37,10 +37,21 @@ if [[ "$original_createdb" != 't' && "$original_createdb" != 'f' ]]; then
 fi
 
 cleanup() {
-  runuser -u postgres -- psql -v ON_ERROR_STOP=1 -c \
-    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '$test_db' AND pid <> pg_backend_pid();" \
-    >/dev/null
-  runuser -u postgres -- dropdb --if-exists "$test_db"
+  # 测试框架退出时可能仍有连接未关闭（Django 的 ThreadPoolExecutor
+  # 线程连接、psycopg 连接池等）。先终止残留连接，再带重试地 dropdb：
+  # 单次 terminate 与 dropdb 之间有竞态窗口，直接 drop 会偶发
+  #   ObjectInUse: database "test_xxx" is being accessed by other users
+  # 导致脚本以非零码退出 —— 测试其实已经通过，退出码却让人误判失败。
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    runuser -u postgres -- psql -Atqc \
+      "SELECT pg_terminate_backend(pid) FROM pg_stat_activity \
+       WHERE datname = '$test_db' AND pid <> pg_backend_pid();" >/dev/null 2>&1 || true
+    if runuser -u postgres -- dropdb --if-exists "$test_db" 2>/dev/null; then
+      break
+    fi
+    sleep 2
+  done
   if [[ "$original_createdb" == 'f' ]]; then
     runuser -u postgres -- psql -v ON_ERROR_STOP=1 -c "ALTER ROLE \"$db_user\" NOCREATEDB;" >/dev/null
   fi
