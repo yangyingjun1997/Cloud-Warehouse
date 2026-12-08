@@ -210,6 +210,12 @@ from apps.inventory.v3_import_services import (
     parse_inventory_v3_workbook,
     validate_inventory_v3_records,
 )
+from apps.inventory.basedata_import_services import (
+    BasedataImportError,
+    create_basedata as create_basedata_records,
+    parse_basedata_workbook,
+    preview_basedata,
+)
 from apps.inventory.import_recovery_services import (
     ControlledAssetDeletionError,
     ImportRecoveryError,
@@ -1181,11 +1187,23 @@ def asset_lookup(request):
         ).filter(asset_search_query(query)).distinct().order_by('system_asset_no')
 
         # 扫码直达：二维码/编码精确命中唯一记录时跳过列表直接打开对应页面。
+        # 但资产履历页只有仓库运营角色能看（asset_lifecycle 里会再判一次），
+        # 普通员工精确命中时若也跳过去，会被弹回工作台并只剩一句无权限提示，
+        # 相当于「扫了码什么也看不到」（R15-P1-05）。
+        # 因此这里按角色分流：运营角色跳履历，员工留在检索结果页。
         exact_asset = Asset.objects.filter(Q(system_asset_no=query) | Q(qr_value=query) | Q(asset_code=query)).first()
-        if exact_asset and Asset.objects.filter(Q(system_asset_no=query) | Q(qr_value=query) | Q(asset_code=query)).count() == 1:
+        if (
+            exact_asset
+            and user_is_operator
+            and Asset.objects.filter(Q(system_asset_no=query) | Q(qr_value=query) | Q(asset_code=query)).count() == 1
+        ):
             return redirect('asset_lifecycle', asset_id=exact_asset.id)
         exact_unit = CompositeUnit.objects.filter(Q(qr_value=query) | Q(unit_code=query)).first()
-        if exact_unit and CompositeUnit.objects.filter(Q(qr_value=query) | Q(unit_code=query)).count() == 1:
+        if (
+            exact_unit
+            and user_is_operator
+            and CompositeUnit.objects.filter(Q(qr_value=query) | Q(unit_code=query)).count() == 1
+        ):
             return redirect(f'{reverse("composite_unit_management")}?unit={exact_unit.id}')
 
     reserved_asset_ids = set(InventoryReservation.objects.filter(
@@ -3722,6 +3740,34 @@ def inventory_import(request):
         response['Content-Disposition'] = "attachment; filename*=UTF-8''warehouse-inventory-v3-template.xlsx"
         return response
 
+    if request.method == 'POST' and request.POST.get('action') == 'create_basedata':
+        # 一键创建基础资料（2026-12-08，A+C 方案）
+        #
+        # 用户上传母版后，系统预检发现「物品类型/仓库/库位 等资料不存在」。
+        # 点这个按钮就在事务内批量创建，然后回到导入页继续。
+        _upload = request.FILES.get('workbook')
+        if not _upload:
+            messages.error(request, '请选择要导入的 Excel 文件。')
+            return redirect('inventory_import')
+        try:
+            _content = _upload.read()
+            _parsed = parse_basedata_workbook(_content)
+            # 只创建页面勾选的类别；未传则全部
+            _selected = request.POST.getlist('basedata_keys') or None
+            _result = create_basedata_records(_parsed, request.user, keys=_selected)
+        except BasedataImportError as exc:
+            messages.error(request, f'基础资料解析失败：{exc}')
+        else:
+            if _result['total_created']:
+                _detail = '、'.join(f'{k} {v} 个' for k, v in _result['created'].items())
+                messages.success(request, f'已创建基础资料：{_detail}。请重新上传母版执行预检。')
+            else:
+                messages.info(request, '没有需要创建的基础资料（都已存在）。')
+            for _err in _result['errors'][:5]:
+                messages.warning(request, f'第 {_err["row"]} 行：{_err["message"]}')
+        request.session.pop('basedata_preview', None)
+        return redirect('inventory_import')
+
     if request.method == 'POST':
         upload = request.FILES.get('workbook')
         mode = request.POST.get('mode', ImportBatch.Mode.INCREMENTAL)
@@ -3766,6 +3812,22 @@ def inventory_import(request):
                     records=records, mode=mode, template_version=template_version,
                 )
                 summary = {**summary, 'impact': impact}
+                # 基础资料预检（2026-12-08，A+C 方案）
+                # 解析模板里的基础资料 sheet，算出哪些还没建。
+                # 有缺失时页面显示「一键创建」按钮，避免用户被
+                # 「物品类型不存在」卡住而必须手工建几十个类型。
+                basedata_preview = None
+                try:
+                    _bd_parsed = parse_basedata_workbook(content)
+                    basedata_preview = preview_basedata(_bd_parsed)
+                except BasedataImportError:
+                    basedata_preview = None
+                # 存 session：POST 后会 302 重定向，局部变量会丢
+                if basedata_preview and basedata_preview.get('has_missing'):
+                    request.session['basedata_preview'] = basedata_preview
+                else:
+                    request.session.pop('basedata_preview', None)
+
                 batch = create_import_batch(
                     actor=request.user, filename=upload.name, content=content, mode=mode,
                     records=records, issues=issues, summary=summary,
@@ -3820,6 +3882,7 @@ def inventory_import(request):
         'user_is_operator': True,
         'user_is_system_admin': True,
         'user_role_label': _user_role_label(request.user, True, True),
+        'basedata_preview': request.session.get('basedata_preview'),
     })
 
 
@@ -5131,7 +5194,31 @@ def quick_inventory_process(request):
     if request.method == 'POST':
         try:
             request_type = request.POST.get('request_type', '')
+            # 接收人解析（2026-12-08，R15-P1-02）：
+            # 快速出入库页面有两套接收人输入——「系统内账号」下拉（name=recipient_id）
+            # 和「接收人不在系统内」手填姓名（name=recipient_name）。
+            # 之前视图只读 recipient_name，导致选系统账号时 recipient_name 为空，
+            # 被下面的必填校验直接拦死（报「必须填写接收人」），
+            # 这是仓管代借的最高频路径，等于整个分支不可用。
+            # 现在按 recipient_id 反查账号，姓名优先取账号中文名，同时记录外键
+            # 以便通知与追溯；未选账号时才回落到手填姓名。
+            # 注意：User 主键是自增整数而不是 UUID，不能用 _get_by_uuid
+            # （它只解析 UUID，整数主键会被当成非法值返回 None）。
+            recipient = None
+            _recipient_raw = request.POST.get('recipient_id', '').strip()
+            if _recipient_raw.isdigit():
+                recipient = User.objects.filter(pk=int(_recipient_raw), is_active=True).first()
             recipient_name = request.POST.get('recipient_name', '').strip()
+            is_external_recipient = request.POST.get('is_external_recipient') == '1'
+            if is_external_recipient:
+                # 勾选「接收人不在系统内」时以手填姓名为准，不关联账号。
+                recipient = None
+            if recipient and not recipient_name:
+                recipient_name = (
+                    recipient.get_full_name().strip()
+                    or recipient.get_username()
+                    or ''
+                )
             recipient_phone = request.POST.get('recipient_phone', '').strip()
             usage_location = request.POST.get('usage_location', '').strip()
             contact_source = request.POST.get('contact_source', '').strip()
@@ -5240,6 +5327,10 @@ def quick_inventory_process(request):
                     request_type=request_type, applicant=request.user,
                     department=getattr(getattr(request.user, 'profile', None), 'department', None),
                     reason=reason, recipient_name=recipient_name,
+                    # 选了系统内账号时记录外键，便于站内通知与责任追溯；
+                    # 外部接收人只留姓名并打标记（2026-12-08，R15-P1-02）。
+                    recipient=recipient,
+                    is_external_recipient=bool(recipient_name and recipient is None),
                     recipient_company=request.POST.get('recipient_company', '').strip(),
                     recipient_phone=recipient_phone, usage_location=usage_location,
                     customer_ref=customer_ref, project_ref=project_ref, work_order_ref=work_order_ref,
@@ -5284,6 +5375,9 @@ def quick_inventory_process(request):
                     request.POST.get('comment', '').strip(),
                     transaction_date=transaction_date,
                 )
+                # 服务层在 select_for_update() 里重新取了一次对象再写 inventory_no，
+                # 调用方手里的实例不会自动同步，之前提示会显示「出入库单号：None」。
+                quick_request.refresh_from_db(fields=['inventory_no'])
             messages.success(request, f'快速出入库已完成，出入库单号：{quick_request.inventory_no}。')
             return redirect('workflow_detail', request_id=quick_request.id)
         except (ValueError, WorkflowError) as exc:

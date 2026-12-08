@@ -1052,3 +1052,58 @@
   .expiring-dot { animation: none; }
   .expiring-dot:hover { transform: none; }
 }
+
+
+/* ══ 基础资料缺失面板（2026-12-08，A+C 方案）════════════════════════════
+   导入前预检发现基础资料不存在时，显示缺失清单 + 一键创建。
+   ═══════════════════════════════════════════════════════════════════ */
+.basedata-missing-panel .basedata-groups {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0;
+}
+.basedata-group {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px;
+  background: #fff;
+}
+.basedata-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.basedata-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 180px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.basedata-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 2px 0;
+}
+.basedata-list .code {
+  color: var(--ink);
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+.basedata-actions {
+  justify-content: flex-start;
+  gap: 10px;
+}
+@media (max-width: 760px) {
+  .basedata-list { max-height: 150px; }
+  .basedata-group-head { flex-direction: column; align-items: flex-start; }
+}

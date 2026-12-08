@@ -390,6 +390,26 @@
           || form.querySelector('button[type="submit"], input[type="submit"]');
         if (!submitter) return;
 
+        // 关键修复（2026-12-08，R15-P0-01）：
+        // 下面会 submitter.disabled = true。按 HTML 规范，被禁用的提交按钮
+        // 不参与表单数据集构建，按钮自身的 name/value（例如 name="action"
+        // value="save_draft"）会因此不随请求发送，服务端只能走默认分支 ——
+        // 实测「保存草稿」会变成正式提交并预占库存。
+        // 所以在禁用前把提交按钮的 name/value 固化成隐藏字段。
+        // 先清掉上一次提交留下的载体，避免同一页面重复提交时沿用旧按钮的值。
+        form.querySelectorAll('[data-pending-action-carrier]').forEach((el) => el.remove());
+        const alreadyCarried = submitter.name && Array.from(
+          form.querySelectorAll('input[type="hidden"][name="' + submitter.name + '"]'),
+        ).some((el) => el.value === (submitter.value || ''));
+        if (submitter.name && !alreadyCarried) {
+          const carrier = document.createElement('input');
+          carrier.type = 'hidden';
+          carrier.name = submitter.name;
+          carrier.value = submitter.value || '';
+          carrier.dataset.pendingActionCarrier = '1';
+          form.appendChild(carrier);
+        }
+
         const label = submitter.textContent ? submitter.textContent.trim() : '';
         // 记住原文案，便于校验失败或页面未跳转时恢复
         submitter.dataset.originalLabel = label || submitter.value || '';

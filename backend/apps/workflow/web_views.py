@@ -254,15 +254,39 @@ def _filter_workflow_queryset(queryset, params, prefix=''):
     return queryset.distinct()
 
 
+# 没有 ApprovalTask 但仍应允许仓库运营角色查看的单据状态。
+# 这些状态代表单据已经走完审批（或由库管直接办理），列表里本来就可见，
+# 详情页不应因为缺少任务行而 404（R15-P1-04）。
+_VISIBLE_WITHOUT_TASK_STATUSES = frozenset({
+    WorkflowRequest.Status.DONE,
+    WorkflowRequest.Status.REJECTED,
+    WorkflowRequest.Status.CANCELED,
+    WorkflowRequest.Status.CLOSED,
+})
+
+
 def _can_view_request(user, workflow_request):
-    if workflow_request.applicant_id == user.id:
-        return not workflow_request.is_hidden_by_applicant
+    # 「删除个人记录」只影响申请人在「我的申请」列表里是否看到它，
+    # 不撤销仓库运营角色对业务单据的查看权（单据是审计凭证）。
+    # 之前申请人自己隐藏的单据会在这里直接 False，而「出入库记录」仍然
+    # 列出该单号，点进去就是 404（R15-P1-04 的其中一条）。
+    if workflow_request.applicant_id == user.id and not workflow_request.is_hidden_by_applicant:
+        return True
     if not is_warehouse_operator(user):
         return False
     task = workflow_request.approval_tasks.first()
     if workflow_request.status == WorkflowRequest.Status.WAITING_WAREHOUSE:
         return True
-    return bool(task and (task.assigned_to_id is None or task.assigned_to_id == user.id))
+    if task and (task.assigned_to_id is None or task.assigned_to_id == user.id):
+        return True
+    # 历史单据与快捷出入库单据没有 ApprovalTask（库里 478 条申请有 273 条无任务，
+    # 其中 done 208 条）。旧逻辑要求必须有任务，导致「出入库记录」「库存预警」
+    # 里点单号直接 404 —— 仓管与管理员都打不开自己刚做的单据（R15-P1-04）。
+    # 仓库运营角色本来就能在流水列表看到这些记录，详情页不应比列表更严：
+    # 只要单据已经进入可查询的终态/已出库状态，就允许运营角色查看。
+    if workflow_request.status in _VISIBLE_WITHOUT_TASK_STATUSES:
+        return True
+    return False
 
 
 @login_required

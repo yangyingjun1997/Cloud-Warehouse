@@ -1696,7 +1696,13 @@ def receive_purchase_order(order, actor, quantities, warehouse, location, receiv
                 raise WorkflowError(f'{line.name_snapshot} 逐件资料有误：' + '；'.join(profile_errors))
             normalized_profiles[line.id] = profiles
 
-    received_date = received_date or timezone.localdate()
+    # 到货日期先行归一化（2026-12-08，R15-P1-03）：
+    # 视图会把表单里的字符串直接传进来，之前这里只做 `or` 兜底，
+    # 于是字符串一路流到 build_daily_code() 的 f'{...:%Y%m%d}'，
+    # 直接抛 "Invalid format specifier ... for object of type 'str'"。
+    # 快捷采购表单默认带今天日期，等于默认路径必崩。
+    # 统一用 _business_date 解析：空值回落到今天，格式错误抛出业务错误。
+    received_date = _business_date(received_date, None)
     inventory_request = WorkflowRequest.objects.create(
         request_type=WorkflowRequest.RequestType.PURCHASE_RECEIPT,
         applicant=actor,
@@ -2000,6 +2006,9 @@ def quick_purchase_receive(actor, stock_item, quantity, unit_cost, supplier_name
     if unit_cost < 0:
         raise WorkflowError('单价不能为负数。')
     supplier_name = (supplier_name or '').strip()
+    # 到货日期同样先行归一化（R15-P1-03）：订单的 expected_delivery_date、
+    # 到货记录的 received_date 与入库单号都依赖它，必须在进入事务前是 date。
+    received_date = _business_date(received_date, None)
 
     with transaction.atomic():
         # ── 1. 采购申请（已批准）──

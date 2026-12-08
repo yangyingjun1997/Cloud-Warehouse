@@ -129,6 +129,76 @@ Excel 导入页（2026-12-04 第 5 批重排）
         </div>
       </form>
 
+      {% if basedata_preview and basedata_preview.has_missing %}
+      {% comment %}
+        基础资料缺失提示（2026-12-08，A+C 方案）
+
+        背景：V3 模板里带基础资料 sheet（物品分类/类型/仓库库位/客户/供应商/
+             厂家/设备类型/产品型号/维修服务商/项目工单），但导入时只读
+             资产和耗材两张表。结果是仓管填了类型清单也没用，导入仍报
+             「物品类型不存在」，必须先手工建几十个类型。
+
+        现在：预检时解析这些 sheet，算出缺失，这里显示清单 + 一键创建。
+      {% endcomment %}
+      <section class="panel basedata-missing-panel mt-14">
+        <div class="panel-head">
+          <h2>基础资料缺失</h2>
+          <span>共 {{ basedata_preview.total_missing }} 项待创建</span>
+        </div>
+
+        <div class="notice warning mb-14">
+          <strong>这些资料在系统里还不存在，导入会失败。</strong>
+          勾选要创建的类别，系统会按依赖顺序建（分类→类型、仓库→库位、
+          客户→项目→工单），已存在的按代码自动跳过。
+        </div>
+
+        <form method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="create_basedata">
+
+          <div class="basedata-groups">
+            {% for item in basedata_preview.items %}
+              {% if item.missing %}
+              <div class="basedata-group">
+                <div class="basedata-group-head">
+                  <label class="checkbox-inline">
+                    <input type="checkbox" name="basedata_keys" value="{{ item.key }}" checked
+                           data-no-row-nav>
+                    <strong>{{ item.label }}</strong>
+                  </label>
+                  <span class="text-muted text-12">
+                    缺 {{ item.missing }} / 共 {{ item.total }} 项{% if item.existing %}（已有 {{ item.existing }}）{% endif %}
+                  </span>
+                </div>
+                <ul class="basedata-list">
+                  {% for row in item.missing_rows %}
+                  <li>
+                    <span class="code">{{ row.display }}</span>
+                    <small class="text-muted">（Excel 第 {{ row.excel_row }} 行）</small>
+                  </li>
+                  {% endfor %}
+                  {% if item.missing > 200 %}
+                  <li class="text-muted">… 还有 {{ item.missing|add:"-200" }} 项未显示</li>
+                  {% endif %}
+                </ul>
+              </div>
+              {% endif %}
+            {% endfor %}
+          </div>
+
+          <div class="form-actions basedata-actions">
+            <input type="file" name="workbook" accept=".xlsx" required
+                   aria-label="重新选择母版文件">
+            <button class="button button-primary" type="submit"
+                    data-confirm="将按勾选创建基础资料，确认继续？">
+              创建缺失资料
+            </button>
+          </div>
+          <p class="field-help">需要重新选择同一个母版文件（系统不保存临时上传）。</p>
+        </form>
+      </section>
+      {% endif %}
+
       {# 预检结果放在左栏下方，跟随上传操作 #}
       {% if selected_batch %}
       <section class="panel">

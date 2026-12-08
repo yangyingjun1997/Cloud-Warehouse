@@ -129,6 +129,22 @@
     runAction(el);
   }, true);
 
+  /* 键盘激活（2026-12-08，R15-P1-06）：
+     通知中心等页面的行是 <tr data-href tabindex="0">，鼠标点击能跳转，
+     但聚焦后按 Enter/Space 没有任何反应，键盘和读屏用户打不开通知。
+     这里补上 keydown，行为和点击保持一致（同样跳过行内交互元素）。 */
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
+    const el = findActionElement(event.target, 'data-href');
+    if (!el) return;
+    const href = el.getAttribute('data-href');
+    if (!href) return;
+    // 空格默认会滚动页面，Enter 默认可能触发表单，
+    // 目标行确实有跳转地址时才拦截默认行为。
+    event.preventDefault();
+    window.location.href = href;
+  }, true);
+
   /* 表单提交类：带 data-confirm / data-require-field 的表单或提交按钮需要校验 */
   document.addEventListener('submit', (event) => {
     const form = event.target;

@@ -126,6 +126,24 @@ def is_inventory_v3_workbook(content: bytes) -> bool:
         workbook.close()
 
 
+
+def _style_header(sheet, column_count: int) -> None:
+    """统一基础资料 sheet 的表头样式（与主表一致）。"""
+    sheet.freeze_panes = 'A2'
+    sheet.row_dimensions[1].height = 28
+    for cell in sheet[1]:
+        cell.font = Font(bold=True, color='FFFFFF')
+        cell.fill = PatternFill('solid', fgColor='176E68')
+    for index in range(1, column_count + 1):
+        header = sheet.cell(1, index).value or ''
+        sheet.column_dimensions[sheet.cell(1, index).column_letter].width = min(
+            max(len(str(header)) * 2 + 4, 14), 30,
+        )
+    if sheet.max_row > 1:
+        last_col = sheet.cell(1, column_count).column_letter
+        sheet.auto_filter.ref = f'A1:{last_col}{sheet.max_row}'
+
+
 def build_inventory_v3_template() -> BytesIO:
     workbook = load_workbook(build_asset_v2_template())
     asset_sheet = workbook['资产导入V2']
@@ -152,6 +170,74 @@ def build_inventory_v3_template() -> BytesIO:
             max(len(header) * 2 + 4, 14), 28,
         )
 
+    # ═══════════════════════════════════════════════════════════
+    # 基础资料 sheet 补全（2026-12-08，A+C 方案）
+    #
+    # 背景：模板原有 7 个基础资料 sheet，但缺「物品分类」「客户资料」
+    #      「维修服务商」，且「物品类型」没有分类归属列。
+    #      现在补上，并让导入时能读取这些 sheet 自动建资料。
+    # ═══════════════════════════════════════════════════════════
+    existing = set(workbook.sheetnames)
+
+    # 1. 「物品类型」加「所属物品分类」列（放在第 4 列）
+    if '物品类型' in existing:
+        type_sheet = workbook['物品类型']
+        type_headers = [c.value for c in type_sheet[1]]
+        if '所属物品分类' not in type_headers:
+            new_col = len(type_headers) + 1
+            cell = type_sheet.cell(row=1, column=new_col, value='所属物品分类')
+            cell.font = type_sheet.cell(1, 1).font.copy()
+            cell.fill = type_sheet.cell(1, 1).fill.copy()
+            type_sheet.column_dimensions[cell.column_letter].width = 22
+            # 加一行示例
+            if type_sheet.max_row < 2:
+                type_sheet.cell(row=2, column=1, value='GEM335')
+                type_sheet.cell(row=2, column=2, value='深度相机 Gemini 335')
+                type_sheet.cell(row=2, column=3, value='单件资产')
+                type_sheet.cell(row=2, column=4, value='传感器')
+
+    # 2. 新增「物品分类」sheet
+    if '物品分类' not in existing:
+        cat_sheet = workbook.create_sheet('物品分类', 2)
+        cat_headers = ['代码', '名称', '说明']
+        cat_sheet.append(cat_headers)
+        cat_examples = [
+            ['SENSOR', '传感器', '雷达、相机、云台、灵巧手等感知类'],
+            ['ROBOT', '机器人整机', '人形、四足、轮式等整机'],
+            ['PART', '配件耗材', '线缆、螺丝、电池等低值易耗'],
+            ['TOOL', '工装工具', '测试工装、维修工具'],
+        ]
+        for row in cat_examples:
+            cat_sheet.append(row)
+        _style_header(cat_sheet, len(cat_headers))
+
+    # 2.5 「项目工单」加「客户代码」列（关联客户，2026-12-08）
+    if '项目工单' in existing:
+        proj_sheet = workbook['项目工单']
+        proj_headers = [c.value for c in proj_sheet[1]]
+        if '客户代码' not in proj_headers:
+            new_col = len(proj_headers) + 1
+            cell = proj_sheet.cell(row=1, column=new_col, value='客户代码')
+            cell.font = proj_sheet.cell(1, 1).font.copy()
+            cell.fill = proj_sheet.cell(1, 1).fill.copy()
+            proj_sheet.column_dimensions[cell.column_letter].width = 18
+
+    # 3. 新增「客户资料」sheet
+    if '客户资料' not in existing:
+        cust_sheet = workbook.create_sheet('客户资料', 3)
+        cust_headers = ['代码', '名称', '联系人', '联系电话']
+        cust_sheet.append(cust_headers)
+        cust_sheet.append(['CUST-DEMO', '示例客户有限公司', '张三', '13800000000'])
+        _style_header(cust_sheet, len(cust_headers))
+
+    # 4. 新增「维修服务商」sheet
+    if '维修服务商' not in existing:
+        sp_sheet = workbook.create_sheet('维修服务商', 4)
+        sp_headers = ['代码', '名称', '联系人', '联系电话']
+        sp_sheet.append(sp_headers)
+        sp_sheet.append(['SP-DEMO', '示例维修服务商', '李四', '13900000000'])
+        _style_header(sp_sheet, len(sp_headers))
+
     instructions = workbook['填写说明']
     instructions.insert_rows(2, amount=5)
     instructions['A2'] = 'V3 工作簿'
@@ -164,6 +250,22 @@ def build_inventory_v3_template() -> BytesIO:
     instructions['B5'] = '每行必须明确填写“新增”或“更新”；系统不会静默猜测。'
     instructions['A6'] = '再次导入'
     instructions['B6'] = '从系统导出的 V3 文件可修改后重新导入；AST 和耗材配件编码用于精确定位。'
+    instructions['A7'] = '基础资料 sheet'
+    instructions['B7'] = (
+        '物品分类、物品类型、仓库库位、客户资料、供应商、生产厂家、设备类型、'
+        '产品型号、维修服务商、项目工单 —— 这些 sheet 用于批量创建系统里不存在的基础资料。'
+        '填了就会自动建；已存在的按「代码」匹配跳过，不会重复创建。'
+    )
+    instructions['A8'] = '物品类型与分类'
+    instructions['B8'] = (
+        '「物品类型」sheet 的「所属物品分类」列填分类代码或名称。'
+        '分类不存在时会自动创建。管理方式填「单件资产」或「耗材配件」。'
+    )
+    instructions['A9'] = '导入顺序'
+    instructions['B9'] = (
+        '系统会先创建基础资料（按依赖顺序：分类→类型，仓库→库位，'
+        '客户→项目→工单），再导入资产和耗材。任一环节出错不会写入数据。'
+    )
 
     output = BytesIO()
     workbook.save(output)

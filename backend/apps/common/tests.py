@@ -668,7 +668,16 @@ class DashboardAndAdminTests(TestCase):
     def test_web_asset_lookup_accepts_asset_code_serial_and_qr_value(self):
         self.client.force_login(self.employee)
 
-        # 资产编码 / SN 是唯一标识，直接重定向到履历页；SN 可能不唯一，仍走列表。
+        # 2026-12-08（R15-P1-05）：精确命中只在**仓库运营角色**下扫码直达履历页。
+        # 普通员工没有资产履历权限，之前会被重定向过去再弹回工作台，
+        # 等于「扫了码什么也看不到」，所以员工改为留在检索结果页。
+        # 运营角色的扫码直达行为保持不变（见下面的 operator 断言）。
+        for identifier in [self.asset.asset_code, self.asset.qr_value, self.asset.system_asset_no]:
+            response = self.client.get('/assets/lookup/', {'q': identifier})
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, '测试机器人本体')
+
+        self.client.force_login(self.operator)
         for identifier in [self.asset.asset_code, self.asset.qr_value]:
             response = self.client.get('/assets/lookup/', {'q': identifier})
             self.assertRedirects(
@@ -676,6 +685,8 @@ class DashboardAndAdminTests(TestCase):
                 f'/warehouse/assets/{self.asset.id}/lifecycle/',
                 fetch_redirect_response=False,
             )
+
+        self.client.force_login(self.employee)
         response = self.client.get('/assets/lookup/', {'q': self.asset.serial_number})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, '测试机器人本体')
