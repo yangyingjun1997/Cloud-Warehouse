@@ -64,9 +64,32 @@ fi
 
 echo "将在隔离测试库 $test_db 执行竞态测试；不会连接业务库写入测试数据。"
 cd "$BACKEND_DIR"
+
+# 先清掉可能残留的同名测试库，保证本轮从干净状态开始。
+runuser -u postgres -- psql -Atqc \
+  "SELECT pg_terminate_backend(pid) FROM pg_stat_activity \
+   WHERE datname = '$test_db' AND pid <> pg_backend_pid();" >/dev/null 2>&1 || true
+runuser -u postgres -- dropdb --if-exists "$test_db" >/dev/null 2>&1 || true
+
+# 用 --keepdb 让 Django 不要在 teardown 阶段自己 DROP DATABASE。
+#
+# 原因（2026-12-08 定位）：
+#   这批测试用 ThreadPoolExecutor 并发访问数据库。Django 在
+#   teardown_databases → destroy_test_db 里直接执行 DROP DATABASE，
+#   而此时仍有工作线程的连接未完全释放，PostgreSQL 报
+#     database "test_warehouse" is being accessed by other users
+#   （实测残留 10~13 个会话）。
+#   这个异常发生在测试全部通过之后，会把进程退出码污染成 1，
+#   让人误判为「并发测试失败」，也无法接入 CI。
+#   --keepdb 让 Django 跳过 DROP，改由下方 cleanup() 在进程退出后
+#   带重试地清理（先 terminate 再 dropdb），既保住退出码，
+#   又保证测试库不残留。
+TEST_EXIT=0
 runuser -u "$APP_USER" -- "$PYTHON" manage.py test \
   apps.accounts.test_postgresql_concurrency \
   apps.workflow.test_postgresql_concurrency \
   apps.common.test_postgresql_concurrency \
   apps.common.test_postgresql_audit_immutability \
-  --noinput -v 2
+  --noinput --keepdb -v 2 || TEST_EXIT=$?
+
+exit "$TEST_EXIT"
