@@ -2,21 +2,63 @@
 # 机器可读状态块（2026-11-23 加入）
 # 目的：接手者 3 秒内知道「当前停在哪」，不必读完正文。
 # 更新规则：每次部署或状态变更后同步此块；正文可以落后，此块不能落后。
-git_base: 39d9f37
-working_tree: R15 P0-01 + 5 个 P1 已修（8 个代码/模板/测试文件 + 2 个新测试文件 + e2e 脚本 + 评测报告）；MaterialIMS exe 与 release-manifest.json 仍为既有未跟踪文件
-release_deployed: 未复核（本轮未连接 NUC 192.168.123.101；历史值 20261207_152400-20261207-152304-a473e31 仅代表当时）
-release_working_tree_dirty: 未复核
-tests: 978 passed / 22 skipped（本地 SQLite，2026-12-08）；浏览器复测 tools/e2e_r15_recheck.js 9/9
-migrations_applied: [本地已全部应用；本轮无新增迁移；NUC 未复核]
+git_base: 781874d
+working_tree: clean（仅 MaterialIMS exe 与 release-manifest.json 两个既有未跟踪文件；R16 三项修复已提交）
+release_deployed: 20261208_154841-20261208-154823-781874d（192.168.23.41，2026-12-08T15:48:46，working_tree_dirty=false）
+release_working_tree_dirty: false
+tests: 1000 passed / 22 skipped（本地 SQLite，2026-12-08）；浏览器四角色实测 27/27
+migrations_applied: [本地已全部应用；本轮无新增迁移；服务器 PostgreSQL 无待应用迁移]
 blocking: []
-open_issues: [R15-P2-07~16, 数据治理-261件盲区资产]
+open_issues: [R16-P1-01~03 待现场验收, R15-P0-01/P1-02~06 待现场验收, R15-P2-07~16, 数据治理-261件盲区资产, 真实母版待导入]
 issue_index: ISSUES.md
-updated: 2026-12-08T10:05+08:00
+updated: 2026-12-08T15:50+08:00
 ---
 
 # Project Status
 
 更新时间：2026-12-08
+
+### 2026-12-08 第十六轮：四角色全功能回归 + V3 导入导出专项（R16 三项修复）
+
+- **三态基线**：
+  - Git 已提交基线 `781874d`（本轮 9 个文件 +492/−25）
+  - 本地工作区 clean（仅 `MaterialIMS-1.0.0-Portable.exe`、`release-manifest.json`
+    两个既有未跟踪文件，非本轮产生）
+  - 服务器 release `20261208_154841-20261208-154823-781874d`
+    （192.168.23.41，2026-12-08T15:48:46，`working_tree_dirty=false`）
+- **测试范围**：按用户要求做四角色（仓管 / 员工 / 管理员 / 验收方）全功能回归，
+  重点验证 V3 导入导出。
+- **代码实现（3 项）**：
+  1. `R16-P1-01` `apps/inventory/code_services.py`：新增 `_max_used_serial()`，
+     `allocate_asset_code()` 取号前把 `last_number` 对齐到
+     `max(序列值, 实际已用最大序号)`；序列领先时不回退。覆盖 `system`（AST）
+     与 `market`（SC-*）两种 scheme。
+  2. `R16-P1-02` 三类解析器统一跳过模板「示例：」行：
+     `v2_import_services.py` 新增 `is_example_row()`；
+     `v3_import_services.py` 耗材解析同步跳过，`summary.skipped_example_rows`；
+     `basedata_import_services.py` 基础资料解析跳过并在预检回传。
+     模板里硬编码的示例行统一补「示例：」前缀。视图有跳过时提示用户。
+  3. `R16-P1-03` `apps/common/views/legacy.py`：阻断分支补
+     `should_apply = False`，不再重复提示、不再继续写库。
+- **自动化通过**：Django 全量 **1000 通过 / 22 跳过**（新增
+  `apps/inventory/test_r16_fixes.py` 11 例，每个缺陷含正向与反向用例）。
+  `manage.py check`、模板编译 66/66、HTML 结构 66/66、模板注释 66/66、
+  `git diff --check` 全部通过。
+- **浏览器实测通过**：真实 Chromium 四角色 **27/27 有效项**——
+  仓管 8 页、员工 5 页 + 2 项权限拦截（基础资料 / Excel 导入均被拦截并重定向）、
+  管理员 5 页、验收方工作台统计（待我处理 188 / 库存提醒 20 / 资产 500）/
+  审批队列 / 审计日志 / `/health/` 200 / 登出后跳登录页。
+- **V3 导入导出专项**：模板结构 **20/20**（17 sheet、单件资产 33 列、
+  耗材配件 13 列，表头精确匹配）；导入页与模板下载 **10/10**；
+  导出 500 资产 + 60 耗材，幂等且可重新解析；模板原样解析零记录零阻断
+  （跳过 8 行示例资产/耗材 + 6 行示例基础资料）。
+- **服务器部署与验证**：已部署并逐项核验——三项修复代码存在性、
+  序列对齐状态（`last_number=637` = 实际最大序号，下一个 `AST-00000638`）、
+  模板示例前缀、模板原样解析零阻断、服务 active、`/health/` 200、
+  隧道 inactive、无错误日志、回滚列表 3 个版本。
+- **仍未做**：PostgreSQL 并发专项、iPhone/DS3678/ZT610 真机复核、
+  真实母版导入（等用户提供）。
+
 
 ### 2026-12-08 第十五轮修复：P0-01 + 5 个 P1 已修并复测
 
