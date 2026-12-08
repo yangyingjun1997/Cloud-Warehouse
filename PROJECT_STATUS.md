@@ -2,33 +2,35 @@
 # 机器可读状态块（2026-11-23 加入）
 # 目的：接手者 3 秒内知道「当前停在哪」，不必读完正文。
 # 更新规则：每次部署或状态变更后同步此块；正文可以落后，此块不能落后。
-git_base: 781874d
+git_base: 7b19859
 working_tree: clean（仅 MaterialIMS exe 与 release-manifest.json 两个既有未跟踪文件；R16 三项修复已提交）
-release_deployed: 20261208_154841-20261208-154823-781874d（192.168.23.41，2026-12-08T15:48:46，working_tree_dirty=false）
+release_deployed: 20261208_160857-20261208-160857-7b19859（192.168.23.41，2026-12-08T16:09:15，working_tree_dirty=false）
 release_working_tree_dirty: false
-tests: 1000 passed / 22 skipped（本地 SQLite，2026-12-08）；浏览器四角色实测 27/27
+tests: 1000 passed / 22 skipped（本地 SQLite）；PostgreSQL 并发专项 8/8 且退出码 0；浏览器四角色实测 27/27
 migrations_applied: [本地已全部应用；本轮无新增迁移；服务器 PostgreSQL 无待应用迁移]
 blocking: []
-open_issues: [R16-P1-01~03 待现场验收, R15-P0-01/P1-02~06 待现场验收, R15-P2-07~16, 数据治理-261件盲区资产, 真实母版待导入]
+open_issues: [R16-P1-01~04 待现场验收, R15-P0-01/P1-02~06 待现场验收, R15-P2-07~16, 数据治理-261件盲区资产, 真实母版待导入]
 issue_index: ISSUES.md
-updated: 2026-12-08T15:50+08:00
+updated: 2026-12-08T16:20+08:00
 ---
 
 # Project Status
 
 更新时间：2026-12-08
 
-### 2026-12-08 第十六轮：四角色全功能回归 + V3 导入导出专项（R16 三项修复）
+### 2026-12-08 第十六轮：四角色全功能回归 + V3 导入导出 + PostgreSQL 并发专项（R16 四项修复）
 
 - **三态基线**：
-  - Git 已提交基线 `781874d`（本轮 9 个文件 +492/−25）
+  - Git 已提交基线 `7b19859`（R16 四项修复 + 并发测试工具修复，共 6 个提交）
   - 本地工作区 clean（仅 `MaterialIMS-1.0.0-Portable.exe`、`release-manifest.json`
     两个既有未跟踪文件，非本轮产生）
-  - 服务器 release `20261208_154841-20261208-154823-781874d`
-    （192.168.23.41，2026-12-08T15:48:46，`working_tree_dirty=false`）
+  - 服务器 release `20261208_160857-20261208-160857-7b19859`
+    （192.168.23.41，2026-12-08T16:09:15，`working_tree_dirty=false`）
+  - 提交序列：`781874d`（R16-P1-01~03）→ `574e415`（P1-04 事务）→
+    `b2ca1c6`/`fba7346`/`7b19859`（并发测试工具退出码修复）
 - **测试范围**：按用户要求做四角色（仓管 / 员工 / 管理员 / 验收方）全功能回归，
   重点验证 V3 导入导出。
-- **代码实现（3 项）**：
+- **代码实现（4 项）**：
   1. `R16-P1-01` `apps/inventory/code_services.py`：新增 `_max_used_serial()`，
      `allocate_asset_code()` 取号前把 `last_number` 对齐到
      `max(序列值, 实际已用最大序号)`；序列领先时不回退。覆盖 `system`（AST）
@@ -40,10 +42,23 @@ updated: 2026-12-08T15:50+08:00
      模板里硬编码的示例行统一补「示例：」前缀。视图有跳过时提示用户。
   3. `R16-P1-03` `apps/common/views/legacy.py`：阻断分支补
      `should_apply = False`，不再重复提示、不再继续写库。
+  4. `R16-P1-04` `apps/workflow/services.py`：给 `approve_request()` 补
+     `@transaction.atomic`。该函数首行即 `select_for_update()`，但原本没有事务，
+     PostgreSQL 抛 `TransactionManagementError`——**审批功能在服务器上实际不可用**；
+     SQLite 不检查该约束，故本地全量测试未暴露。用 AST 扫描全仓所有
+     `select_for_update` 调用点，逐个核对调用链，确认仅此一处缺事务。
 - **自动化通过**：Django 全量 **1000 通过 / 22 跳过**（新增
   `apps/inventory/test_r16_fixes.py` 11 例，每个缺陷含正向与反向用例）。
   `manage.py check`、模板编译 66/66、HTML 结构 66/66、模板注释 66/66、
   `git diff --check` 全部通过。
+- **PostgreSQL 并发专项通过**：在服务器隔离测试库执行
+  `sudo /usr/local/sbin/after-sales-warehouse-concurrency-test`，
+  **8/8 全通过、退出码 0、无 `ObjectInUse` 残留、测试库清理干净**。
+  覆盖：并行登录不超会话上限、并行扣减不超卖、双人不能重复审批同一单、
+  两个快捷操作不能出库同一资产、两个申请不能预占同一资产、
+  并行失败计数不丢、审计表禁止 UPDATE/DELETE。
+  本轮借此发现并修复 R16-P1-04；同时修掉工具退出码污染
+  （Django teardown 自删测试库撞残留连接 → 改用 `--keepdb` + 脚本重试清理）。
 - **浏览器实测通过**：真实 Chromium 四角色 **27/27 有效项**——
   仓管 8 页、员工 5 页 + 2 项权限拦截（基础资料 / Excel 导入均被拦截并重定向）、
   管理员 5 页、验收方工作台统计（待我处理 188 / 库存提醒 20 / 资产 500）/
@@ -56,8 +71,8 @@ updated: 2026-12-08T15:50+08:00
   序列对齐状态（`last_number=637` = 实际最大序号，下一个 `AST-00000638`）、
   模板示例前缀、模板原样解析零阻断、服务 active、`/health/` 200、
   隧道 inactive、无错误日志、回滚列表 3 个版本。
-- **仍未做**：PostgreSQL 并发专项、iPhone/DS3678/ZT610 真机复核、
-  真实母版导入（等用户提供）。
+- **仍未做**：iPhone/DS3678/ZT610 真机复核（桌面端外设代码本轮未改动，
+  沿用已验收版本）、真实母版导入（等用户提供）。
 
 
 ### 2026-12-08 第十五轮修复：P0-01 + 5 个 P1 已修并复测

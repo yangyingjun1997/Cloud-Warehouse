@@ -14,6 +14,7 @@
 - 自动化：Django 全量 **1000 通过 / 22 跳过**（新增 11 例 R16 回归）。
 - 模板结构：17 个 sheet、单件资产 33 列、耗材配件 13 列，表头精确匹配（20/20）。
 - 导出：500 资产 + 60 耗材，两次导出内容一致（幂等），导出文件可重新解析。
+- PostgreSQL 并发专项 **8/8 通过、退出码 0**（隔离测试库）
 - 真实 Chromium 四角色实测 **27/27 有效项**：仓管 8 页、员工 5 页 + 2 项权限拦截、
   管理员 5 页、验收方工作台统计/审批/审计/health/登出跳转。
 - 导入页与模板下载 **10/10**：上传表单、模板下载（HTTP 200 + 正确 MIME + 文件名）、
@@ -43,6 +44,31 @@
   示例行（物品分类、客户资料、维修服务商、物品类型兜底行）统一补「示例：」前缀。
 - 注意：参考 sheet（物品类型、仓库库位、供应商、生产厂家等）的数据是从
   数据库实时读取的真实资料，不受影响，不会被跳过。
+
+**R16-P1-04（P1，审批在 PostgreSQL 下完全不可用）** `apps/workflow/services.py`
+- 现象：PostgreSQL 并发专项 `test_two_approvers_cannot_decide_the_same_request_twice`
+  失败，两个并发线程都抛
+  `TransactionManagementError: select_for_update cannot be used outside of a transaction`。
+- 根因：`approve_request()` 内部第一行即
+  `WorkflowRequest.objects.select_for_update().get(...)`，
+  但函数既无 `@transaction.atomic` 也无 `with transaction.atomic()`。
+  PostgreSQL 要求 `select_for_update` 必须在事务块内，否则直接抛错。
+  SQLite 不检查这一约束，所以本地 1000 个测试全部通过，
+  只有真实 PG 环境才暴露 —— 这意味着**审批功能在服务器上每次调用都会失败**。
+- 影响面：该函数是 `workflow/web_views.py:542` 与 `:816` 直接调用的审批入口；
+  内部还有多步写（更新 ApprovalTask、申请状态、库存预占过期时间、审批日志、
+  通知、自批审计），缺事务会产生「任务已通过但申请状态没变」的中间态。
+- 修复：补 `@transaction.atomic`。并用 AST 扫描全仓所有含
+  `select_for_update` 的函数，逐个核对调用链，确认仅此一处缺事务。
+- 顺带修复并发测试工具的退出码污染（3 个提交）：
+  测试 8 项全 ok 但进程退出码为 1，原因是 Django 在 teardown 阶段自行
+  `DROP DATABASE`，撞上 `ThreadPoolExecutor` 未释放的 10~13 个连接，
+  报 `database "test_warehouse" is being accessed by other users`。
+  最终方案：`deploy/ubuntu22/run-concurrency-tests.sh` 改用 `--keepdb`，
+  由脚本在测试进程退出后带重试清理；同时给 3 个并发测试类补
+  `tearDownClass` 调 `connections.close_all()`。
+  现在 `sudo /usr/local/sbin/after-sales-warehouse-concurrency-test`
+  输出 8 项 ok、`Ran 8 tests`、`OK`，**退出码 0**，测试库无残留。
 
 **R16-P1-03（P1，阻断提示重复）** `apps/common/views/legacy.py`
 - 现象：预检有阻断时页面弹出两条完全相同的错误。

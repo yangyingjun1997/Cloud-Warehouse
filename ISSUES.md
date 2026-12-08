@@ -82,6 +82,7 @@ NUC 未复核（本轮未连接 192.168.123.101）。
 | R16-P1-01 | 资产编号序列表落后于实际数据时，新增资产取号撞 `UNIQUE constraint failed: inventory_asset.system_asset_no`，页面 500。历史导入/库恢复/手工建资产都可能造成 `last_number` 小于实际最大序号 | 本轮测试 | 已修 |
 | R16-P1-02 | 模板自带的「示例：」行被当成真实数据：主表产生 20 条「类型/仓库不存在」阻断错误；基础资料 sheet 的示例被算进「待创建清单」，用户点「一键创建」会写入「示例客户有限公司」等垃圾资料 | 本轮测试 | 已修 |
 | R16-P1-03 | 预检存在阻断问题时，视图 `messages.error` 后未置 `should_apply=False`，继续调用 `apply_*`，服务层再抛同一异常被 `except` 捕获，页面弹出两条完全相同的错误 | 本轮测试 | 已修 |
+| R16-P1-04 | `approve_request()` 内部第一行即调用 `select_for_update()`，但函数无 `@transaction.atomic`；PostgreSQL 抛 `TransactionManagementError: select_for_update cannot be used outside of a transaction`，**审批功能在 PG 环境实际不可用**。SQLite 不检查该约束，故本地全量测试未暴露 | PostgreSQL 并发专项 | 已修 |
 
 **修复内容**
 
@@ -100,8 +101,19 @@ NUC 未复核（本轮未连接 192.168.123.101）。
   视图在有跳过时提示用户「已自动跳过 N 行示例行」。
 - R16-P1-03 `apps/common/views/legacy.py`：`inventory_import` 在
   `summary['error_count']` 分支补 `should_apply = False`，阻断时不再执行写入。
+- R16-P1-04 `apps/workflow/services.py`：给 `approve_request()` 补
+  `@transaction.atomic`。该函数是 `web_views` 直接调用的审批写入口，
+  内部先 `select_for_update()` 锁申请，再依次更新 ApprovalTask、申请状态、
+  库存预占过期时间、写审批日志、发通知、自批时写审计——多步写必须原子化。
+  用 AST 扫描全仓所有含 `select_for_update` 的函数，逐个核对调用链，
+  确认仅此一处缺事务；其余「无装饰器」函数均由调用方提供事务
+  （`api_throttle._consume_one`、`check_services._adjust_*`、
+  `assembly_services._lock_assets`、`v3_import_services._apply_v3_stock_records`
+  等）。
 
 **回归测试**：`apps/inventory/test_r16_fixes.py`（11 例，每个缺陷含正向与反向用例）
+与 PostgreSQL 并发专项 `apps/workflow/test_postgresql_concurrency.py`
+（8 例，隔离测试库，退出码 0）
 覆盖序列自愈（落后对齐/领先不回退/空表从 1 开始/market 前缀）、
 示例行识别（正例/反例/真实行不跳过/模板原样解析零记录零阻断）、
 阻断提示唯一性与不写库。
@@ -222,6 +234,7 @@ V3 模板结构 **20/20**、导入页与模板下载 **10/10**；
 | R16-P1-01 | 资产编号序列落后于实际数据，新增资产撞 UNIQUE 约束报 500 | **已部署**（2026-12-08）；待现场验收 |
 | R16-P1-02 | 模板自带「示例：」行被当成真实数据（假资产 + 假基础资料） | **已部署**（2026-12-08）；待现场验收 |
 | R16-P1-03 | 预检阻断提示重复出现两次 | **已部署**（2026-12-08）；待现场验收 |
+| R16-P1-04 | `approve_request` 缺事务，PG 下审批必抛异常 | **已部署**（2026-12-08）20261208_160857-7b19859；PG 并发专项 8/8 通过，待现场验收 |
 | R15-P0-01 | 提交按钮 action 值丢失，多个动作走错分支（含保存草稿误提交） | **已部署**（2026-12-08）；待现场验收 |
 | R15-P1-02 | 快速出入库内部接收人分支必失败 | **已部署**（2026-12-08）；待现场验收 |
 | R15-P1-03 | 快捷采购带日期必崩 | **已部署**（2026-12-08）；待现场验收 |
