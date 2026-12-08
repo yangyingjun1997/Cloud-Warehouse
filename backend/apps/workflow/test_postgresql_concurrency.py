@@ -10,7 +10,7 @@ from threading import Barrier
 from unittest import skipUnless
 
 from django.contrib.auth import get_user_model
-from django.db import close_old_connections, connection
+from django.db import close_old_connections, connection, connections
 from django.test import TransactionTestCase, override_settings
 
 from apps.common.testing.fixtures import WarehouseTestFixture
@@ -46,6 +46,16 @@ class PostgreSQLWorkflowConcurrencyTests(WarehouseTestFixture, TransactionTestCa
     """Verify that racing writes produce one winner and a controlled loser."""
 
     reset_sequences = True
+
+
+    @classmethod
+    def tearDownClass(cls):
+        # 并发测试用过线程池，线程级数据库连接可能残留。
+        # DROP DATABASE 前强制关闭，避免 Django teardown 报
+        # "database ... is being accessed by other users"。测试本身是通过的，
+        # 但那个异常会把进程退出码污染成 1，让人误判为失败。
+        connections.close_all()
+        super().tearDownClass()
 
     def setUp(self):
         self.employee = self.make_employee('concurrency-employee')

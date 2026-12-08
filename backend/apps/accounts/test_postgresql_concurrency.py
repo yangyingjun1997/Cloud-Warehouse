@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.contrib.sessions.backends.db import SessionStore
 from django.contrib.sessions.models import Session
-from django.db import close_old_connections, connection
+from django.db import close_old_connections, connection, connections
 from django.test import RequestFactory, TransactionTestCase, override_settings
 
 from .models import AccountSession
@@ -24,6 +24,16 @@ User = get_user_model()
 )
 class PostgreSQLAccountSessionConcurrencyTests(TransactionTestCase):
     reset_sequences = True
+
+
+    @classmethod
+    def tearDownClass(cls):
+        # 并发测试用过线程池，线程级数据库连接可能残留。
+        # DROP DATABASE 前强制关闭，避免 Django teardown 报
+        # "database ... is being accessed by other users"。测试本身是通过的，
+        # 但那个异常会把进程退出码污染成 1，让人误判为失败。
+        connections.close_all()
+        super().tearDownClass()
 
     def test_parallel_logins_cannot_exceed_privileged_session_limit(self):
         user = User.objects.create_user(username='parallel-session-user', password='password123')
