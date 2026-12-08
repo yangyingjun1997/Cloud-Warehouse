@@ -574,6 +574,7 @@ def ensure_approval_tasks():
     return fixed
 
 
+@transaction.atomic
 def approve_request(request_obj: WorkflowRequest, actor, comment=''):
     if not can_approve_workflow(actor):
         raise WorkflowError('只有仓库人员或管理员可以审核申请。')
