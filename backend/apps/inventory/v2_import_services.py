@@ -345,7 +345,14 @@ def build_asset_v2_template() -> BytesIO:
                 Asset.CodeSource.PENDING_ADMIN: '已确认是资产，但暂时没有主资产编码',
             }[row[0]],
         ]),
-        ('资产归属', ['代码', '名称'], InventoryDomain.objects.filter(is_active=True).order_by('code'), lambda row: [row.code, row.name]),
+        # 资产归属（2026-12-08，R16-P1-05）：从「只读参考表」改为「可填写」。
+        # 用户要求按最大宽容度兼容未知的归属域命名，所以这里：
+        #   - 加「编码方案」列，留空默认 market_generated
+        #   - 库里有数据 → 照常导出，用户可在此基础上改
+        #   - 库里没数据 → 填 2 行「示例：」行教怎么填（解析时会跳过）
+        ('资产归属', ['代码', '名称', '编码方案'],
+         InventoryDomain.objects.filter(is_active=True).order_by('code'),
+         lambda row: [row.code, row.name, row.get_code_scheme_display()]),
         ('资产状态', ['值', '中文名称'], [(value, label) for value, label in Asset.Status.choices if value in IMPORTABLE_ASSET_STATUSES], lambda row: [row[0], row[1]]),
         ('SN状态', ['值', '中文名称'], Asset.SnStatus.choices, lambda row: [row[0], row[1]]),
         ('设备类型', ['代码', '名称', '状态'], AssetTypeCode.objects.order_by('code'), lambda row: [row.code, row.name, '启用' if row.is_active else '停用']),
@@ -356,11 +363,22 @@ def build_asset_v2_template() -> BytesIO:
         ('物品类型', ['代码', '名称', '管理方式'], ItemType.objects.order_by('code'), lambda row: [row.code, row.name, '单件资产' if row.is_serialized else '耗材配件']),
         ('项目工单', ['项目代码', '项目名称', '工单编号', '工单名称'], WorkOrder.objects.select_related('project').order_by('project__code', 'code'), lambda row: [row.project.code if row.project_id else '', row.project.name if row.project_id else '', row.code, row.name]),
     ]
+    # 库里没有数据时，给关键 sheet 填「示例：」行
+    # （解析时会跳过，仅作填写示范；R16-P1-05）
+    EMPTY_HINTS = {
+        '资产归属': [
+            ['MARKET', '示例：市场资产', '市场编码（系统生成）'],
+            ['RND', '示例：研发资产', '研发行政编码'],
+        ],
+    }
     for title, headers, queryset, mapper in reference_sheets:
         ref = workbook.create_sheet(title)
         ref.append(headers)
-        for item in queryset:
-            ref.append(mapper(item))
+        rows = [mapper(item) for item in queryset]
+        if not rows and title in EMPTY_HINTS:
+            rows = EMPTY_HINTS[title]
+        for row in rows:
+            ref.append(row)
         for cell in ref[1]:
             cell.font = Font(bold=True)
         ref.freeze_panes = 'A2'
@@ -547,6 +565,68 @@ def parse_asset_v2_workbook(
     return records
 
 
+# ═══════════════════════════════════════════════════════════════
+# 归属域解析（2026-12-08，R16-P1-05）
+#
+# 用户明确要求：实际名称未定，系统必须按「最大宽容度、最低校验标准」兼容。
+# 因此这里不做任何名称假设：
+#   - 代码 / 名称都能匹配（大小写不敏感、忽略首尾空格）
+#   - 全角/半角、连续空格、下划线/连字符差异归一
+#   - 匹配不到时不写死「必须是 MARKET 或 RND」，而是动态列出库里实际可用的值
+# ═══════════════════════════════════════════════════════════════
+
+_DOMAIN_SEPARATORS = str.maketrans({
+    '\u3000': ' ', '_': '-', '\uff0d': '-', '\u2014': '-', '\u2013': '-',
+})
+
+
+def normalize_domain_key(value) -> str:
+    """把归属域代码/名称归一成可比较的键。"""
+    text = _text(value).translate(_DOMAIN_SEPARATORS)
+    text = ' '.join(text.split())
+    return text.upper()
+
+
+def _resolve_domain(raw):
+    """按代码或名称解析归属域；找不到返回 None。
+
+    匹配优先级：
+      1. code 归一后相等
+      2. name 归一后相等
+      3. code 或 name 的唯一子串命中（例如填「市场」命中「市场资产」）
+    """
+    key = normalize_domain_key(raw)
+    if not key:
+        return None
+    domains = list(InventoryDomain.objects.all())
+    for domain in domains:
+        if normalize_domain_key(domain.code) == key:
+            return domain
+    for domain in domains:
+        if normalize_domain_key(domain.name) == key:
+            return domain
+    partial = []
+    for d in domains:
+        dc = normalize_domain_key(d.code)
+        dn = normalize_domain_key(d.name)
+        if key in dc or dc in key or key in dn or dn in key:
+            partial.append(d)
+    if len(partial) == 1:
+        return partial[0]
+    return None
+
+
+def _domain_hint() -> str:
+    """给错误提示用：动态列出库里可用的归属域，而不是写死 MARKET / RND。"""
+    values = list(
+        InventoryDomain.objects.filter(is_active=True).order_by('code')
+        .values_list('code', flat=True)
+    )
+    if not values:
+        return '（当前系统还没有任何归属域，请在模板「资产归属」工作表里新增）'
+    return '、'.join(values)
+
+
 def _issue(record, severity, code, message):
     external = record.get('external_row_no') or ''
     if external:
@@ -623,9 +703,14 @@ def validate_asset_v2_records(records: list[dict]) -> list[dict]:
             issues.append(_issue(record, 'error', 'new_system_code_present', '新增资产时系统永久编号必须留空。'))
         if not record['name']:
             issues.append(_issue(record, 'error', 'name_required', '资产名称不能为空。'))
-        domain = InventoryDomain.objects.filter(code=record['domain_code'], is_active=True).first()
+        domain = _resolve_domain(record['domain_code'])
         if not domain:
-            issues.append(_issue(record, 'error', 'domain_invalid', '资产归属必须填写 MARKET 或 RND。'))
+            issues.append(_issue(
+                record, 'error', 'domain_invalid',
+                f'资产归属「{record["domain_code"] or "（空）"}」不存在。'
+                f'可填写：{_domain_hint()}。'
+                '也可以在模板「资产归属」工作表里填写新归属域，系统会自动创建。',
+            ))
         source = record['code_source']
         if source == Asset.CodeSource.WAREHOUSE_ASSIGNED:
             if not record['asset_code']:
@@ -707,7 +792,12 @@ def validate_asset_v2_records(records: list[dict]) -> list[dict]:
         candidate.serial_number = record['serial_number']
         candidate.sn_status = record['sn_status']
         candidate.manufacturer_ref = _resolve_pair(Manufacturer, record['manufacturer_code'], record['manufacturer_name'], '生产厂家', record, [], required=False)
-        if domain and domain.code == 'MARKET':
+        # 2026-12-08（R16-P1-05）：原来写死 `domain.code == 'MARKET'`，
+        # 这等于强制归属域必须叫 MARKET，业务上一旦换名（市场部/SALES/华东区）
+        # 这段 SN 校验就静默失效。判断依据应该是「编码方案」而不是「域代码」：
+        #   market_generated → 该域用 SC 前缀系统生成编码，SN 校验需要带上型号
+        #   admin_assigned   → 行政/ERP 编码（DZSB 等），不依赖型号
+        if domain and domain.code_scheme == InventoryDomain.CodeScheme.MARKET_GENERATED:
             candidate.product_model_code = ProductModelCode.objects.filter(asset_type_code__code=record['asset_type_code'], code=record['product_model_code']).first()
         try:
             for warning in validate_sn(candidate, exclude_asset_id=getattr(asset, 'id', None)):

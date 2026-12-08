@@ -31,8 +31,9 @@ from openpyxl.utils.exceptions import InvalidFileException
 from apps.common.audit import record_operation
 
 from .models import (
-    AssetTypeCode, Category, Customer, ItemType, Location, Manufacturer,
-    ProductModelCode, Project, ServiceProvider, Supplier, Warehouse, WorkOrder,
+    AssetTypeCode, Category, Customer, InventoryDomain, ItemType, Location,
+    Manufacturer, ProductModelCode, Project, ServiceProvider, Supplier,
+    Warehouse, WorkOrder,
 )
 
 logger = logging.getLogger(__name__)
@@ -52,6 +53,29 @@ logger = logging.getLogger(__name__)
 # ═══════════════════════════════════════════════════════════════
 
 BASEDATA_SPECS = [
+    {
+        # 归属域（2026-12-08，R16-P1-05）
+        #
+        # 用户要求「实际名称未定，按最大宽容度兼容」，因此：
+        #   - 「代码」可以留空，留空时由名称自动生成（拼音不可用时退化成 DOM-<序号>）
+        #   - 「编码方案」可以留空，留空时默认 market_generated（系统生成 SC 编码）；
+        #     若该域只做行政编码，导入后在基础资料里改成 admin_assigned 即可
+        #   - 名称也可以留空，此时用代码当名称
+        # 这样无论业务最终叫 MARKET/RND/市场部/SALES/华东区，都能导入。
+        'key': 'inventory_domain',
+        'sheet': '资产归属',
+        'model': InventoryDomain,
+        'label': '资产归属域',
+        'code_key': 'code',
+        'fields': {
+            '代码': 'code',
+            '名称': 'name',
+            '编码方案': 'code_scheme',
+        },
+        'required': [],
+        'depends': [],
+        'lenient': True,
+    },
     {
         'key': 'category',
         'sheet': '物品分类',
@@ -353,6 +377,24 @@ def parse_basedata_workbook(content: bytes) -> dict:
                 })
                 continue
 
+            # lenient 资料（如归属域）：允许代码留空由名称自动生成，
+            # 但「代码」和「名称」不能同时为空，否则整行没有意义。
+            if spec.get('lenient'):
+                code_col = _code_col(spec)
+                name_col = _name_col(spec)
+                if not record.get(code_col) and not record.get(name_col):
+                    result['errors'].append({
+                        'sheet': sheet_name, 'row': row_idx,
+                        'message': f'{spec["label"]} 的「代码」和「名称」至少填一个。',
+                    })
+                    continue
+                # code 留空：用名称兜底生成
+                if not record.get(code_col):
+                    record[code_col] = _slug_code(record.get(name_col, ''), row_idx)
+                # name 留空：用 code 兜底
+                if not record.get(name_col):
+                    record[name_col] = record.get(code_col, '')
+
             rows.append(record)
 
         if skipped_example_rows:
@@ -373,7 +415,34 @@ def _code_col(spec) -> str:
     for col, field in spec['fields'].items():
         if field == spec['code_key']:
             return col
-    return spec['required'][0]
+    if spec['required']:
+        return spec['required'][0]
+    return next(iter(spec['fields']))
+
+
+def _name_col(spec) -> str:
+    for col, field in spec['fields'].items():
+        if field == 'name':
+            return col
+    return ''
+
+
+def _slug_code(name: str, row_idx: int) -> str:
+    """把名称转成可用作 code 的短标识。
+
+    优先 ASCII；中文等非 ASCII 字符无法直接转换时，
+    退化成 DOM-<行号>，保证唯一且可读（导入后可在基础资料里改名）。
+    """
+    import re as _re
+    import unicodedata as _ud
+
+    text = _ud.normalize('NFKD', (name or '').strip())
+    ascii_only = text.encode('ascii', 'ignore').decode('ascii')
+    slug = _re.sub(r'[^A-Za-z0-9]+', '-', ascii_only).strip('-').upper()
+    if slug:
+        return slug[:16]
+    return f'DOM-{row_idx:03d}'
+
 
 
 def _display_for(spec, record) -> str:
@@ -532,10 +601,22 @@ def create_basedata(parsed: dict, actor, keys=None) -> dict:
                 if model is ItemType:
                     kwargs.setdefault('unit', '个')
                     kwargs.setdefault('safety_stock', 0)
-                if model in (Location, Warehouse, AssetTypeCode, ProductModelCode):
+                if model in (Location, Warehouse, AssetTypeCode, ProductModelCode,
+                             InventoryDomain):
                     kwargs.setdefault('is_active', True)
                 if model is ProductModelCode:
                     kwargs.setdefault('sc_serial_width', 4)
+                if model is InventoryDomain:
+                    # 编码方案留空时默认「市场编码（系统生成 SC）」，
+                    # 这是最常见场景；需要行政编码的域导入后可在基础资料里改。
+                    scheme = (kwargs.get('code_scheme') or '').strip()
+                    valid = {c[0] for c in InventoryDomain.CodeScheme.choices}
+                    if scheme not in valid:
+                        # 也兼容用户直接写中文标签
+                        label_map = {v: k for k, v in InventoryDomain.CodeScheme.choices}
+                        scheme = label_map.get(scheme, InventoryDomain.CodeScheme.MARKET_GENERATED)
+                    kwargs['code_scheme'] = scheme
+                    kwargs.setdefault('name', kwargs.get('code', ''))
 
                 try:
                     obj = model.objects.create(**kwargs)
