@@ -61,6 +61,16 @@ def allocate_asset_code(*, scheme: str, prefix: str, width: int, maximum: int | 
             )
     if sequence.is_exhausted:
         raise AssetCodeError(f'编码前缀 {prefix} 的流水号已用尽，请管理员扩展编码规则。')
+    # 自愈（2026-12-08，R16-P1-01）：
+    # 序列表可能落后于实际数据 —— 历史导入、库恢复、手工建资产都可能让
+    # system_asset_no 已经排到 N，而 last_number 仍停在 0 或较小值。
+    # 这样 next_number 会撞上既有编号，直接 IntegrityError（UNIQUE 冲突），
+    # 表现为「新增资产 500 错误」且没有任何可理解的提示。
+    # 这里在取号前对齐一次：max(序列值, 该前缀已用的最大序号)。
+    sequence.last_number = max(
+        sequence.last_number,
+        _max_used_serial(scheme=scheme, prefix=prefix),
+    )
     next_number = sequence.last_number + 1
     limit = maximum
     if limit is not None and next_number > limit:
@@ -70,6 +80,29 @@ def allocate_asset_code(*, scheme: str, prefix: str, width: int, maximum: int | 
     sequence.last_number = next_number
     sequence.save(update_fields=['last_number', 'updated_at'])
     return f'{prefix}-{next_number:0{sequence.width}d}'
+
+
+def _max_used_serial(*, scheme: str, prefix: str) -> int:
+    """返回该前缀在数据库里已被占用的最大流水号（没有则 0）。
+
+    只看 `{prefix}-{数字}` 形态的编号；格式不符的忽略，避免把
+    历史遗留的异形编码误读成序号。
+    """
+    pattern = re.compile(rf'^{re.escape(prefix)}-(\d+)$')
+    if scheme == AssetCodeSequence.Scheme.SYSTEM:
+        values = Asset.objects.filter(
+            system_asset_no__startswith=f'{prefix}-',
+        ).values_list('system_asset_no', flat=True)
+    else:
+        values = Asset.objects.filter(
+            asset_code__startswith=f'{prefix}-',
+        ).values_list('asset_code', flat=True)
+    largest = 0
+    for value in values:
+        match = pattern.match(value or '')
+        if match:
+            largest = max(largest, int(match.group(1)))
+    return largest
 
 
 def allocate_system_asset_code() -> str:

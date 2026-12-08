@@ -3835,6 +3835,10 @@ def inventory_import(request):
                 if should_apply:
                     if summary['error_count']:
                         messages.error(request, '预检存在阻断问题，未写入正式库存。请打开批次查看并修正 Excel。')
+                        # R16-P1-03：必须同时停止执行。此前只提示不停，
+                        # 会继续调用 apply_*，服务层再抛一次同样的异常，
+                        # 被下面的 except 再弹一条完全相同的错误。
+                        should_apply = False
                     elif not request.POST.get('impact_confirmation'):
                         # 没有勾选确认就不执行。批次已存为待复核，用户可回到页面确认后再跑。
                         messages.warning(
@@ -3869,6 +3873,14 @@ def inventory_import(request):
                         )
                 else:
                     messages.success(request, f'预检完成：可处理 {len(records)} 行，发现 {summary["error_count"]} 个阻断问题。')
+                # 模板示例行被跳过时明确告知，避免用户以为自己的数据丢了（R16-P1-02）
+                _skipped_examples = summary.get('skipped_example_rows', 0)
+                if _skipped_examples:
+                    messages.info(
+                        request,
+                        f'已自动跳过 {_skipped_examples} 行模板自带的「示例：」行。'
+                        '正式导入前请把这些行删掉或替换成真实数据。',
+                    )
                 return redirect(f'{reverse("inventory_import")}?batch={batch.id}')
             except (AssetV2ImportError, InventoryV3ImportError) as exc:
                 messages.error(request, str(exc))

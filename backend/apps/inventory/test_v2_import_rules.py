@@ -206,12 +206,12 @@ class ParentAssetColumnTest(TestCase):
     """父资产列用于表达“同一套设备的多个部件”。"""
 
     def test_template_exposes_parent_column(self):
-        workbook = parse_asset_v2_workbook(build_asset_v2_template().getvalue())
-
-        self.assertTrue(workbook)
-        headers = build_asset_v2_template()
+        # 2026-12-08（R16-P1-02）：模板里的资产行全部是「示例：」行，
+        # 解析时会被有意跳过，所以不能再用「解析结果非空」当作表头存在
+        # 的代理断言。直接读表头。
         from openpyxl import load_workbook
-        sheet = load_workbook(headers, data_only=True)[SHEET_NAME]
+
+        sheet = load_workbook(build_asset_v2_template(), data_only=True)[SHEET_NAME]
         header_row = [cell.value for cell in sheet[1]]
         self.assertIn('父资产永久编号', header_row)
 

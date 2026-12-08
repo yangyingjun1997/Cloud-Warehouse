@@ -248,6 +248,20 @@ def _cell_text(value) -> str:
     return str(value).strip()
 
 
+# 模板自带示例行的标识（R16-P1-02）。只认「示例：」前缀，
+# 避免把正式数据里出现「示例」二字的行误跳过。
+_EXAMPLE_MARKERS = ('示例：', '示例:')
+
+
+def _is_example_row(values) -> bool:
+    """判断一行是否为模板自带的示例行。"""
+    for value in values:
+        text = _cell_text(value)
+        if text and text.startswith(_EXAMPLE_MARKERS):
+            return True
+    return False
+
+
 def _parse_bool(value, default=True) -> bool:
     text = _cell_text(value).lower()
     if not text:
@@ -274,7 +288,8 @@ def _parse_int(value, default=0) -> int:
 
 def parse_basedata_workbook(content: bytes) -> dict:
     """解析模板里的基础资料 sheet。"""
-    result = {'rows': {}, 'sheets_present': [], 'sheets_missing': [], 'errors': []}
+    result = {'rows': {}, 'sheets_present': [], 'sheets_missing': [],
+              'errors': [], 'skipped_example_rows': 0}
 
     try:
         workbook = load_workbook(BytesIO(content), data_only=True)
@@ -308,9 +323,17 @@ def parse_basedata_workbook(content: bytes) -> dict:
             continue
 
         rows = []
+        skipped_example_rows = 0
         for row_idx in range(2, ws.max_row + 1):
             row_values = [_cell_text(c.value) for c in ws[row_idx]]
             if not any(row_values):
+                continue
+
+            # 模板自带的「示例：」行不参与导入（R16-P1-02）。
+            # 不跳过的后果：预检会把「示例客户有限公司」「示例维修服务商」
+            # 算成待创建资料，用户点「一键创建」就往库里塞垃圾数据。
+            if _is_example_row(row_values):
+                skipped_example_rows += 1
                 continue
 
             record = {'excel_row': row_idx}
@@ -332,6 +355,10 @@ def parse_basedata_workbook(content: bytes) -> dict:
 
             rows.append(record)
 
+        if skipped_example_rows:
+            result['skipped_example_rows'] = (
+                result.get('skipped_example_rows', 0) + skipped_example_rows
+            )
         result['rows'].setdefault(spec['key'], []).extend(rows)
 
     return result
@@ -415,6 +442,8 @@ def preview_basedata(parsed: dict) -> dict:
         'sheets_missing': parsed['sheets_missing'],
         'has_missing': any(i['missing'] > 0 for i in items),
         'total_missing': sum(i['missing'] for i in items),
+        # 模板示例行被跳过的数量（R16-P1-02）
+        'skipped_example_rows': parsed.get('skipped_example_rows', 0),
     }
 
 

@@ -26,6 +26,7 @@ from .v2_import_services import (
     AssetV2ImportError,
     apply_asset_v2_import,
     build_asset_v2_template,
+    is_example_row,
     parse_asset_v2_workbook,
     validate_asset_v2_records,
 )
@@ -189,23 +190,29 @@ def build_inventory_v3_template() -> BytesIO:
             cell.font = type_sheet.cell(1, 1).font.copy()
             cell.fill = type_sheet.cell(1, 1).fill.copy()
             type_sheet.column_dimensions[cell.column_letter].width = 22
-            # 加一行示例
+            # 加一行示例（R16-P1-02：必须带「示例：」前缀，
+            # 否则会被基础资料预检当成待创建的类型）
             if type_sheet.max_row < 2:
                 type_sheet.cell(row=2, column=1, value='GEM335')
-                type_sheet.cell(row=2, column=2, value='深度相机 Gemini 335')
+                type_sheet.cell(row=2, column=2, value='示例：深度相机 Gemini 335')
                 type_sheet.cell(row=2, column=3, value='单件资产')
-                type_sheet.cell(row=2, column=4, value='传感器')
+                type_sheet.cell(row=2, column=4, value='示例：传感器')
 
     # 2. 新增「物品分类」sheet
+    #
+    # 注意（R16-P1-02）：这里的示例行统一用「示例：」开头。
+    # 模板里其它参考 sheet 的数据是从数据库实时读的（都是真实资料），
+    # 只有这里是硬编码演示值；不加前缀的话，用户原样上传会被
+    # 预检当成「待创建的新分类」，点「一键创建」就进库了。
     if '物品分类' not in existing:
         cat_sheet = workbook.create_sheet('物品分类', 2)
         cat_headers = ['代码', '名称', '说明']
         cat_sheet.append(cat_headers)
         cat_examples = [
-            ['SENSOR', '传感器', '雷达、相机、云台、灵巧手等感知类'],
-            ['ROBOT', '机器人整机', '人形、四足、轮式等整机'],
-            ['PART', '配件耗材', '线缆、螺丝、电池等低值易耗'],
-            ['TOOL', '工装工具', '测试工装、维修工具'],
+            ['SENSOR', '示例：传感器', '雷达、相机、云台、灵巧手等感知类'],
+            ['ROBOT', '示例：机器人整机', '人形、四足、轮式等整机'],
+            ['PART', '示例：配件耗材', '线缆、螺丝、电池等低值易耗'],
+            ['TOOL', '示例：工装工具', '测试工装、维修工具'],
         ]
         for row in cat_examples:
             cat_sheet.append(row)
@@ -227,7 +234,7 @@ def build_inventory_v3_template() -> BytesIO:
         cust_sheet = workbook.create_sheet('客户资料', 3)
         cust_headers = ['代码', '名称', '联系人', '联系电话']
         cust_sheet.append(cust_headers)
-        cust_sheet.append(['CUST-DEMO', '示例客户有限公司', '张三', '13800000000'])
+        cust_sheet.append(['CUST-DEMO', '示例：客户有限公司', '张三', '13800000000'])
         _style_header(cust_sheet, len(cust_headers))
 
     # 4. 新增「维修服务商」sheet
@@ -235,7 +242,7 @@ def build_inventory_v3_template() -> BytesIO:
         sp_sheet = workbook.create_sheet('维修服务商', 4)
         sp_headers = ['代码', '名称', '联系人', '联系电话']
         sp_sheet.append(sp_headers)
-        sp_sheet.append(['SP-DEMO', '示例维修服务商', '李四', '13900000000'])
+        sp_sheet.append(['SP-DEMO', '示例：维修服务商', '李四', '13900000000'])
         _style_header(sp_sheet, len(sp_headers))
 
     instructions = workbook['填写说明']
@@ -294,8 +301,13 @@ def _parse_stock_sheet(content: bytes) -> tuple[list[dict], list[dict]]:
         index = {header: source_headers.index(header) for header in expected if header in source_headers}
         records = []
         issues = []
+        skipped_example_rows = 0
         for row_number, values in enumerate(rows, 2):
             if not any(value not in (None, '') for value in values):
+                continue
+            # 模板自带的「示例：」行不参与导入（R16-P1-02）
+            if is_example_row(values):
+                skipped_example_rows += 1
                 continue
 
             def get(key):
@@ -326,7 +338,7 @@ def _parse_stock_sheet(content: bytes) -> tuple[list[dict], list[dict]]:
                 issues.append(_stock_issue(record, 'error', 'invalid_number', str(exc)))
                 continue
             records.append(record)
-        return records, issues
+        return records, issues, skipped_example_rows
     finally:
         workbook.close()
 
@@ -334,13 +346,21 @@ def _parse_stock_sheet(content: bytes) -> tuple[list[dict], list[dict]]:
 def parse_inventory_v3_workbook(content: bytes):
     if not is_inventory_v3_workbook(content):
         raise InventoryV3ImportError('不是有效的 V3 工作簿，必须同时包含“单件资产”和“耗材配件”工作表。')
-    asset_records = parse_asset_v2_workbook(content, sheet_name=ASSET_SHEET_NAME)
-    stock_records, issues = _parse_stock_sheet(content)
+    # 收集跳过的模板示例行数（R16-P1-02）
+    asset_stats: dict = {}
+    asset_records = parse_asset_v2_workbook(
+        content, sheet_name=ASSET_SHEET_NAME, stats=asset_stats,
+    )
+    stock_records, issues, stock_example_rows = _parse_stock_sheet(content)
     summary = {
         'template_version': TEMPLATE_VERSION,
         'valid_row_count': len(asset_records) + len(stock_records),
         'asset_count': len(asset_records),
         'stock_item_count': len(stock_records),
+        # 模板示例行被跳过的数量（R16-P1-02）。>0 时页面提示用户删掉示例行。
+        'skipped_example_rows': (
+            asset_stats.get('skipped_example_rows', 0) + stock_example_rows
+        ),
     }
     return {'assets': asset_records, 'stocks': stock_records}, issues, summary
 

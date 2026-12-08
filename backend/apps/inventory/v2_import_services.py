@@ -216,6 +216,39 @@ def _text(value) -> str:
     return '' if value is None else str(value).strip()
 
 
+# ═══════════════════════════════════════════════════════════════
+# 模板示例行识别（2026-12-08，R16-P1-02）
+#
+# 模板自带若干「示例：xxx」行教用户怎么填。如果用户没删就直接上传，
+# 这些行会被当成真实数据：
+#   - 主表：产生大量「物品类型不存在」「仓库不存在」的错误，
+#     用户看到的是一堆红字，而不是「你还没删示例行」；
+#   - 基础资料 sheet：被算进「缺失清单」，用户点「一键创建」
+#     就会往库里塞「示例客户有限公司」这类垃圾数据。
+# 这里统一识别并跳过，同时在预检结果里提示跳过了几行。
+# ═══════════════════════════════════════════════════════════════
+
+# 只有出现在这些字段里的「示例」字样才算示例行，避免误伤正式数据
+# （例如客户备注里写「示例机型」不应导致整行被跳过）。
+_EXAMPLE_MARKERS = ('示例：', '示例:')
+
+
+def is_example_row(values) -> bool:
+    """判断一行是否为模板自带的示例行。
+
+    判定依据：单元格文本以「示例：」开头，或整行都落在模板示例的
+    固定特征里（演示编码 + 演示名称组合）。宁可漏判也不要误判正式数据，
+    所以这里只认「示例：」前缀这一条硬信号。
+    """
+    for value in values:
+        text = _text(value)
+        if not text:
+            continue
+        if text.startswith(_EXAMPLE_MARKERS):
+            return True
+    return False
+
+
 def _date_value(value, label, row_number):
     if value in (None, ''):
         return None
@@ -427,7 +460,9 @@ def _split_ip_serial(serial: str, remarks: str, row_label: str = '') -> tuple[st
     return '', merged, note
 
 
-def parse_asset_v2_workbook(content: bytes, *, sheet_name: str = SHEET_NAME) -> list[dict]:
+def parse_asset_v2_workbook(
+    content: bytes, *, sheet_name: str = SHEET_NAME, stats: dict | None = None,
+) -> list[dict]:
     try:
         workbook = load_workbook(BytesIO(content), data_only=True, read_only=True)
     except Exception as exc:
@@ -450,8 +485,13 @@ def parse_asset_v2_workbook(content: bytes, *, sheet_name: str = SHEET_NAME) -> 
     if '导入动作' not in index and '操作' in source_headers:
         index['导入动作'] = source_headers.index('操作')
     records = []
+    skipped_example_rows = 0
     for row_number, values in enumerate(rows, 2):
         if not any(value not in (None, '') for value in values):
+            continue
+        # 模板自带的「示例：」行不参与导入（R16-P1-02）
+        if is_example_row(values):
+            skipped_example_rows += 1
             continue
 
         def get(key, _values=values):
@@ -501,6 +541,9 @@ def parse_asset_v2_workbook(content: bytes, *, sheet_name: str = SHEET_NAME) -> 
             'parent_asset_no': normalize_identifier(_text(get('父资产永久编号'))),
             'source': {header: _text(get(header)) for header in expected},
         })
+    if skipped_example_rows and stats is not None:
+        # 供解析入口汇总到 summary（R16-P1-02）
+        stats['skipped_example_rows'] = skipped_example_rows
     return records
 
 
