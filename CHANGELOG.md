@@ -4,6 +4,48 @@
 
 ## Unreleased
 
+### 2026-12-08：修复 R15-P0-01 与 5 个 P1（提交语义、接收人、日期、详情 404、员工扫码、键盘可达）
+
+- **R15-P0-01（P0，提交语义）** `backend/templates/web_base.html`：提交防重脚本会在 `submit`
+  事件里禁用提交按钮，按 HTML 规范被禁用按钮不参与表单数据集构建，`name="action"` 因此丢失，
+  导致「保存草稿」变成正式提交并预占库存、「盘点开始」「离线复核执行」「库存占用关闭释放」
+  全部走错分支。改为在禁用前把按钮 `name/value` 固化成隐藏字段
+  （`data-pending-action-carrier`），并在每次提交前清理旧载体，避免重复参数。
+- **R15-P1-02（P1，快速出入库接收人）** `apps/common/views/legacy.py`：视图只读 `recipient_name`，
+  而页面下拉是 `recipient_id`，选系统内接收人必被“必须填写接收人”拦死。
+  改为按整数主键反查账号并写入 `recipient` 外键与中文姓名；外部接收人不关联账号；
+  入库后刷新实例，修掉成功提示里的「出入库单号：None」。
+- **R15-P1-03（P1，快捷采购日期）** `apps/workflow/services.py`：到货日期字符串直接流入
+  `build_daily_code()` 的 `%Y%m%d` 格式化，默认带今日日期时必抛
+  `Invalid format specifier`。改为进入事务前用 `_business_date()` 归一化，
+  空值回落今天、非法格式抛业务错误。
+- **R15-P1-04（P1，历史单据详情 404）** `apps/workflow/web_views.py`：无 `ApprovalTask` 的
+  终态单据对仓库运营角色放行；申请人“隐藏记录”不再连带取消运营角色的凭证查看权。
+- **R15-P1-05（P1，员工扫码死路）** `apps/common/views/legacy.py`：精确命中的扫码直达
+  只对仓库运营角色生效，普通员工留在检索结果页，不再被重定向到无权限的履历页后弹回工作台。
+- **R15-P1-06（P1，键盘可达）** `apps/common/static/warehouse/ui-actions.js`：为
+  `[data-href][tabindex]` 行补 `keydown`（Enter/Space），通知中心键盘可打开。
+- **测试**：新增 `apps/workflow/test_r15_fixes.py`（15 例，每个修复都有正反向用例）、
+  `apps/workflow/test_r15_recipient_ownership.py`（4 例，验证代借后器材落在对方名下、
+  对方能在「我的借用」看到还期、代借人自己看不到）、
+  `apps/common/test_submit_action_contract.py`（2 例，守住“先固化 action 再禁用按钮”）、
+  `tools/e2e_r15_recheck.js`（真实 Chromium 复测 9 条路径）。
+  修正 `apps/common/tests.py` 中与新行为冲突的旧断言，并补回运营角色覆盖。
+  Django 全量 **978 通过 / 22 跳过**；浏览器复测 **9/9**；模板与 HTML 结构检查各 66/66。
+- **未执行**：NUC 部署、PostgreSQL 迁移与冒烟、iPhone/DS3678/ZT610 真机复验。
+
+### 2026-12-07：全站多角色功能与 UX/UI 评测（只读，未改业务代码）
+
+- 新增评测报告 `docs/全站多角色评测报告-20261207.md`：67 路由 × 6 角色 × 2 视口 804 次页面加载、
+  348 个控件逐一点击、347 条内部链接、31 个 API × 6 角色、26 页 × 3 视口定量 UX 审计、
+  9 组 A/B 对照实验，覆盖架构/项目/产品/开发/售后/仓管/新员工/客户八视角。
+- 登记 1 个 P0、5 个 P1、10 个 P2 到 `ISSUES.md`（`R15-*`），未修复、未部署。
+- 复现并定位 `R15-P0-01`：`web_base.html` 提交防重脚本禁用 submitter，导致
+  `button[name=action]` 不再随表单提交；实测「保存草稿」会真的创建待审批申请并预占库存，
+  「盘点开始」「离线复核执行」「库存占用关闭释放」全部报“不支持/不允许”。
+- 自动化结果：Django 全量 957 通过 / 22 跳过；`check_templates.py` 与 `check_html_structure.py` 各 66/66。
+- 现场验收与部署未执行；NUC、PostgreSQL、iPhone、DS3678、ZT610 均未复核。
+
 ### 2026-12-04 ~ 12-07：全站 UI/UX 统一 + CSS 模块化 + 部署
 
 **用户验收驱动的 8 项问题 + 3 轮追加反馈，共 20+ 提交，已部署到 192.168.23.41。**

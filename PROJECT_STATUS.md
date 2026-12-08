@@ -2,21 +2,91 @@
 # 机器可读状态块（2026-11-23 加入）
 # 目的：接手者 3 秒内知道「当前停在哪」，不必读完正文。
 # 更新规则：每次部署或状态变更后同步此块；正文可以落后，此块不能落后。
-git_base: a473e31
-working_tree: clean（除 MaterialIMS exe 与 release-manifest.json 外无未跟踪文件）
-release_deployed: 20261207_152400-20261207-152304-a473e31（192.168.23.41）
-release_working_tree_dirty: false
-tests: 943 passed / 22 skipped
-migrations_applied: [inventory.0033_asset_source]
+git_base: 39d9f37
+working_tree: R15 P0-01 + 5 个 P1 已修（8 个代码/模板/测试文件 + 2 个新测试文件 + e2e 脚本 + 评测报告）；MaterialIMS exe 与 release-manifest.json 仍为既有未跟踪文件
+release_deployed: 未复核（本轮未连接 NUC 192.168.123.101；历史值 20261207_152400-20261207-152304-a473e31 仅代表当时）
+release_working_tree_dirty: 未复核
+tests: 978 passed / 22 skipped（本地 SQLite，2026-12-08）；浏览器复测 tools/e2e_r15_recheck.js 9/9
+migrations_applied: [本地已全部应用；本轮无新增迁移；NUC 未复核]
 blocking: []
-open_issues: [数据治理-261件盲区资产, 真实母版待导入]
+open_issues: [R15-P2-07~16, 数据治理-261件盲区资产]
 issue_index: ISSUES.md
-updated: 2026-12-07T17:40+08:00
+updated: 2026-12-08T10:05+08:00
 ---
 
 # Project Status
 
-更新时间：2026-12-03
+更新时间：2026-12-08
+
+### 2026-12-08 第十五轮修复：P0-01 + 5 个 P1 已修并复测
+
+- **三态基线**：Git 已提交基线 `39d9f37a8efc9dc66ac7632030eb3da337298404`；
+  本地工作区含本轮 8 个修改文件 + 4 个新增文件（2 个测试、1 个 e2e 脚本、1 份评测报告）；
+  NUC `192.168.123.101` **未连接，release 未复核**。
+- **代码实现（6 项）**：
+  1. `R15-P0-01` `web_base.html`：提交防重脚本在 `submitter.disabled = true` **之前**，
+     把按钮的 `name/value` 固化成隐藏字段（`data-pending-action-carrier`），
+     并在每次提交前清理旧载体、跳过已存在同值隐藏字段，避免重复参数。
+  2. `R15-P1-02` `legacy.py`：快速出入库按 `recipient_id`（User 为自增整数主键，
+     不能用 UUID 解析器）反查账号，写入 `recipient` 外键与中文姓名；
+     勾选“接收人不在系统内”时不关联账号；入库后 `refresh_from_db` 修正“单号 None”。
+  3. `R15-P1-03` `services.py`：`receive_purchase_order()` 与 `quick_purchase_receive()`
+     在进入事务前用 `_business_date()` 归一化到货日期，空值回落今天、非法格式抛业务错误。
+  4. `R15-P1-04` `web_views.py`：无 `ApprovalTask` 的终态单据（done/rejected/canceled/closed）
+     对仓库运营角色可见；申请人“隐藏记录”不再让运营角色失去凭证查看权。
+  5. `R15-P1-05` `legacy.py`：`asset_lookup` 精确命中的扫码直达只在运营角色下生效，
+     员工留在检索结果页（不再被弹回工作台）。
+  6. `R15-P1-06` `ui-actions.js`：为 `[data-href][tabindex]` 行补 `keydown`（Enter/Space）。
+- **自动化通过**：Django 全量 **978 通过 / 22 跳过**（68s）；新增
+  `apps/workflow/test_r15_fixes.py`（15 例，正反向均有）、
+  `apps/workflow/test_r15_recipient_ownership.py`（4 例，验证代借后器材落在对方名下、
+  对方在「我的借用」能看到还期、代借人自己看不到、流水快照记录接收人）与
+  `apps/common/test_submit_action_contract.py`（2 例，防回退）；
+  `manage.py check`、`check_templates.py` 66/66、`check_html_structure.py` 66/66、
+  `node --check ui-actions.js` 全部通过。
+  同时修正 `apps/common/tests.py` 中一条与新行为冲突的旧断言（员工扫码不再重定向），
+  并为运营角色补回同等覆盖。
+- **浏览器复测通过**：新增 `tools/e2e_r15_recheck.js`，用真实 Chromium 重跑评测中失败的路径，
+  **9/9 通过**——保存草稿只存草稿、盘点开始真的开始、离线复核执行进入业务分支、
+  库存占用关闭释放成功、快速出入库内部接收人成功且单号非空、快捷采购带日期入库成功、
+  15 条历史单据详情全部 200、员工扫码留在结果页、通知行 Enter 可打开。
+- **现场验收和部署**：**未执行**。未连接 NUC、未做 PostgreSQL 快照与迁移、
+  未部署，也未复跑 iPhone/DS3678/ZT610 真机项。
+- **问题状态**：R15-P0-01 与 R15-P1-02~06 = **已修**（代码实现 + 自动化通过 + 浏览器复测通过），
+  **未部署、未经 PostgreSQL 验证**，按 ISSUES 规则不得标“已验证/已部署/已关闭”。
+
+### 2026-12-07 第十五轮 全站多角色功能与 UX/UI 评测
+
+- **三态基线**：Git 已提交基线 `39d9f37a8efc9dc66ac7632030eb3da337298404`；本地未提交工作区仅
+  `MaterialIMS-1.0.0-Portable.exe`、`release-manifest.json` 两个未跟踪文件（非本轮产生），
+  本轮新增 `docs/全站多角色评测报告-20261207.md`、`ISSUES.md` 与本文记录；
+  NUC `192.168.123.101` **未连接，release 未复核**。
+- **评测方式**：复制 `runtime-data/db.sqlite3` 为 `db.review-test.sqlite3`（写操作只落副本），
+  用真实 Chromium 对 67 条路由 × 6 角色 × 2 视口共 804 次加载取证，逐一点击 348 个控件，
+  逐条 GET 347 条内部链接，审计 31 个 API × 6 角色，26 页 × 3 视口定量 UX 审计，
+  并用 9 组“删除某段脚本后重跑同一操作”的 A/B 实验隔离根因。
+- **自动化**：Django 全量 **957 通过 / 22 跳过**（66.3s）；`check_templates.py` 66/66；
+  `check_html_structure.py` 66/66；`manage.py check` 无问题。
+- **P0（已复现，发布阻断）** `R15-P0-01`：`backend/templates/web_base.html:384-401` 在 `submit` 事件里
+  禁用 submitter，按 HTML 规范被禁用按钮不参与表单数据构建，导致 `button[name=action]` 丢失。
+  实测：保存草稿→真的创建 pending 申请并预占库存；盘点“开始”→报“不允许执行”；离线“复核执行”→
+  “不支持的离线操作”；库存占用“关闭释放”→“不支持的操作”。三条 A/B 对照删除该脚本后全部恢复正常分支。
+- **P1（已复现）**：`R15-P1-02` 快速出入库内部接收人必失败（`recipient_id` vs `recipient_name`，
+  且成功提示单号为 None）；`R15-P1-03` 快捷采购带到货日期必崩（字符串进 `%Y%m%d`）；
+  `R15-P1-04` 无 ApprovalTask 的历史申请详情 404（82 条链接中 28 条）；
+  `R15-P1-05` 员工扫码/精确检索被重定向到无权限履历页后弹回工作台；
+  `R15-P1-06` 通知行键盘 Enter/Space 不可达。
+- **P2**：404 无业务外壳且 DEBUG=1 泄露路由表、全站常驻资料补全提示、手机号静默丢弃、
+  审批无批量入口、只读 API 不支持过滤、htmx 基本空载（仅 1 处 hx-headers）并触发每页 1 条 CSP 违规、
+  3344 处对比度不达标 / 2398 处字号 <11px、单页 385–921KB、盘点新建权限口径矛盾。
+- **通过项（值得保留）**：6 角色 × 67 路由无越权页面；31 个 API 匿名全 401、员工 PATCH 资产 403；
+  CSP/安全头齐备；5 类 CSV 导出正常且成本列按权限显示；V3 导入预检错误文案清晰；
+  工作台“待我处理 196”与审批页总数、库内 132+64 三方一致；移动端表格卡片化与底栏避让实测有效。
+- **代码实现 / 自动化通过 / 现场验收 / 部署**：本轮**未修改任何业务代码**（只读评测）；
+  自动化与浏览器取证通过；现场验收与部署**未执行**，真机（iPhone/DS3678/ZT610）、
+  PostgreSQL 并发与 NUC 健康检查均**未验证**。
+- **问题状态**：R15 全部条目 = **已复现**，未修（等待用户授权后再改；UI 类改动需按
+  `UI_CHANGE_PROTOCOL.md` 先出方案）。
 
 ### 2026-12-03 第十四轮 全站视口自适应 + 数据口径修复
 
