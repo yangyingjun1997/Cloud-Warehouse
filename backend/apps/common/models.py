@@ -101,6 +101,11 @@ class OperationAuditLog(ImmutableAuditMixin, UUIDModel, TimeStampedModel):
     summary = models.CharField(max_length=255, blank=True, default='')
     before_data = models.JSONField(default=dict, blank=True)
     after_data = models.JSONField(default=dict, blank=True)
+    # R17-P3-11：审计留痕补来源信息。
+    # 出了纠纷要能回答「是谁从哪台机器上做的」。
+    # IP 原样存（内网部署，无隐私顾虑）；UA 截断防超长。
+    ip_address = models.CharField(max_length=64, blank=True, default='')
+    user_agent = models.CharField(max_length=255, blank=True, default='')
 
     class Meta:
         ordering = ['-created_at']

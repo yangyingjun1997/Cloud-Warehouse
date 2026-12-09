@@ -77,6 +77,9 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'apps.common.middleware.SecurityHeadersMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    # R17-P3-11：把当前请求存到 thread-local，供 record_operation 附带 IP/UA。
+    # 放在 SessionMiddleware 之后、业务中间件之前，保证整个请求生命周期可用。
+    'apps.common.audit_context.AuditContextMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',

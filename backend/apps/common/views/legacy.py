@@ -712,8 +712,28 @@ def account_profile(request):
 
 
 def _user_role_label(user, is_operator: bool, is_system_admin: bool) -> str:
-    if is_system_admin:
+    """按实际角色组给出中文标签（R17-P3-05）。
+
+    此前只读/报表/审批三类角色都统一显示「仓库人员」，
+    与「只读访客」的实际权限定位不符，用户会误判自己能做什么。
+
+    优先级：超管 > 管理员 > 细粒度角色 > 粗粒度运营 > 后台 > 普通员工。
+    """
+    if is_system_admin or user.is_superuser:
         return '系统管理员'
+    held = set(user.groups.values_list('name', flat=True))
+
+    # 细粒度角色组（2026-11-23 引入的 4 个角色聚合）
+    ROLE_LABELS = {
+        'warehouse_role_viewer': '只读访客',
+        'warehouse_role_editor': '录入人员',
+        'warehouse_role_operator': '执行人员',
+        'warehouse_role_approver': '审批人员',
+    }
+    for group, label in ROLE_LABELS.items():
+        if group in held:
+            return label
+
     if is_operator:
         return '仓库人员'
     if user.is_staff:

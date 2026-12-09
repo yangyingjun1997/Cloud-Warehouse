@@ -45,6 +45,12 @@ def record_operation(actor, action: str, target, *, summary: str = '', before=No
             display_name = (real_actor.get_full_name() or '').strip()[:150]
         except AttributeError:
             display_name = ''
+    # R17-P3-11：自动附带请求来源（IP / UA）。
+    # 通过中间件写入的 thread-local 读取，无需改 100+ 个调用点。
+    # 无请求上下文时（管理命令、测试）留空，不报错。
+    from .audit_context import get_client_ip, get_user_agent
+    client_ip = get_client_ip()
+    user_agent = get_user_agent()
     return OperationAuditLog.objects.create(
         actor=real_actor,
         actor_username=username,
@@ -55,4 +61,6 @@ def record_operation(actor, action: str, target, *, summary: str = '', before=No
         summary=summary,
         before_data=_json_value(before or {}),
         after_data=_json_value(after or {}),
+        ip_address=client_ip,
+        user_agent=user_agent,
     )
