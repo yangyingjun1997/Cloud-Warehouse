@@ -1217,79 +1217,132 @@
   .notice-close { width: 44px; height: 44px; right: 0; }
 }
 
-/* ══ 表格列宽优化（2026-12-09，用户实测反馈）══════════════════════════
+/* ══ 表格列宽优化（2026-12-09 修订：改 table-layout: fixed）══════════════
 
-   问题来源：用户反馈两个表格列间距不合理
-     1. 库存占用：数量列与「申请人 / 项目」列几乎贴在一起
-     2. 出入库记录：接收人列过宽，而人名本来就很短
+   用户反馈（第二轮）：
+     "库存占用/出入库记录两个表，数量列还是和申请人贴在一起，
+      改动后效果不如之前。盘点任务 tab 的任务列表就很规范。"
 
-   根因：这两个表格没有任何列宽约束，全靠浏览器 table-layout:auto
-   自动分配。内容短的列（数量、接收人）被压到最窄，
-   内容长的列（物品、申请人）吃掉多余空间。
+   实测对比（1920 视口，table-layout:auto 下）：
+     出入库记录：接收人列 168px，但文字只有 18px —— 空白 150px
+                 项目/工单列 149px，文字只有 5px   —— 空白 144px
+     auto 布局下浏览器按"内容+列头长度"分配，短内容列被拉宽，长内容列被压缩，
+     这就是"接收人列过宽、数量列与相邻列贴死"的根因。
+     之前只调 padding，治不了列宽分配本身。
 
-   策略：不用 table-layout:fixed（会让长文本列无法自适应、破坏现有布局），
-   改为给每列设定合理的 width/min-width/max-width，
-   让浏览器在「有约束的自动分配」下工作。
+   修法：改为 table-layout: fixed + 明确百分比列宽。
+     fixed 布局下浏览器严格按声明的列宽分配，不再受内容长度影响。
+     长文本列显式允许换行（overflow-wrap: anywhere），不会撑破。
+     这与"盘点任务表规范"的观感一致：列宽稳定、不随数据跳动。
+
+   注意：20-pages.css 里 .transaction-table { table-layout: auto }
+        是 2026-12-04 为"紧凑展示"加的，必须在此处用同等优先级覆盖。
+        （99-late-fixes.css 在 20-pages.css 之后加载，同优先级即可胜出）
    ═══════════════════════════════════════════════════════════════════ */
 
-/* ── 库存占用（reservation_dashboard）：7 列 ── */
+/* ── 库存占用（reservation_dashboard）：7 列，合计 100% ── */
+.reservation-table {
+  table-layout: fixed;
+  width: 100%;
+}
+.reservation-table th,
+.reservation-table td {
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
 .reservation-table th:nth-child(1),
-.reservation-table td:nth-child(1) { width: 16%; }
+.reservation-table td:nth-child(1) { width: 15%; }   /* 申请单 */
 .reservation-table th:nth-child(2),
-.reservation-table td:nth-child(2) { width: 22%; min-width: 160px; }
-/* 数量：纯数字列，给足左右内边距，避免和相邻列视觉粘连。
-   注意：00-base.css 的 1100px 断点有 .data-table th/td { padding: 10px 6px }，
-   选择器优先级更高，必须用 !important 才能压过。 */
-/* 注意：.page-list .data-table tbody td 有 padding: var(--table-cell-padding) !important，
-   优先级 (0,3,2) 高于 .reservation-table td:nth-child(3) 的 (0,3,1)。
-   因此这里必须用同等或更高的优先级（加 .page-list 前缀）才能生效。 */
-.page-list .reservation-table th:nth-child(3),
-.page-list .reservation-table td:nth-child(3) {
-  width: 72px;
-  min-width: 72px;
+.reservation-table td:nth-child(2) { width: 22%; }   /* 物品 */
+/* 数量：纯数字列，固定窄列 + 右对齐 + 自己两侧留白，与相邻列彻底分开 */
+.reservation-table th:nth-child(3),
+.reservation-table td:nth-child(3) {
+  width: 7%;
   padding-left: 16px !important;
   padding-right: 16px !important;
   text-align: right;
   white-space: nowrap;
 }
-.page-list .reservation-table th:nth-child(4),
-.page-list .reservation-table td:nth-child(4) {
-  width: 18%;
-  min-width: 130px;
-  padding-left: 20px !important;
-}
+.reservation-table th:nth-child(4),
+.reservation-table td:nth-child(4) { width: 20%; }   /* 申请人 / 项目 */
 .reservation-table th:nth-child(5),
-.reservation-table td:nth-child(5) { width: 16%; min-width: 120px; }
+.reservation-table td:nth-child(5) { width: 16%; }   /* 仓库 / 库位 */
 .reservation-table th:nth-child(6),
-.reservation-table td:nth-child(6) { width: 16%; min-width: 110px; }
+.reservation-table td:nth-child(6) { width: 13%; }   /* 阶段与有效期 */
 .reservation-table th:nth-child(7),
-.reservation-table td:nth-child(7) { width: 120px; white-space: nowrap; }
-
-/* ── 出入库记录（transaction_list）：9 列 ── */
-.transaction-table th:nth-child(1),
-.transaction-table td:nth-child(1) { width: 13%; min-width: 130px; }
-.transaction-table th:nth-child(2),
-.transaction-table td:nth-child(2) { width: 12%; min-width: 120px; }
-.transaction-table th:nth-child(3),
-.transaction-table td:nth-child(3) { width: 88px; min-width: 88px; white-space: nowrap; }
-.transaction-table th:nth-child(4),
-.transaction-table td:nth-child(4) { width: 68px; min-width: 68px; white-space: nowrap; }
-.transaction-table th:nth-child(5),
-.transaction-table td:nth-child(5) { width: 24%; min-width: 170px; overflow-wrap: anywhere; }
-.transaction-table th:nth-child(6),
-.transaction-table td:nth-child(6) { width: 11%; min-width: 100px; }
-/* 接收人：人名 + 公司，通常不长。限制最大宽度，避免挤占物品列 */
-.transaction-table th:nth-child(7),
-.transaction-table td:nth-child(7) {
-  width: 11%; min-width: 90px; max-width: 140px; overflow-wrap: anywhere;
+.reservation-table td:nth-child(7) {                   /* 操作 */
+  width: 7%;
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
+
+/* ── 出入库记录（transaction_list）：9 列 ──
+   短内容列用固定 px（百分比在 1555px 宽表上会给接收人列 171px，
+   而人名实际只有 18-60px，仍然浪费）；长内容列吃剩余空间。 */
+.transaction-table {
+  table-layout: fixed !important;
+  width: 100%;
+}
+.transaction-table th,
+.transaction-table td {
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.transaction-table th:nth-child(1),
+.transaction-table td:nth-child(1) { width: 150px; }  /* 出入库单号 */
+.transaction-table th:nth-child(2),
+.transaction-table td:nth-child(2) { width: 140px; }  /* 申请单 */
+.transaction-table th:nth-child(3),
+.transaction-table td:nth-child(3) {                   /* 日期 */
+  width: 96px;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.transaction-table th:nth-child(4),
+.transaction-table td:nth-child(4) {                   /* 类型 */
+  width: 76px;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.transaction-table th:nth-child(5),
+.transaction-table td:nth-child(5) {                   /* 物品（长内容列，吃剩余） */
+  width: auto;
+}
+.transaction-table th:nth-child(6),
+.transaction-table td:nth-child(6) { width: 120px; }  /* 仓库 */
+/* 接收人：人名 + 公司，固定 110px（够 4-5 个中文字） */
+.transaction-table th:nth-child(7),
+.transaction-table td:nth-child(7) { width: 110px; }
 .transaction-table th:nth-child(8),
-.transaction-table td:nth-child(8) { width: 10%; min-width: 90px; }
+.transaction-table td:nth-child(8) { width: 100px; }  /* 项目/工单 */
 .transaction-table th:nth-child(9),
-.transaction-table td:nth-child(9) { width: 80px; min-width: 80px; white-space: nowrap; }
+.transaction-table td:nth-child(9) {                  /* 执行人 */
+  width: 90px;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+/* 库存占用同样把短列改成固定 px */
+.reservation-table th:nth-child(1),
+.reservation-table td:nth-child(1) { width: 210px; }  /* 申请单 */
+.reservation-table th:nth-child(4),
+.reservation-table td:nth-child(4) { width: 250px; }  /* 申请人 / 项目 */
+.reservation-table th:nth-child(5),
+.reservation-table td:nth-child(5) { width: 200px; }  /* 仓库 / 库位 */
+.reservation-table th:nth-child(6),
+.reservation-table td:nth-child(6) { width: 170px; }  /* 阶段与有效期 */
 
 /* 移动端（表格转为卡片布局）不应用列宽约束 */
 @media (max-width: 760px) {
+  .reservation-table,
+  .transaction-table {
+    table-layout: auto !important;
+  }
   .reservation-table th,
   .reservation-table td,
   .transaction-table th,
@@ -1300,5 +1353,6 @@
     padding-left: 0 !important;
     padding-right: 0 !important;
     text-align: left;
+    white-space: normal;
   }
 }

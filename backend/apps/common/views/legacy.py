@@ -6685,7 +6685,39 @@ def request_create(request, request_id=None):
             messages.error(request, str(exc))
 
     assets, stock_items, units = [], [], []
-    if query:
+    # 2026-12-09：「我的借用 → 发起归还」进入待选模式。
+    #
+    # 用户反馈：右上角「发起归还」原先把全部借用物品直接塞进「已选物品」，
+    # 用户并不想全还 —— 应该像搜索一样，先列在左侧「选择物品」待选区，
+    # 让用户自己挑。
+    #
+    # 实现：URL 带 prefill=my_loans 时，跳过关键词搜索，
+    # 直接把「我名下未归还的资产 + 耗材」作为候选列表放进待选区。
+    _prefill_loans = request.GET.get('prefill') == 'my_loans'
+    if _prefill_loans and not query:
+        # 我名下的未归还单件资产（借用中）
+        assets = list(
+            Asset.objects.select_related(
+                'item_type', 'warehouse', 'location', 'current_holder',
+            ).filter(
+                current_holder=request.user,
+                status=Asset.Status.BORROWED,
+            ).order_by('asset_code')[:100]
+        )
+        # 我名下未归还的耗材（StockItemLoan 未结清）
+        _loan_stock_ids = list(
+            StockItemLoan.objects.filter(
+                borrower=request.user,
+                status=StockItemLoan.Status.ACTIVE,
+                outstanding_quantity__gt=0,
+            ).values_list('stock_item_id', flat=True)
+        )
+        stock_items = list(
+            StockItem.objects.select_related(
+                'item_type', 'warehouse', 'location',
+            ).filter(pk__in=_loan_stock_ids).order_by('name')[:100]
+        )
+    elif query:
         _asset_qs = Asset.objects.select_related(
             'item_type', 'warehouse', 'location', 'current_holder'
         ).filter(asset_search_query(query)).distinct()
@@ -6767,6 +6799,10 @@ def request_create(request, request_id=None):
         'stock_items': stock_items,
         'units': units,
         'query': query,
+        # 2026-12-09：prefill=my_loans 模式。
+        # 模板据此在无关键词时也渲染候选列表（我的借用物品），
+        # 并显示「从我的借用中选择要归还的物品」提示。
+        'prefill_loans': _prefill_loans,
         'availability': availability,
         'selected_assets': selected_assets,
         'selected_stock_items': selected_stock_items,
@@ -7034,18 +7070,15 @@ def my_loans(request):
     _params.pop('page_size', None)
     filter_suffix = ('&' + _params.urlencode()) if _params else ''
 
-    # 2026-12-09：「发起归还」带上全部未归还物品（资产 + 耗材），
-    # 让新建申请页直接进待选区，跳过筛选/扫码环节。
-    from urllib.parse import urlencode as _urlencode
-
-    _return_asset_ids = [str(a.id) for a in assets]
-    _return_stock_ids = [str(loan.stock_item_id) for loan in stock_loans]
-    _return_query = [('request_type', 'return')]
-    for _aid in _return_asset_ids:
-        _return_query.append(('asset_ids', _aid))
-    for _sid in _return_stock_ids:
-        _return_query.append(('stock_item_ids', _sid))
-    return_all_url = f'{reverse("request_create")}?{_urlencode(_return_query)}'
+    # 2026-12-09：「发起归还」按钮的两种语义（按用户反馈修正）
+    #
+    #   右上角「发起归还」→ 进入待选模式（prefill=my_loans），
+    #     我的借用物品列在左侧「选择物品」待选区，用户自己挑要还哪件。
+    #     【不要】预填 asset_ids —— 那是"全部已选"，用户并不想全还。
+    #
+    #   行内「快捷归还」→ 只带这一件（asset_ids / stock_item_ids 单个值），
+    #     直接进「已选物品」，减少操作步骤。
+    return_all_url = f'{reverse("request_create")}?request_type=return&prefill=my_loans'
 
     return render(request, 'my_loans.html', {
         'merged_rows': merged_rows,
