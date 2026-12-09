@@ -29,7 +29,7 @@
   </div>
   <div class="request-workspace">
     <section class="panel request-candidates">
-      <div class="panel-head"><h2>选择物品</h2><span>{% if prefill_loans %}以下是你当前借用中、尚未归还的物品，点击选择要归还的项{% else %}最多显示 24 条匹配结果{% endif %}</span></div>
+      <div class="panel-head"><h2>选择物品</h2><span>{% if prefill_loans %}以下是你当前借用中、尚未归还的物品，点击选择要归还的项{% else %}每类最多显示 24 条匹配结果{% endif %}</span></div>
       <form id="candidate-search-form" class="request-search unified-item-search" method="get" role="search" data-scan-url="{% url 'request_candidate_scan' %}">
         <input id="item-query" name="q" value="{{ query }}" autocomplete="off" placeholder="输入名称、编码、SN，或使用扫码枪" aria-label="搜索或扫描物品">
         <select name="availability" aria-label="库存状态"><option value="">全部状态</option><option value="available" {% if availability == 'available' %}selected{% endif %}>仅显示可办理</option></select>
@@ -47,7 +47,7 @@
         {% if query or prefill_loans %}
           {% for asset in assets %}
             <button class="candidate-row candidate-add" type="button" data-kind="asset" data-id="{{ asset.id }}" data-name="{{ asset.name }}" data-code="{{ asset.asset_code|default:'待赋码' }}" data-meta="{{ asset.item_type.name }}{% if asset.manufacturer or asset.model %} · {{ asset.manufacturer }} {{ asset.model }}{% endif %}{% if asset.serial_number %} · SN {{ asset.serial_number }}{% endif %}" data-status-label="{{ asset.request_status_label }}" data-allowed-types="{{ asset.allowed_request_types }}">
-              <span class="candidate-main"><strong>{{ asset.name }}</strong><small>{{ asset.item_type.name }}{% if asset.manufacturer or asset.model %} · {{ asset.manufacturer }} {{ asset.model }}{% endif %}</small><small class="candidate-identifiers">{% if asset.asset_code %}资产编码 {{ asset.asset_code }}{% else %}暂未赋码{% endif %}{% if asset.serial_number %} · 生产厂家 SN {{ asset.serial_number }}{% endif %}</small>{% if user_is_operator %}<small>{{ asset.warehouse.name|default:'未分配仓库' }} / {{ asset.location.code|default:'未分配库位' }} · {{ asset.get_status_display }}{% if asset.current_holder %} · 持有人 {{ asset.current_holder|person_label }}{% elif asset.external_holder_name %} · 持有人 {{ asset.external_holder_name }}{% endif %}</small>{% endif %}</span>
+              <span class="candidate-main"><strong>{{ asset.name }}</strong><small>{{ asset.item_type.name }}{% if asset.manufacturer or asset.model %} · {{ asset.manufacturer }} {{ asset.model }}{% endif %}</small><small class="candidate-identifiers">{% if asset.asset_code %}资产编码 {{ asset.asset_code }}{% else %}暂未赋码{% endif %}{% if asset.serial_number %} · 生产厂家 SN {{ asset.serial_number }}{% endif %}</small>{% if user_is_operator %}<small class="candidate-location">{{ asset.warehouse.name|default:'未分配仓库' }} / {{ asset.location.code|default:'未分配库位' }} · {{ asset.get_status_display }}{% if asset.current_holder %} · 持有人 {{ asset.current_holder|person_label }}{% elif asset.external_holder_name %} · 持有人 {{ asset.external_holder_name }}{% endif %}</small>{% endif %}</span>
               <span class="availability {% if not asset.allowed_request_types %}unavailable{% endif %}">{% if asset.is_reserved %}已预约{% elif asset.status == 'in_stock' %}可申请{% elif asset.current_holder_id == request.user.id %}可归还{% else %}当前不可办理{% endif %}</span>
             </button>
           {% endfor %}

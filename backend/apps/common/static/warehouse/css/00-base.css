@@ -887,6 +887,16 @@
        现在：主列允许收缩并裁切溢出，标题/小字都按任意字符断行。 */
     .candidate-row small { margin-top: 3px; color: var(--muted); font-size: 11px; line-height: 1.35; overflow-wrap: anywhere; word-break: break-word; }
     .candidate-row .candidate-identifiers { color: #4d656b; }
+/* 2026-12-09：运营角色额外显示的「仓库/库位 · 状态 · 持有人」一行。
+   用户实测：文字太长（如「备件仓 / S-01 · 已借出」）撑出候选小卡片。
+   这里限制为单行省略，鼠标悬停可看完整内容（title 由后端 data-meta 提供）。 */
+.candidate-row .candidate-location {
+  color: #4d656b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
     .candidate-row .availability { padding: 5px 7px; font-size: 11px; }
     .selected-item, .selection-empty { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 50px; margin-bottom: 14px; padding: 9px 11px; background: #f3f9f8; border: 1px solid #b9dcd7; border-radius: 5px; }
     .selected-item strong, .selected-item small { display: block; }
