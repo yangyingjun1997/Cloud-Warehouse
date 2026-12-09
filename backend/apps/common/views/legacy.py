@@ -6992,6 +6992,14 @@ def my_loans(request):
             'extension': getattr(asset, 'loan_extension', None),
             'request_no': asset.loan_request.request_no if asset.loan_request else '',
             'detail_url': f'/workflow/{asset.loan_request.id}/' if asset.loan_request else '',
+            # 2026-12-09 恢复：合并表格时丢失的两项能力
+            #   item_url         点物品名进资产履历（只读，员工可看）
+            #   quick_return_url 带 asset_ids 的快捷归还，跳过筛选/扫码
+            'item_url': f'/warehouse/assets/{asset.id}/lifecycle/',
+            'quick_return_url': (
+                f'{reverse("request_create")}?request_type=return'
+                f'&asset_ids={asset.id}'
+            ),
             'raw': asset,
         })
     for loan in stock_loans:
@@ -7006,6 +7014,12 @@ def my_loans(request):
             'extension': getattr(loan, 'loan_extension', None),
             'request_no': loan.source_line.request.request_no if loan.source_line else '',
             'detail_url': f'/workflow/{loan.source_line.request_id}/' if loan.source_line else '',
+            # 耗材没有独立详情页，物品名不进链接；快捷归还带 stock_item_ids
+            'item_url': '',
+            'quick_return_url': (
+                f'{reverse("request_create")}?request_type=return'
+                f'&stock_item_ids={loan.stock_item_id}'
+            ),
             'raw': loan,
         })
     # 排序：应还日期早的在前（快逾期的先看到）
@@ -7020,11 +7034,25 @@ def my_loans(request):
     _params.pop('page_size', None)
     filter_suffix = ('&' + _params.urlencode()) if _params else ''
 
+    # 2026-12-09：「发起归还」带上全部未归还物品（资产 + 耗材），
+    # 让新建申请页直接进待选区，跳过筛选/扫码环节。
+    from urllib.parse import urlencode as _urlencode
+
+    _return_asset_ids = [str(a.id) for a in assets]
+    _return_stock_ids = [str(loan.stock_item_id) for loan in stock_loans]
+    _return_query = [('request_type', 'return')]
+    for _aid in _return_asset_ids:
+        _return_query.append(('asset_ids', _aid))
+    for _sid in _return_stock_ids:
+        _return_query.append(('stock_item_ids', _sid))
+    return_all_url = f'{reverse("request_create")}?{_urlencode(_return_query)}'
+
     return render(request, 'my_loans.html', {
         'merged_rows': merged_rows,
         'page_obj': page_obj,
         'page_size': page_size,
         'filter_suffix': filter_suffix,
+        'return_all_url': return_all_url,
         'asset_loans': assets,
         'stock_loans': stock_loans,
         'today': today,

@@ -1163,8 +1163,15 @@
     justify-content: center;
   }
 
-  /* 首页状态行 / 磁贴里的链接：保证至少 24px 高 */
-  .metric-link,
+  /* 首页状态行 / 磁贴里的链接：保证至少 24px 高。
+     ⚠️ 2026-12-09 修复回归：此前这里直接写了 .metric-link，
+     而 .metric-link 也用在整个 KPI 大卡片上
+     （<a class="metric metric-link task-metric">）。
+     给整张卡片设 display:inline-flex 会让卡片变成横排，
+     而内部 .metric-value / .metric-note 还带着 margin-top，
+     三段文字被推成阶梯状错位（用户实测反馈）。
+     现在改用 :not(.metric) 排除卡片本体，只作用于卡片内部的链接。 */
+  .metric-link:not(.metric),
   .status-row a,
   .biz-card a {
     min-height: 24px;
@@ -1208,4 +1215,90 @@
 }
 @media (max-width: 760px) {
   .notice-close { width: 44px; height: 44px; right: 0; }
+}
+
+/* ══ 表格列宽优化（2026-12-09，用户实测反馈）══════════════════════════
+
+   问题来源：用户反馈两个表格列间距不合理
+     1. 库存占用：数量列与「申请人 / 项目」列几乎贴在一起
+     2. 出入库记录：接收人列过宽，而人名本来就很短
+
+   根因：这两个表格没有任何列宽约束，全靠浏览器 table-layout:auto
+   自动分配。内容短的列（数量、接收人）被压到最窄，
+   内容长的列（物品、申请人）吃掉多余空间。
+
+   策略：不用 table-layout:fixed（会让长文本列无法自适应、破坏现有布局），
+   改为给每列设定合理的 width/min-width/max-width，
+   让浏览器在「有约束的自动分配」下工作。
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 库存占用（reservation_dashboard）：7 列 ── */
+.reservation-table th:nth-child(1),
+.reservation-table td:nth-child(1) { width: 16%; }
+.reservation-table th:nth-child(2),
+.reservation-table td:nth-child(2) { width: 22%; min-width: 160px; }
+/* 数量：纯数字列，给足左右内边距，避免和相邻列视觉粘连。
+   注意：00-base.css 的 1100px 断点有 .data-table th/td { padding: 10px 6px }，
+   选择器优先级更高，必须用 !important 才能压过。 */
+/* 注意：.page-list .data-table tbody td 有 padding: var(--table-cell-padding) !important，
+   优先级 (0,3,2) 高于 .reservation-table td:nth-child(3) 的 (0,3,1)。
+   因此这里必须用同等或更高的优先级（加 .page-list 前缀）才能生效。 */
+.page-list .reservation-table th:nth-child(3),
+.page-list .reservation-table td:nth-child(3) {
+  width: 72px;
+  min-width: 72px;
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+  text-align: right;
+  white-space: nowrap;
+}
+.page-list .reservation-table th:nth-child(4),
+.page-list .reservation-table td:nth-child(4) {
+  width: 18%;
+  min-width: 130px;
+  padding-left: 20px !important;
+}
+.reservation-table th:nth-child(5),
+.reservation-table td:nth-child(5) { width: 16%; min-width: 120px; }
+.reservation-table th:nth-child(6),
+.reservation-table td:nth-child(6) { width: 16%; min-width: 110px; }
+.reservation-table th:nth-child(7),
+.reservation-table td:nth-child(7) { width: 120px; white-space: nowrap; }
+
+/* ── 出入库记录（transaction_list）：9 列 ── */
+.transaction-table th:nth-child(1),
+.transaction-table td:nth-child(1) { width: 13%; min-width: 130px; }
+.transaction-table th:nth-child(2),
+.transaction-table td:nth-child(2) { width: 12%; min-width: 120px; }
+.transaction-table th:nth-child(3),
+.transaction-table td:nth-child(3) { width: 88px; min-width: 88px; white-space: nowrap; }
+.transaction-table th:nth-child(4),
+.transaction-table td:nth-child(4) { width: 68px; min-width: 68px; white-space: nowrap; }
+.transaction-table th:nth-child(5),
+.transaction-table td:nth-child(5) { width: 24%; min-width: 170px; overflow-wrap: anywhere; }
+.transaction-table th:nth-child(6),
+.transaction-table td:nth-child(6) { width: 11%; min-width: 100px; }
+/* 接收人：人名 + 公司，通常不长。限制最大宽度，避免挤占物品列 */
+.transaction-table th:nth-child(7),
+.transaction-table td:nth-child(7) {
+  width: 11%; min-width: 90px; max-width: 140px; overflow-wrap: anywhere;
+}
+.transaction-table th:nth-child(8),
+.transaction-table td:nth-child(8) { width: 10%; min-width: 90px; }
+.transaction-table th:nth-child(9),
+.transaction-table td:nth-child(9) { width: 80px; min-width: 80px; white-space: nowrap; }
+
+/* 移动端（表格转为卡片布局）不应用列宽约束 */
+@media (max-width: 760px) {
+  .reservation-table th,
+  .reservation-table td,
+  .transaction-table th,
+  .transaction-table td {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    text-align: left;
+  }
 }

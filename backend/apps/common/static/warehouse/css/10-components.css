@@ -555,6 +555,22 @@
     border-color: var(--teal); background: var(--teal-soft);
     box-shadow: 0 0 0 3px rgba(24, 115, 110, .10);
   }
+  /* 2026-12-09：「更多」是展开把手，不是选项本身 —— 它用 aria-expanded
+     表达展开状态，不参与「选中」高亮（选中在它的子项上）。
+     但此前展开时按钮视觉毫无变化，用户点完以为没生效。
+     这里给展开态一个明确但弱于 is-active 的反馈。 */
+  .type-scene[data-type="__more__"][aria-expanded="true"] {
+    border-color: var(--teal) !important;
+    background: #f2f9f8 !important;
+  }
+  .type-scene[data-type="__more__"] .ts-icon {
+    display: inline-block;
+    transition: transform 160ms ease;
+  }
+  .type-scene[data-type="__more__"][aria-expanded="true"] .ts-icon {
+    transform: rotate(90deg);
+    color: var(--teal);
+  }
   .ts-icon { font-size: 15px; line-height: 1; color: var(--teal); }
   .ts-title { font-size: 13px; font-weight: 600; }
   .ts-desc { font-size: 11px; color: var(--muted); }

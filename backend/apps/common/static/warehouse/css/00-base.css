@@ -878,10 +878,14 @@
     .candidate-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 92px; padding: 9px 10px; color: inherit; background: #fff; border: 1px solid var(--line); border-radius: 5px; cursor: pointer; text-align: left; }
     .candidate-row:hover, .candidate-row.selected { border-color: #8ebbb6; background: #f3f9f8; }
     .candidate-row.incompatible, .candidate-row:disabled { opacity: .58; cursor: not-allowed; }
-    .candidate-main { min-width: 0; }
+    .candidate-main { min-width: 0; flex: 1 1 auto; overflow: hidden; }
     .candidate-row strong, .candidate-row small { display: block; }
-    .candidate-row strong { color: var(--ink); font-size: 12px; }
-    .candidate-row small { margin-top: 3px; color: var(--muted); font-size: 11px; line-height: 1.35; overflow-wrap: anywhere; }
+    .candidate-row strong { color: var(--ink); font-size: 12px; overflow-wrap: anywhere; }
+    /* 2026-12-09：长资产名（如「灵巧手 Revo2 右手 · NVIDIA（NVIDIA）」）
+       此前会撑破待选小框 —— .candidate-main 只有 min-width:0，
+       没有 overflow 约束，strong 也没有换行规则。
+       现在：主列允许收缩并裁切溢出，标题/小字都按任意字符断行。 */
+    .candidate-row small { margin-top: 3px; color: var(--muted); font-size: 11px; line-height: 1.35; overflow-wrap: anywhere; word-break: break-word; }
     .candidate-row .candidate-identifiers { color: #4d656b; }
     .candidate-row .availability { padding: 5px 7px; font-size: 11px; }
     .selected-item, .selection-empty { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 50px; margin-bottom: 14px; padding: 9px 11px; background: #f3f9f8; border: 1px solid #b9dcd7; border-radius: 5px; }

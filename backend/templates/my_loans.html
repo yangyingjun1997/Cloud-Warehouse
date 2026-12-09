@@ -7,17 +7,21 @@
 <div class="page-list">
 
 {% comment %}
-我的借用（2026-12-03 改表格）
+我的借用（2026-12-03 改表格，2026-12-09 恢复丢失功能）
 
-用户反馈：全站只有「我的申请」和「我的借用」等少数页面用卡片式，
-         行高不统一，几百条时乱七八糟。
+用户反馈（2026-12-09）：
+  1. 表格里的物品无法点进资产/耗材详情
+  2. 「发起归还」跳到新建申请后没有带入当前借用物品
+  3. 行内应有单独的快捷归还按钮（带物品预填）
 
-修法：改为标准表格，与全站一致。
-  保留全部功能：
-    - 快捷归还（带资产/耗材预填）
-    - 查看申请
-    - 申请延期（折叠在操作列里，不撑高行）
-    - 逾期高亮
+根因：提交 4b5a839「我的借用合并」把资产表与耗材表合成一张时，
+      把旧版每行的「快捷归还」按鈕（带 asset_ids 参数）弄丢了，
+      但本段注释一直保留着「快捷归还（带资产/耗材预填）」。
+
+现在恢复：
+  - 物品列：资产可点进履历页（只读，员工可见）
+  - 操作列：「快捷归还」带 asset_ids / stock_item_ids，跳过筛选扫码
+  - 顶栏「发起归还」：把本页全部未归还物品 ID 一次带入
 {% endcomment %}
 
 <div class="page-heading">
@@ -26,7 +30,8 @@
     <p class="page-copy">查看本人已经领走且尚未归还的单件资产和耗材配件。</p>
   </div>
   <div class="page-actions">
-    <a class="button button-primary" href="{% url 'request_create' %}?request_type=return">发起归还</a>
+    {# 2026-12-09：带上本页全部未归还物品 ID，进新建申请页直接进待选区 #}
+    <a class="button button-primary" href="{{ return_all_url }}">发起归还</a>
   </div>
 </div>
 
@@ -56,7 +61,10 @@
             <td>
               <span class="tag {% if row.kind == 'asset' %}neutral{% else %}waiting{% endif %}">{{ row.kind_label }}</span>
             </td>
-            <td>{{ row.name }}</td>
+            <td>
+              {# 2026-12-09 恢复：物品名可点进资产履历 #}
+              {% if row.item_url %}<a class="text-action" href="{{ row.item_url }}">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}
+            </td>
             <td class="code">{{ row.code|default:'—' }}</td>
             <td>{{ row.item_type|default:'—' }}</td>
             <td>{{ row.borrowed_at|date:'Y-m-d'|default:'—' }}</td>
@@ -76,9 +84,11 @@
               {% else %}—{% endif %}
             </td>
             <td class="cell-action">
+              {# 2026-12-09 恢复：行内快捷归还（带物品 ID 预填，跳过筛选扫码） #}
+              <a class="text-action" href="{{ row.quick_return_url }}">快捷归还</a>
               {% if row.request_no %}
               <a class="text-action" href="{{ row.detail_url }}">{{ row.request_no }}</a>
-              {% else %}—{% endif %}
+              {% endif %}
             </td>
           </tr>
           {% empty %}
