@@ -84,3 +84,8 @@ Thumbs.db
 # ── 内部工具与文档（含内网拓扑与历史运维记录，不入库）───────────
 tools-private/
 docs-internal/
+
+# 构建产物 / 本地发布包（不入库）
+MaterialIMS-*.exe
+release-manifest.json
+*.zip
