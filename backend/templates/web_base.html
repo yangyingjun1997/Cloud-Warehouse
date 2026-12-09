@@ -15,7 +15,6 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="售后仓库">
-  <script src="{% static 'warehouse/vendor/htmx-2.0.4.min.js' %}" defer></script>
   <title>{% block title %}售后仓库管理系统{% endblock %}</title>
     {% comment %}
   全站样式改为外部文件，浏览器可缓存（2026-12-01）。
@@ -41,7 +40,7 @@
 
   <!-- build: 2026-11-05 scanner-status -->
 </head>
-<body data-user-id="{{ request.user.pk }}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<body data-user-id="{{ request.user.pk }}">
   {% comment %}
   一级导航归属（2026-12-01 导航重组）。每个 url_name 只归一个 module：
   修正 quick_inventory_process 原先属于业务办理、但 URL 在 /warehouse/ 下造成的二义性；
@@ -72,7 +71,7 @@
       <div class="sidebar-foot"><strong>内网部署</strong>资产动作与审批记录以服务端账本为准。</div>
     </aside>
     <main class="main">
-      <header class="topbar"><a class="mobile-brand" href="/">{% if global_site_settings.logo %}<img class="brand-mark" src="{{ global_site_settings.logo.url }}" alt="">{% else %}<span class="brand-mark">仓</span>{% endif %}<strong>{{ global_site_settings.site_name|default:'售后仓库' }}</strong></a><div class="crumb"><strong>售后部门</strong> / {% block crumb %}工作台{% endblock %}</div><form class="quick-search" action="{% url 'asset_lookup' %}" method="get" role="search"><input name="q" placeholder="全局搜索：资产/成品/单号/人员/备注" aria-label="全局搜索"><button type="submit">查询</button></form><button id="scanner-status" class="network-status scanner-status" type="button" aria-label="打开设备与扫码状态" title="打开设备与扫码状态">设备状态</button>{% if global_can_execute_inventory %}<a href="{% url 'offline_operation_list' %}" data-offline-queue-count class="offline-queue-count" hidden>已同步</a>{% else %}<span data-offline-queue-count class="offline-queue-count" hidden>已同步</span>{% endif %}<button id="pwa-install" class="pwa-install" type="button" hidden>安装到手机</button><a id="notification-bell" class="notification-bell {% if global_unread_notification_count %}has-unread{% endif %}" href="{% url 'notification_center' %}" aria-label="通知中心">&#128276;</a><details class="user-menu"><summary><span><strong class="user-name">{{ global_user_display_name }}</strong><small class="user-role">{{ user_role_label }}</small></span><span class="avatar">{{ global_user_avatar }}</span></summary><div class="menu-popover"><a href="{% url 'account_profile' %}">个人资料</a>{% if global_user_is_system_admin %}<a href="{% url 'warehouse_setup' 'warehouses' %}">基础资料</a>{% elif global_can_manage_code_master %}<a href="{% url 'warehouse_setup' 'asset-type-codes' %}">基础资料</a>{% endif %}<a href="{% url 'password_change' %}">修改密码</a><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">退出登录</button></form></div></details></header>
+      <header class="topbar"><a class="mobile-brand" href="/">{% if global_site_settings.logo %}<img class="brand-mark" src="{{ global_site_settings.logo.url }}" alt="">{% else %}<span class="brand-mark">仓</span>{% endif %}<strong>{{ global_site_settings.site_name|default:'售后仓库' }}</strong></a><div class="crumb"><strong>售后部门</strong> / {% block crumb %}工作台{% endblock %}</div><form class="quick-search" action="{% url 'asset_lookup' %}" method="get" role="search"><input name="q" placeholder="全局搜索：资产/成品/单号/人员/备注" aria-label="全局搜索"><button type="submit">查询</button></form><button id="scanner-status" class="network-status scanner-status" type="button" aria-label="打开设备与扫码状态" title="打开设备与扫码状态">设备状态</button>{% if global_can_execute_inventory %}<a href="{% url 'offline_operation_list' %}" data-offline-queue-count class="offline-queue-count" hidden>已同步</a>{% else %}<span data-offline-queue-count class="offline-queue-count" hidden>已同步</span>{% endif %}<button id="pwa-install" class="pwa-install" type="button" hidden>安装到手机</button><a id="notification-bell" class="notification-bell {% if global_unread_notification_count %}has-unread{% endif %}" href="{% url 'notification_center' %}" aria-label="通知中心">&#128276;</a><details class="user-menu" data-user-menu><summary><span><strong class="user-name">{{ global_user_display_name }}</strong><small class="user-role">{{ user_role_label }}</small></span><span class="avatar">{{ global_user_avatar }}</span></summary><div class="menu-popover"><a href="{% url 'account_profile' %}">个人资料</a>{% if global_user_is_system_admin %}<a href="{% url 'warehouse_setup' 'warehouses' %}">基础资料</a>{% elif global_can_manage_code_master %}<a href="{% url 'warehouse_setup' 'asset-type-codes' %}">基础资料</a>{% endif %}<a href="{% url 'password_change' %}">修改密码</a><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">退出登录</button></form></div></details></header>
       {% comment %}
   二级 tab 按「仓库员的工作环节」分组（2026-12-01 重组）。
   原先 4 组分类维度混乱：对象、动作、单据、报表混在一起。
@@ -88,7 +87,7 @@
       {% elif module_system %}
         <nav class="module-tabs" aria-label="系统">{% nav_active 'system_settings' as tab_settings %}<a class="module-tab {% if tab_settings %}active{% endif %}" href="{% url 'system_settings' %}">系统设置</a>{% nav_active 'permission_management' as tab_perm %}<a class="module-tab {% if tab_perm %}active{% endif %}" href="{% url 'permission_management' %}">账权管理</a>{% nav_active 'warranty_alerts' as tab_warranty %}<a class="module-tab {% if tab_warranty %}active{% endif %}" href="{% url 'warranty_alerts' %}">质保到期</a>{% nav_active 'audit_log_list' as tab_audit %}<a class="module-tab {% if tab_audit %}active{% endif %}" href="{% url 'audit_log_list' %}">审计日志</a>{% nav_active 'consistency_check' as tab_consistency %}<a class="module-tab {% if tab_consistency %}active{% endif %}" href="{% url 'consistency_check' %}">一致性检查</a>{% nav_active 'notification_center' as tab_notify %}<a class="module-tab {% if tab_notify %}active{% endif %}" href="{% url 'notification_center' %}">通知中心</a>{% nav_active 'account_profile' 'account_session_list' as tab_account %}<a class="module-tab {% if tab_account %}active{% endif %}" href="{% url 'account_profile' %}">我的账号</a></nav>
       {% endif %}
-      <div class="content">{% if messages %}{% for message in messages %}<div class="notice {{ message.tags }}">{{ message }}</div>{% endfor %}{% endif %}{% if global_domain_alert %}<div class="notice {{ global_domain_alert.level }}" role="status"><strong>域名续费提醒</strong>　{{ global_domain_alert.message }}{% if global_domain_alert.domain_name %}（{{ global_domain_alert.domain_name }}，到期日 {{ global_domain_alert.expiry_date|date:'Y-m-d' }}）{% endif %}{% if global_user_is_system_admin %}　<a href="{% url 'system_settings' %}">去设置到期日</a>{% endif %}</div>{% endif %}{% if global_incomplete_profile_count %}<div class="notice warning" role="status"><strong>账号资料待补全</strong>　有 {{ global_incomplete_profile_count }} 个启用账号缺少中文名，列表里只能显示拼音账号。　<a href="{% url 'permission_management' %}">去补全</a></div>{% endif %}{% block content %}{% endblock %}</div>
+      <div class="content">{% if messages %}{% for message in messages %}<div class="notice {{ message.tags }}" role="alert" aria-live="polite">{{ message }}</div>{% endfor %}{% endif %}{% if global_domain_alert %}<div class="notice {{ global_domain_alert.level }}" role="status"><strong>域名续费提醒</strong>　{{ global_domain_alert.message }}{% if global_domain_alert.domain_name %}（{{ global_domain_alert.domain_name }}，到期日 {{ global_domain_alert.expiry_date|date:'Y-m-d' }}）{% endif %}{% if global_user_is_system_admin %}　<a href="{% url 'system_settings' %}">去设置到期日</a>{% endif %}</div>{% endif %}{% if global_incomplete_profile_count %}<div class="notice warning" role="status"><strong>账号资料待补全</strong>　有 {{ global_incomplete_profile_count }} 个启用账号缺少中文名，列表里只能显示拼音账号。　<a href="{% url 'permission_management' %}">去补全</a></div>{% endif %}{% block content %}{% endblock %}</div>
     </main>
   </div>
   <nav class="mobile-bottom-nav" aria-label="移动端主导航">
@@ -474,6 +473,29 @@
     });
   })();
 
+
+  /* 用户菜单无障碍（R17-P3-02）：
+     原生 <details> 按 Esc 不会关闭，也没同步 aria-expanded。
+     这里补上键盘行为，让读屏和键盘用户能正常收起菜单。 */
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const menu = document.querySelector('details[data-user-menu][open]');
+    if (!menu) return;
+    const summary = menu.querySelector('summary');
+    menu.removeAttribute('open');
+    if (summary) {
+      summary.setAttribute('aria-expanded', 'false');
+      summary.focus();
+    }
+  });
+  document.querySelectorAll('details[data-user-menu]').forEach((menu) => {
+    const summary = menu.querySelector('summary');
+    if (!summary) return;
+    summary.setAttribute('aria-expanded', menu.hasAttribute('open') ? 'true' : 'false');
+    menu.addEventListener('toggle', () => {
+      summary.setAttribute('aria-expanded', menu.hasAttribute('open') ? 'true' : 'false');
+    });
+  });
 </script>
 </body>
 </html>

@@ -68,7 +68,7 @@
 /* 表格内次级文字保持弱化，但不再各处不同 */
 .page-list .data-table .cell-sub,
 .page-list .data-table .queue-meta {
-  font-size: 10.5px !important;
+  font-size: 11px !important;
   color: var(--muted) !important;
   line-height: 1.25 !important;
 }
@@ -191,7 +191,7 @@
 }
 .filter-unified > .filter-advanced > summary::after {
   content: "▾";
-  font-size: 10px;
+  font-size: 11px;
 }
 .filter-unified > .filter-advanced[open] > summary {
   color: var(--teal);
@@ -224,7 +224,7 @@
   min-width: 0;
 }
 .filter-unified-body .filter-field > label {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -261,7 +261,7 @@
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: #fff;
   background: var(--teal);
@@ -600,7 +600,7 @@
     min-height: 0;
   }
   .page-list > .metric-grid .metric-label {
-    font-size: 10px;
+    font-size: 11px;
     margin: 0;
     line-height: 1.2;
   }
@@ -1106,4 +1106,106 @@
 @media (max-width: 760px) {
   .basedata-list { max-height: 150px; }
   .basedata-group-head { flex-direction: column; align-items: flex-start; }
+}
+
+
+/* ══ 桌面端点击目标 24px（R17-P2-04，2026-12-09）══════════════════════
+
+   背景：报告 P2-04 说「点击目标偏小约 2.3 万处」。
+   实际核查：移动端（<=760px）已在 2026-12-07 修过，
+   严格标准（宽高都 <36px）实测已归零。
+   剩下的主要是桌面端仍沿用旧尺寸（分页 22×19、行内按钮 24×16）。
+
+   标准选择：
+     - 桌面端（鼠标）→ WCAG 2.5.8 AA 要求指针目标 ≥24×24
+     - 移动端（触摸）→ 已是 44×44，保持不动
+
+   原则：只增大可点热区，不改变视觉尺寸与布局密度。
+   ═════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  /* 分页按钮：22×19 → 最小 24×24 */
+  .pagination .button,
+  .pagination a.button,
+  .pagination span.button,
+  .pagination-pages .button-sm,
+  .pagination-pages a.button,
+  .pagination-pages span.button {
+    min-width: 24px;
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 7px;
+    box-sizing: border-box;
+  }
+
+  /* 表格行内操作：24×16 → 最小 24×24 */
+  .data-table a.table-action,
+  .data-table a.text-action,
+  .data-table .cell-action a,
+  .data-table .cell-action button,
+  .data-table button.table-action {
+    min-width: 24px;
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 6px;
+    box-sizing: border-box;
+  }
+
+  /* 分页每页条数链接 */
+  .pagination-size-link {
+    min-width: 24px;
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 首页状态行 / 磁贴里的链接：保证至少 24px 高 */
+  .metric-link,
+  .status-row a,
+  .biz-card a {
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+
+/* ══ 可关闭提示按钮（R17-P2-06，2026-12-09）════════════════════════════
+   .notice.dismissible 右侧出现关闭按钮，点击后 7 天内不再显示。
+   ═══════════════════════════════════════════════════════════════════ */
+.notice.dismissible {
+  position: relative;
+  padding-right: 40px;
+}
+.notice-close {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: .65;
+}
+.notice-close:hover,
+.notice-close:focus-visible {
+  opacity: 1;
+  background: rgba(0, 0, 0, .06);
+}
+@media (max-width: 760px) {
+  .notice-close { width: 44px; height: 44px; right: 0; }
 }

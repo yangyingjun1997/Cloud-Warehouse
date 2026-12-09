@@ -12,10 +12,10 @@
   <form method="post" class="form-grid account-form">{% csrf_token %}<input type="hidden" name="action" value="create_user">
     <div class="form-field"><label>登录账号 <span class="required">*</span></label><input name="username" maxlength="150" required></div>
     <div class="form-field"><label>初始密码 <span class="required">*</span></label><input name="password" type="password" minlength="8" required></div>
-    <div class="form-field"><label>员工工号</label><input name="employee_no" maxlength="50" placeholder="选填；用于对接 HR 或钉钉，没有可留空"></div>
-    <div class="form-field"><label>联系电话</label><input name="phone" maxlength="32"></div>
-    <div class="form-field"><label>所属部门</label><select name="department_id"><option value="">未指定</option>{% for department in departments %}<option value="{{ department.id }}">{{ department.name }}</option>{% endfor %}</select></div>
-    <div class="form-field"><label>钉钉用户 ID</label><input name="dingtalk_user_id" maxlength="128" placeholder="企业通讯录中的 userid"></div>
+    <div class="form-field"><label>员工工号<input name="employee_no" maxlength="50" placeholder="选填；用于对接 HR 或钉钉，没有可留空"></label></div>
+    <div class="form-field"><label>联系电话<input name="phone" maxlength="32"></label></div>
+    <div class="form-field"><label>所属部门<select name="department_id"></label><option value="">未指定</option>{% for department in departments %}<option value="{{ department.id }}">{{ department.name }}</option>{% endfor %}</select></div>
+    <div class="form-field"><label>钉钉用户 ID<input name="dingtalk_user_id" maxlength="128" placeholder="企业通讯录中的 userid"></label></div>
     <div class="form-field full"><label>业务权限</label><div class="permission-choices">{% for value,label in permission_choices.items %}<label><input type="checkbox" name="permissions" value="{{ value }}"> <span>{{ label }}</span></label>{% endfor %}<label><input type="checkbox" name="is_admin" value="1"> <span>仓库管理员</span></label></div></div>
     <div class="form-actions full"><button class="button button-primary" type="submit">创建账号</button></div>
   </form>

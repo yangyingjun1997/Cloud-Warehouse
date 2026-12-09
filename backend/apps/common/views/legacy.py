@@ -1219,9 +1219,15 @@ def asset_lookup(request):
     user_is_system_admin = is_system_administrator(request.user)
     assets = Asset.objects.none()
     if query:
-        assets = Asset.objects.select_related(
+        # R17-P2-08：限制首屏结果数。
+        # 原实现一次渲染全部命中（实测 500 条时 HTML 443KB、DOM 7148 节点、
+        # DCL 538ms）。现在只取前 50 条，并在页面提示「请补充关键词」。
+        # 扫码直达逻辑不受影响（它只查精确命中，count==1 才跳转）。
+        _all_assets = Asset.objects.select_related(
             'item_type', 'warehouse', 'location', 'current_holder'
         ).filter(asset_search_query(query)).distinct().order_by('system_asset_no')
+        _total_matches = _all_assets.count()
+        assets = _all_assets[:50]
 
         # 扫码直达：二维码/编码精确命中唯一记录时跳过列表直接打开对应页面。
         # 但资产履历页只有仓库运营角色能看（asset_lifecycle 里会再判一次），
@@ -1327,6 +1333,7 @@ def asset_lookup(request):
         )
 
     return render(request, 'asset_lookup.html', {
+        'total_matches': _total_matches,
         'assets': assets,
         'asset_results': asset_results,
         'person_results': person_results,

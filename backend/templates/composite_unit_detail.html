@@ -128,7 +128,7 @@
       {% endfor %}
     </div>
     <div class="form-grid mt-10">
-      <div class="form-field full"><label>装入备注</label><input name="note" maxlength="255" placeholder="选填"></div>
+      <div class="form-field full"><label>装入备注<input name="note" maxlength="255" placeholder="选填"></label></div>
     </div>
     <div class="form-actions">
       <button class="button button-primary" type="submit">装入所选组件</button>
@@ -183,7 +183,7 @@
         {% csrf_token %}
         <input type="hidden" name="action" value="disassemble">
         <div class="inline-filter-form">
-          <div class="form-field"><label>拆散原因（选填）</label><input name="reason" placeholder="将写入审计"></div>
+          <div class="form-field"><label>拆散原因（选填）<input name="reason" placeholder="将写入审计"></label></div>
           <button class="button button-secondary" type="submit">拆散整机</button>
         </div>
       </form>
@@ -194,7 +194,7 @@
         {% csrf_token %}
         <input type="hidden" name="action" value="delete">
         <div class="inline-filter-form">
-          <div class="form-field"><label>删除原因（选填）</label><input name="reason" placeholder="将写入审计"></div>
+          <div class="form-field"><label>删除原因（选填）<input name="reason" placeholder="将写入审计"></label></div>
           <button class="text-action danger" type="submit">删除该成品</button>
         </div>
       </form>
@@ -208,7 +208,7 @@
         <input type="hidden" name="action" value="delete">
         <input type="hidden" name="force" value="1">
         <div class="inline-filter-form">
-          <div class="form-field"><label class="text-danger">管理员专区 · 强制删除原因（建议填写）</label><input name="reason"></div>
+          <div class="form-field"><label class="text-danger">管理员专区 · 强制删除原因（建议填写）<input name="reason"></label></div>
           <button class="text-action danger" type="submit">强制删除（含履历）</button>
         </div>
       </form>

@@ -138,14 +138,21 @@
               </td>
               <td>{{ row.request.application_date|date:'Y-m-d' }}</td>
               <td>
+                {% comment %}
+                  R17-P2-11：显示单据真实状态，而不是「审批动作的结果」。
+                  旧文案把 done 写成「已通过」，容易误解成「审批通过了」，
+                  实际单据已经执行完毕。这里按单据状态给词，更准确。
+                {% endcomment %}
                 {% if row.status_key == 'pending' %}
                   <span class="tag pending">待审批</span>
                 {% elif row.status_key == 'waiting_warehouse' %}
                   <span class="tag waiting">待执行出入库</span>
                 {% elif row.status_key == 'done' %}
-                  <span class="tag success">已通过</span>
-                {% else %}
+                  <span class="tag success">已完成</span>
+                {% elif row.status_key == 'rejected' %}
                   <span class="tag neutral">已驳回</span>
+                {% else %}
+                  <span class="tag neutral">{{ row.request.get_status_display }}</span>
                 {% endif %}
               </td>
               <td class="cell-action">

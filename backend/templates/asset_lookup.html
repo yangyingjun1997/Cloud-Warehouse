@@ -71,8 +71,16 @@
                     <span>状态：{{ asset.get_status_display }}</span>
                     <span>仓库 / 库位：{{ asset.warehouse.name|default:'未分配仓库' }} / {{ asset.location.code|default:'未分配库位' }}</span>
                     <span>持有人：{{ asset.current_holder|person_label|default:'无' }}</span>
-                    <span class="lookup-result-actions"><a href="{% url 'warehouse_asset_edit' asset.id %}">查看资产详情</a><a href="{% url 'asset_lifecycle' asset.id %}">查看全生命周期</a></span>
                   {% endif %}
+                  {% comment %}
+                    R17-P2-09：员工也要能看资产履历，不只在运营角色下展示。
+                    履历页只读，员工查自己借的设备是合理需求；
+                    「查看资产详情」（编辑页）仍只给运营角色。
+                  {% endcomment %}
+                  <span class="lookup-result-actions">
+                    {% if user_is_operator %}<a href="{% url 'warehouse_asset_edit' asset.id %}">查看资产详情</a>{% endif %}
+                    <a href="{% url 'asset_lifecycle' asset.id %}">查看全生命周期</a>
+                  </span>
                 </div>
               </div>
               <div class="availability {% if result.availability == '暂不可申请' %}unavailable{% endif %}">{{ result.availability }}</div>
