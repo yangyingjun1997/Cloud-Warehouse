@@ -25,3 +25,8 @@ urlpatterns = [
 if settings.DEBUG:
     urlpatterns += staticfiles_urlpatterns()
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+# 中文错误页（2026-12-09，R17-P1-08）
+handler404 = 'apps.common.error_views.page_not_found'
+handler500 = 'apps.common.error_views.server_error'
+handler403 = 'apps.common.error_views.permission_denied'

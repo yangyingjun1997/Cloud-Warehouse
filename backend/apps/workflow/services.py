@@ -104,8 +104,44 @@ def _notify_purchase_users(users, title: str, content: str, *, level='info', pur
     )
 
 
+# 审批动作的中文名（供审计 summary 使用）
+_ACTION_LABELS = {
+    'submit': '提交申请',
+    'approve': '审核通过',
+    'reject': '审核驳回',
+    'withdraw': '撤回申请',
+    'process': '执行出入库',
+    'quick_process': '快捷办理',
+    'cancel': '取消申请',
+    'loan_extend': '借用延期',
+}
+
+
 def _log(request, actor, action: str, comment=''):
-    return ApprovalLog.objects.create(request=request, actor=actor, action=action, comment=comment)
+    """写审批日志 + 同步写审计留痕（R17-P1-01）。
+
+    此前只写 ApprovalLog，OperationAuditLog 完全没有审批记录，
+    导致审计页对 472 张申请单的覆盖率是 0% —— 出了纠纷无法回答
+    「谁在什么时候把这张单从 A 状态推到 B 状态」。
+
+    这里统一补上：所有审批/出入库流转都经过 _log，
+    因此一处改动即可覆盖 submit/approve/reject/withdraw/process/quick_process。
+    """
+    log = ApprovalLog.objects.create(
+        request=request, actor=actor, action=action, comment=comment,
+    )
+    record_operation(
+        actor, f'workflow_{action}', request,
+        summary=f'{request.request_no} {_ACTION_LABELS.get(action, action)}',
+        after={
+            'request_no': request.request_no,
+            'status': request.status,
+            'request_type': request.request_type,
+            'action': action,
+            'comment': comment,
+        },
+    )
+    return log
 
 
 def _operator_users():
@@ -940,6 +976,69 @@ def _process_asset(request_obj, line, actor, comment, *, return_received=True):
         project_code=request_obj.project_code, work_order_no=request_obj.work_order_no,
         cost_amount=asset.purchase_amount, comment=comment,
     )
+    # 生命周期事件（R17-P1-02）：
+    # 此前借出/归还/领用/报废/报损/调拨等动作只写 InventoryTransaction，
+    # 资产履历（/warehouse/assets/<id>/lifecycle/）里看不到这些关键节点。
+    # 这里按申请类型补一条 AssetLifecycleEvent，让「什么时候借出、谁还回来的」
+    # 能在资产详情页直接追溯。
+    _record_asset_lifecycle_event(
+        asset=asset, request_obj=request_obj, actor=actor,
+        before_status=before_status, comment=comment,
+    )
+
+
+def _record_asset_lifecycle_event(*, asset, request_obj, actor, before_status, comment=''):
+    """为资产的出入库流转补一条生命周期事件（R17-P1-02）。
+
+    映射规则：申请类型 → EventType + 中文标题。
+    未在映射里的类型不写（避免产生无意义的噪音事件）。
+    """
+    from apps.inventory.models import AssetLifecycleEvent
+
+    MAPPING = {
+        WorkflowRequest.RequestType.BORROW: (
+            AssetLifecycleEvent.EventType.BORROW, '借出'),
+        WorkflowRequest.RequestType.RETURN: (
+            AssetLifecycleEvent.EventType.RETURN, '归还'),
+        WorkflowRequest.RequestType.ISSUE: (
+            AssetLifecycleEvent.EventType.ISSUE, '领用'),
+        WorkflowRequest.RequestType.SCRAP: (
+            AssetLifecycleEvent.EventType.SCRAP, '报废'),
+        WorkflowRequest.RequestType.DAMAGE: (
+            AssetLifecycleEvent.EventType.DAMAGE, '报损'),
+        WorkflowRequest.RequestType.TRANSFER: (
+            AssetLifecycleEvent.EventType.TRANSFER, '调拨'),
+        WorkflowRequest.RequestType.SALE: (
+            AssetLifecycleEvent.EventType.TRANSFER, '售出'),
+    }
+    entry = MAPPING.get(request_obj.request_type)
+    if not entry:
+        return None
+    event_type, action_label = entry
+
+    holder = ''
+    if asset.current_holder_id:
+        holder = (asset.current_holder.get_full_name()
+                  or asset.current_holder.get_username())
+    elif asset.external_holder_name:
+        holder = asset.external_holder_name
+
+    parts = [f'单据 {request_obj.request_no}',
+             f'状态 {before_status} → {asset.status}']
+    if holder:
+        parts.append(f'持有人 {holder}')
+    if comment:
+        parts.append(f'备注 {comment}')
+
+    return AssetLifecycleEvent.objects.create(
+        asset=asset,
+        event_type=event_type,
+        title=f'{action_label}：{request_obj.request_no}',
+        description='；'.join(parts),
+        actor=actor,
+        related_model='WorkflowRequest',
+        related_object_id=str(request_obj.id),
+    )
 
 
 def _process_stock_item(request_obj, line, actor, comment):
@@ -1081,6 +1180,11 @@ def process_request(request_obj: WorkflowRequest, actor, comment='', transaction
     lines = list(
         request_obj.lines.select_for_update(of=('self',)).select_related('asset', 'stock_item').order_by('id')
     )
+    # R17-P2-14：空明细单不能执行。
+    # 此前不校验，0 明细单会被推成 done 并分配出入库单号，
+    # 但产生 0 条台账 —— 审计上「单据完成」与「实际没动任何东西」矛盾。
+    if not lines:
+        raise WorkflowError('该申请没有明细，无法执行出入库。请补充物品或作废该单据。')
     # 再把涉及的资产与耗材按主键顺序一次性锁定，_process_asset /
     # _process_stock_item 内部的 select_for_update 命中的是同一批已持有
     # 的行锁，不会出现交叉等待。

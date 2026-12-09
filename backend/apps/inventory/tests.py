@@ -584,16 +584,30 @@ class InventoryCheckTests(TestCase):
         self.assertTrue(InventoryCheckAdjustment.objects.filter(task=task, action='shortage').exists())
         self.assertTrue(OperationAuditLog.objects.filter(action='inventory_check_completed', target_id=task.id).exists())
 
-    def test_unscanned_asset_becomes_shortage_and_lost_only_after_review(self):
+    def test_unscanned_asset_becomes_shortage_but_not_lost_after_review(self):
+        """R17-P2-12：盘亏不再自动把资产置为「已丢失」。
+
+        旧行为：盘点没找到 → 复核时 asset.status = LOST。
+        问题：一次漏扫就把在库资产永久记成丢失，且无撤销入口。
+        新行为：盘亏只记录「账实不符」调整，资产状态保持不变；
+        真要认定丢失，由管理员在资产台账上显式走报损/丢失流程。
+        """
         task = create_check_task(actor=self.admin, name='资产盘点', warehouse_id=self.warehouse.id)
         start_check_task(task, self.operator)
-        submit_check_task(task, self.operator)
+        # R17-P2-12：未盘比例 >50% 时服务层要求显式确认
+        submit_check_task(task, self.operator, allow_bulk_shortage=True)
         self.asset.refresh_from_db()
         self.assertEqual(self.asset.status, Asset.Status.IN_STOCK)
 
-        review_check_task(task, self.admin, '确认资产未找到')
+        _, adjustments = review_check_task(task, self.admin, '确认资产未找到')
         self.asset.refresh_from_db()
-        self.assertEqual(self.asset.status, Asset.Status.LOST)
+        # 关键断言：状态未被改成 LOST
+        self.assertEqual(
+            self.asset.status, Asset.Status.IN_STOCK,
+            '盘亏不应自动把资产标记为已丢失',
+        )
+        # 但差异调整记录必须生成，供后续人工核查
+        self.assertTrue(adjustments, '应生成盘点差异调整记录')
 
     def test_status_change_after_snapshot_is_reviewed_as_status_difference(self):
         task = create_check_task(actor=self.admin, name='状态盘点', warehouse_id=self.warehouse.id)

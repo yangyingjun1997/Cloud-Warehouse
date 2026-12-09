@@ -5,6 +5,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.core.exceptions import ValidationError
 
+from apps.common.permissions import can_execute_inventory
 from apps.common.audit import record_operation
 from apps.common.utils import build_code, build_daily_code
 from .availability import is_asset_available
@@ -29,6 +30,10 @@ def _serial_numbers(value: str, quantity: int) -> list[str]:
 
 @transaction.atomic
 def convert_stock_to_assets(*, actor, stock_item_id, quantity: int, serial_numbers='', note=''):
+    # 服务层权限校验（R17-P0-03）：视图装饰器只挡住未登录，
+    # 低权限已登录用户仍可能直接调服务。这里做最终把关。
+    if not can_execute_inventory(actor):
+        raise InventoryConversionError('只有具备出入库执行权限的账号可以执行库存转换。')
     if quantity <= 0:
         raise InventoryConversionError('转换数量必须大于 0。')
     stock_item = StockItem.objects.select_for_update(of=('self',)).select_related(
@@ -87,6 +92,9 @@ def convert_stock_to_assets(*, actor, stock_item_id, quantity: int, serial_numbe
 
 @transaction.atomic
 def convert_assets_to_stock(*, actor, asset_ids, target_stock_item_id=None, note=''):
+    # 服务层权限校验（R17-P0-03），同 convert_stock_to_assets。
+    if not can_execute_inventory(actor):
+        raise InventoryConversionError('只有具备出入库执行权限的账号可以执行库存转换。')
     normalized_ids = list(dict.fromkeys(str(value) for value in asset_ids if value))
     if not normalized_ids:
         raise InventoryConversionError('请至少选择一件在库资产。')

@@ -46,6 +46,11 @@ ROLE_GROUPS = {
     'warehouse_role_approver': '角色·审批',
 }
 
+# 纯只读角色组（R17-P1-04）：
+# 只持有这些组的账号不应被视为「仓库运营角色」，
+# 否则 is_warehouse_operator() 会把只读访客当成可执行出入库的人。
+READONLY_ONLY_GROUPS = frozenset({'warehouse_role_viewer'})
+
 # 角色组 -> 它聚合的细粒度能力组
 ROLE_GROUP_CAPABILITIES = {
     'warehouse_role_viewer': frozenset({
@@ -108,7 +113,13 @@ def is_warehouse_operator(user) -> bool:
     if user.is_superuser:
         return True
     held = set(user.groups.values_list('name', flat=True))
-    return bool(held & ({ADMIN_GROUP, LEGACY_GROUP, *PERMISSION_GROUPS, *ROLE_GROUPS}))
+    # R17-P1-04：只读角色不是运营角色。
+    # 只持有 warehouse_role_viewer（且没有其他权限组/角色组）时，
+    # 不能视为可执行出入库的「仓库运营角色」，否则只读访客能提交借用并预占库存。
+    if held and held <= READONLY_ONLY_GROUPS:
+        return False
+    return bool(held & ({ADMIN_GROUP, LEGACY_GROUP, *PERMISSION_GROUPS,
+                         *(set(ROLE_GROUPS) - READONLY_ONLY_GROUPS)}))
 
 
 def can_manage_inventory(user) -> bool:
@@ -334,7 +345,17 @@ def can_request_type(user, request_type) -> bool:
 HOLDER_BOUND_TYPES = frozenset({
     'return',   # 归还：只有持有者能还
     'damage',   # 报损：只有持有者知道东西坏了
-    'repair',   # 维修：同报损
+    # R17-P1-07：repair 不再要求「在当前用户名下」。
+    #
+    # 原先 return / damage / repair 三个类型都要求 holder：
+    #   归还会清空 holder，资产状态变回 in_stock；
+    #   而 submit_request 又要求维修申请时资产必须在 in_stock。
+    #   两条前置条件互斥 —— 员工永远无法提交维修申请，
+    #   只能由仓管代报修，员工侧入口等于摆设。
+    #
+    # 去掉 repair 的归属要求后：任何员工都能对「已归还入库」的设备报修，
+    # 状态校验（必须 in_stock）仍然保证不会对在借设备直接报修。
+    # 归还和报损保留归属要求是合理的：只有持有者本人知道东西要还 / 坏了。
 })
 
 

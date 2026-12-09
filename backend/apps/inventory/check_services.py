@@ -135,7 +135,10 @@ def create_check_task(*, actor, name, warehouse_id, location_id=None, note=''):
             asset=asset,
             expected_quantity=1,
             counted_quantity=None,
-            expected_asset_code=asset.asset_code,
+            # R17-P1-03：待行政赋码的资产 asset_code 为 None，
+            # 而 InventoryCheckLine.expected_asset_code 是 NOT NULL，
+            # 直接传 None 会 IntegrityError（视图只捕 InventoryCheckError → 500）。
+            expected_asset_code=asset.asset_code or '',
             expected_serial_number=asset.serial_number,
             expected_status=asset.status,
             expected_warehouse=asset.warehouse,
@@ -409,17 +412,84 @@ def correct_check_line(task, actor, line_id, quantity, note=''):
 
 
 @transaction.atomic
-def submit_check_task(task, actor):
+def preview_check_submit(task) -> dict:
+    """提交前的盘点影响预估（R17-P2-12）。
+
+    返回：
+      {
+        'total': 总行数,
+        'counted': 已盘点数,
+        'pending': 未盘点数,
+        'pending_ratio': 未盘占比 0~1,
+        'needs_confirm': 是否需要二次确认,
+        'shortage_count': 已标盘亏数,
+      }
+    """
+    total = task.lines.count()
+    counted = task.lines.filter(counted_quantity__isnull=False).count()
+    pending = total - counted
+    shortage = task.lines.filter(result=InventoryCheckLine.Result.SHORTAGE).count()
+    ratio = (pending / total) if total else 0
+    return {
+        'total': total,
+        'counted': counted,
+        'pending': pending,
+        'pending_ratio': ratio,
+        'needs_confirm': pending > 0 and ratio > 0.5,
+        'shortage_count': shortage,
+    }
+
+
+def preview_check_review(task) -> dict:
+    """复核前的影响预估（R17-P2-12）。
+
+    返回将产生调整的各类数量，供页面展示「本次复核将处理 N 条」。
+    """
+    from .models import InventoryCheckLine as _Line
+
+    counts = {}
+    for result in [_Line.Result.SHORTAGE, _Line.Result.SURPLUS,
+                   _Line.Result.LOCATION_MISMATCH]:
+        counts[result] = task.lines.filter(result=result).count()
+    return {
+        'total_lines': task.lines.count(),
+        'shortage': counts[_Line.Result.SHORTAGE],
+        'surplus': counts[_Line.Result.SURPLUS],
+        'location_mismatch': counts[_Line.Result.LOCATION_MISMATCH],
+        'will_adjust': sum(counts.values()),
+        # 盘亏不再自动置丢失，明确提示用户后续需人工处理
+        'note': '盘亏仅记录为「账实不符」，不会自动把资产标为「已丢失」；'
+                '如需认定丢失，请在资产台账中单独操作。',
+    }
+
+
+def submit_check_task(task, actor, allow_bulk_shortage=False):
     _require_counter(actor)
     task = InventoryCheckTask.objects.select_for_update().get(pk=task.pk)
     if task.status != InventoryCheckTask.Status.IN_PROGRESS:
         raise InventoryCheckError('只有盘点中的任务可以提交复核。')
     now = timezone.now()
-    pending_lines = (
+    pending_lines = list(
         task.lines.select_for_update(of=('self',))
         .order_by('pk')
         .filter(counted_quantity__isnull=True)
     )
+    # R17-P2-12：未盘项过多时必须显式确认。
+    #
+    # 旧逻辑：提交时把所有「未盘点」的行直接记成盘亏，无任何提示。
+    # 盘点人只扫了 100 件就提交，其余 400 件全部变成盘亏，
+    # 复核时一键确认就成了 400 件「丢失」。
+    #
+    # 现在：未盘比例超过一半时，要求调用方显式传 allow_bulk_shortage=True
+    # （视图侧会先展示影响预估 + 二次确认，再带这个参数提交）。
+    total_lines = task.lines.count()
+    if pending_lines and total_lines:
+        pending_ratio = len(pending_lines) / total_lines
+        if pending_ratio > 0.5 and not allow_bulk_shortage:
+            raise InventoryCheckError(
+                f'本次有 {len(pending_lines)} / {total_lines} 项尚未盘点'
+                f'（超过一半）。请确认是否要把它们全部记为盘亏。'
+            )
     for line in pending_lines:
         line.counted_quantity = 0
         line.result = InventoryCheckLine.Result.SHORTAGE
@@ -473,8 +543,17 @@ def _adjust_asset(line, actor, action, review_note):
     asset = Asset.objects.select_for_update().get(pk=line.asset_id)
     before_status, before_warehouse, before_location = asset.status, asset.warehouse, asset.location
     if action == InventoryCheckAdjustment.Action.SHORTAGE:
-        if asset.status == Asset.Status.IN_STOCK:
-            asset.status = Asset.Status.LOST
+        # R17-P2-12：盘亏不再自动把资产置为「已丢失」。
+        #
+        # 旧逻辑：盘点时没找到 → 复核时 asset.status = LOST。
+        # 问题：一次盘点漏扫就能把大量在库资产永久记成「丢失」，
+        # 且没有撤销入口（实测一次操作置 117 件 lost）。
+        #
+        # 语义上「盘亏」= 账实不符、待核查，不等于「东西已经丢了」。
+        # 现在只写调整记录、不改资产状态；真要定丢失，
+        # 由管理员在资产台账上显式操作（走 lifecycle 服务的报损/丢失流程），
+        # 那样才有完整审计与可追溯的责任人。
+        pass
     elif action == InventoryCheckAdjustment.Action.SURPLUS:
         asset.status = Asset.Status.IN_STOCK
         asset.warehouse = line.observed_warehouse or line.task.warehouse

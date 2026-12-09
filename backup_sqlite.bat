@@ -6,7 +6,10 @@ rem 生产服务器（PostgreSQL）请用 deploy/ubuntu22/backup.sh + systemd ti
 setlocal EnableExtensions EnableDelayedExpansion
 cd /d "%~dp0"
 
-set "DB=backend\db.sqlite3"
+rem R17-P2-19：数据库已迁移到 runtime-data/，优先用新路径，
+rem 找不到再回退旧布局（backend/db.sqlite3）。
+set "DB=runtime-data\db.sqlite3"
+if not exist "%DB%" set "DB=backend\db.sqlite3"
 set "BACKUP_DIR=backups"
 set "SQLITE=%~dp0.venv312\Scripts\sqlite3.exe"
 set "STAMP=%DATE:~0,4%%DATE:~5,2%%DATE:~8,2%_%TIME:~0,2%%TIME:~3,2%%TIME:~6,2%"

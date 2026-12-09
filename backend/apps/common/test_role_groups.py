@@ -11,6 +11,7 @@ from django.test import TestCase
 
 from apps.common.permissions import (
     PERMISSION_GROUPS,
+    READONLY_ONLY_GROUPS,
     ROLE_GROUP_CAPABILITIES,
     ROLE_GROUPS,
     can_approve_workflow,
@@ -144,11 +145,33 @@ class RoleGroupEquivalenceTests(TestCase):
 
 class RoleGroupOperatorTests(TestCase):
     def test_role_group_counts_as_operator(self):
-        """角色组必须被识别为「仓库业务角色」，否则页面入口会消失。"""
+        """可写角色的角色组必须被识别为「仓库业务角色」，否则页面入口会消失。
+
+        注意（R17-P1-04）：warehouse_role_viewer（角色·只读）不在此列。
+        只读访客不应被当作可执行出入库的运营角色，否则能提交借用并预占库存。
+        """
         for role in ROLE_GROUPS:
+            if role in READONLY_ONLY_GROUPS:
+                continue
             with self.subTest(role=role):
                 user = make_user(f'rg_op_{role}', [role])
                 self.assertTrue(is_warehouse_operator(user))
+
+    def test_viewer_role_is_not_operator(self):
+        """只读角色不是运营角色（R17-P1-04）。"""
+        for role in READONLY_ONLY_GROUPS:
+            with self.subTest(role=role):
+                user = make_user(f'rg_viewer_{role}', [role])
+                self.assertFalse(
+                    is_warehouse_operator(user),
+                    '只读角色不应被识别为仓库运营角色',
+                )
+
+    def test_viewer_with_extra_write_group_is_operator(self):
+        """只读组 + 其他写权限组时，按写权限组算运营角色。"""
+        user = make_user('rg_viewer_plus_entry',
+                         ['warehouse_role_viewer', 'warehouse_entry'])
+        self.assertTrue(is_warehouse_operator(user))
 
     def test_plain_user_is_not_operator(self):
         user = make_user('rg_plain')

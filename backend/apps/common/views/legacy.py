@@ -276,6 +276,8 @@ from apps.inventory.check_services import (
     scan_check_value,
     start_check_task,
     submit_check_task,
+    preview_check_review,
+    preview_check_submit,
 )
 from apps.inventory.check_exports import export_check_task_xlsx
 from apps.notifications.models import LowStockAlert, Notification
@@ -1033,9 +1035,21 @@ def home(request):
         }
         for key, label, tone in status_definitions
     ]
-    operator_pending_requests = WorkflowRequest.objects.filter(
-        Q(status=WorkflowRequest.Status.WAITING_WAREHOUSE)
-        | Q(
+    # R17-P1-11：「待我处理」按角色拆分口径。
+    #
+    # 原实现把「待审批」和「待执行」合并成一个 QuerySet，
+    # 但仓管没有审批权限、审批人没有出入库执行权限，
+    # 两类人看到同一个数字，文案「待我处理」对谁都不准确。
+    #
+    # 现在按当前用户实际能做的工作分别统计：
+    #   能审批 → 只看 pending 且（无指定审批人或指定给我）
+    #   能执行 → 只看 waiting_warehouse
+    #   两者都能（管理员）→ 合并
+    _can_approve_tasks = can_approve_workflow(request.user)
+    _can_execute_tasks = can_execute_inventory(request.user)
+
+    _approval_qs = WorkflowRequest.objects.filter(
+        Q(
             status=WorkflowRequest.Status.PENDING,
             approval_tasks__assigned_to__isnull=True,
         )
@@ -1043,7 +1057,27 @@ def home(request):
             status=WorkflowRequest.Status.PENDING,
             approval_tasks__assigned_to=request.user,
         )
-    ).select_related('applicant', 'department').distinct().order_by('-created_at')
+    )
+    _execute_qs = WorkflowRequest.objects.filter(
+        status=WorkflowRequest.Status.WAITING_WAREHOUSE,
+    )
+
+    if _can_approve_tasks and _can_execute_tasks:
+        operator_pending_requests = (_approval_qs | _execute_qs)
+    elif _can_approve_tasks:
+        operator_pending_requests = _approval_qs
+    elif _can_execute_tasks:
+        operator_pending_requests = _execute_qs
+    else:
+        operator_pending_requests = WorkflowRequest.objects.none()
+
+    operator_pending_requests = operator_pending_requests.select_related(
+        'applicant', 'department',
+    ).distinct().order_by('-created_at')
+
+    # 拆分明细：给首页卡片显示「待审批 X · 待执行 Y」
+    pending_approval_count = _approval_qs.distinct().count() if _can_approve_tasks else 0
+    pending_execute_count = _execute_qs.distinct().count() if _can_execute_tasks else 0
     my_requests = WorkflowRequest.objects.filter(applicant=request.user, is_hidden_by_applicant=False).select_related(
         'department'
     ).order_by('-created_at')
@@ -1158,6 +1192,9 @@ def home(request):
         'borrow_orphan_count': borrower_health['orphan'] if borrower_health else 0,
         'borrow_total_count': borrower_health['total'] if borrower_health else 0,
         'pending_request_count': pending_requests.count(),
+        # R17-P1-11：拆分明细，供首页卡片区分「待审批」与「待执行」
+        'pending_approval_count': pending_approval_count,
+        'pending_execute_count': pending_execute_count,
         'overdue_asset_count': overdue_asset_count,
         'overdue_stock_count': overdue_stock_count,
         'overdue_total': overdue_asset_count + overdue_stock_count,
@@ -2883,6 +2920,14 @@ def purchase_draft_list(request):
     })
 
 
+@role_required(
+    # R17-P0-01：补鉴权，但口径要与业务一致 ——
+    # 采购详情页要同时服务「录入/下单的人」「审批的人」「执行入库的人」。
+    # 只写 can_manage_inventory(warehouse_entry) 会把审批人挡在门外。
+    lambda u: (can_manage_inventory(u) or can_approve_workflow(u)
+               or can_execute_inventory(u)),
+    message='当前账号没有采购入库查看权限，如需开通请联系系统管理员。',
+)
 def purchase_draft_detail(request, purchase_id):
     purchase_request = get_object_or_404(
         PurchaseRequest.objects.select_related('applicant', 'designated_approver', 'approved_by').prefetch_related('lines'),
@@ -3677,6 +3722,10 @@ def composite_unit_detail(request, unit_id):
     })
 
 
+@role_required(
+    can_execute_inventory,
+    message='当前账号没有库存转换权限，如需开通请联系系统管理员。',
+)
 def inventory_conversion(request):
     direction = request.GET.get('direction') or request.POST.get('direction') or InventoryConversion.Direction.STOCK_TO_ASSET
     if direction not in dict(InventoryConversion.Direction.choices):
@@ -4100,9 +4149,35 @@ def inventory_check_detail(request, task_id):
                 )
                 messages.success(request, '盘点明细已修正，并已记录操作审计。')
             elif action == 'submit' and can_submit:
-                submit_check_task(task, request.user)
-                messages.success(request, '盘点结果已提交，等待管理员复核。')
+                # R17-P2-12：未盘项过多时要求二次确认。
+                # 服务层会在未盘比例 >50% 时抛错，这里先把预估传给页面，
+                # 用户勾选「确认全部记为盘亏」后带 allow_bulk_shortage=1 重提。
+                submit_preview = preview_check_submit(task)
+                if submit_preview['needs_confirm'] and request.POST.get('allow_bulk_shortage') != '1':
+                    raise InventoryCheckError(
+                        f"本次有 {submit_preview['pending']} / {submit_preview['total']}"
+                        f" 项尚未盘点（超过一半）。如需把它们全部记为盘亏，"
+                        f"请勾选「确认未盘项全部记为盘亏」后重新提交。"
+                    )
+                submit_check_task(
+                    task, request.user,
+                    allow_bulk_shortage=request.POST.get('allow_bulk_shortage') == '1',
+                )
+                messages.success(
+                    request,
+                    f"盘点结果已提交，{submit_preview['pending']} 项未盘记为盘亏，等待管理员复核。",
+                )
             elif action == 'review' and can_review:
+                # R17-P2-12：复核前展示影响预估，避免一键批量调整不可控。
+                review_preview = preview_check_review(task)
+                if review_preview['will_adjust'] and request.POST.get('confirm_review') != '1':
+                    raise InventoryCheckError(
+                        f"本次复核将处理 {review_preview['will_adjust']} 条差异"
+                        f"（盘亏 {review_preview['shortage']} / 盘盈 {review_preview['surplus']}"
+                        f" / 库位不符 {review_preview['location_mismatch']}）。"
+                        f"盘亏只记录为「账实不符」，不会自动把资产标为「已丢失」。"
+                        f"确认请勾选「确认执行复核」。"
+                    )
                 _, adjustments = review_check_task(task, request.user, request.POST.get('review_note', '').strip())
                 messages.success(request, f'盘点已完成，执行了 {len(adjustments)} 项差异调整。')
             elif action == 'reopen' and can_review:
@@ -4143,6 +4218,9 @@ def inventory_check_detail(request, task_id):
         'can_correct': can_correct,
         'can_submit': can_submit,
         'can_review': can_review,
+        # R17-P2-12：提交/复核前的影响预估，供页面展示二次确认
+        'submit_preview': preview_check_submit(task) if can_submit else None,
+        'review_preview': preview_check_review(task) if can_review else None,
         'can_cancel': is_system_administrator(request.user) and task.status in {InventoryCheckTask.Status.DRAFT, InventoryCheckTask.Status.IN_PROGRESS},
         'user_can_use_admin': is_system_administrator(request.user),
         'user_is_operator': True,
@@ -5381,11 +5459,14 @@ def quick_inventory_process(request):
                         for item in selected_stock_items
                     ],
                 ])
-                quick_process_request(
-                    quick_request,
-                    request.user,
-                    request.POST.get('comment', '').strip(),
-                    transaction_date=transaction_date,
+                # R17-P1-06：同 submit_request，包一层写锁重试。
+                retry_database_operation(
+                    lambda: quick_process_request(
+                        quick_request,
+                        request.user,
+                        request.POST.get('comment', '').strip(),
+                        transaction_date=transaction_date,
+                    )
                 )
                 # 服务层在 select_for_update() 里重新取了一次对象再写 inventory_no，
                 # 调用方手里的实例不会自动同步，之前提示会显示「出入库单号：None」。
@@ -5610,6 +5691,22 @@ def business_dashboard(request):
         purchase_amount__isnull=False,
     ).aggregate(total=Sum('purchase_amount'))['total'] or Decimal('0')
 
+    # R17-P1-12：金额口径覆盖度。
+    #
+    # 500 件资产里可能只有十几件有 purchase_amount（历史导入没带采购价），
+    # 此时「资产总价值 458198」实际只是这十几件的合计，
+    # 不加说明会让人误以为是全部资产价值。
+    # 这里统计「有金额的件数 / 总件数」，页面上标注样本范围。
+    _total_asset_count = Asset.objects.count()
+    _valued_asset_count = Asset.objects.filter(
+        purchase_amount__isnull=False,
+    ).count()
+    _in_stock_count = Asset.objects.filter(status=Asset.Status.IN_STOCK).count()
+    _in_stock_valued_count = Asset.objects.filter(
+        status=Asset.Status.IN_STOCK,
+        purchase_amount__isnull=False,
+    ).count()
+
     # ── 5. 月度趋势（近 6 个月）──
     six_months_ago = today - timedelta(days=180)
     monthly = (InventoryTransaction.objects
@@ -5773,6 +5870,16 @@ def business_dashboard(request):
         'in_use_value': in_use_value,
         'period_out_value': period_out_value,
         'total_value': total_value,
+
+        # R17-P1-12：金额口径覆盖度说明
+
+        'asset_total_count': _total_asset_count,
+
+        'asset_valued_count': _valued_asset_count,
+
+        'in_stock_count': _in_stock_count,
+
+        'in_stock_valued_count': _in_stock_valued_count,
         'idle_count': idle_count,
         'idle_rate': idle_rate,
         # 指标 5
@@ -5795,6 +5902,11 @@ def business_dashboard(request):
 
 
 
+@role_required(
+    lambda u: (is_system_administrator(u) or is_warehouse_operator(u)
+               or can_view_reports(u)),
+    message='当前账号没有经营看板导出权限，如需开通请联系系统管理员。',
+)
 def business_dashboard_export(request):
     """经营看板 CSV 导出（2026-12-02）。
 
@@ -5814,11 +5926,17 @@ def business_dashboard_export(request):
     days = days_map.get(period, 90)
     start_date = today - timedelta(days=days)
 
-    response = HttpResponse(content_type='text/csv; charset=utf-8-sig')
-    response['Content-Disposition'] = (
-        f'attachment; filename="business-dashboard-{today}.csv"')
+    # R17-P2-18：改用 StringIO 缓冲。
+    #
+    # 原写法 csv.writer(response) 直接写 HttpResponse，而 response 的
+    # charset 是 utf-8-sig，导致 csv.writer 每写一行都被编码一次、
+    # 每行前面都带一个 BOM（19 行 19 个）。Excel 打开时首列含不可见字符，
+    # VLOOKUP / 筛选会出错。
+    # 现在缓冲到 StringIO，最后一次性加一个 BOM 写入响应。
+    import io
 
-    writer = csv.writer(response)
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
     writer.writerow(['经营看板', f'{start_date} 至 {today}', f'共 {days} 天'])
     writer.writerow([])
 
@@ -5848,8 +5966,15 @@ def business_dashboard_export(request):
     total_value = Asset.objects.filter(
         purchase_amount__isnull=False,
     ).aggregate(s=Sum('purchase_amount'))['s'] or Decimal('0')
-    writer.writerow(['库存资产价值', f'{stock_value:.2f}'])
-    writer.writerow(['资产总价值', f'{total_value:.2f}'])
+    # 财务字段按权限裁剪（R17-P1-05）：
+    # 只有 can_view_financials 的账号（管理员/财务组）能看到金额，
+    # 其余角色输出「无权限查看」，与采购订单单价列、资产台账 CSV 的口径一致。
+    if can_view_financials(request.user):
+        writer.writerow(['库存资产价值', f'{stock_value:.2f}'])
+        writer.writerow(['资产总价值', f'{total_value:.2f}'])
+    else:
+        writer.writerow(['库存资产价值', '（无权限查看）'])
+        writer.writerow(['资产总价值', '（无权限查看）'])
 
     # 部门用量
     writer.writerow([])
@@ -5882,6 +6007,13 @@ def business_dashboard_export(request):
                 .values('m').annotate(n=Count('id')).order_by('m')):
         writer.writerow([row['m'].strftime('%Y-%m'), row['n']])
 
+    # R17-P2-18：一次性写入，BOM 只加一次
+    response = HttpResponse(
+        '\ufeff' + buffer.getvalue(),
+        content_type='text/csv; charset=utf-8',
+    )
+    response['Content-Disposition'] = (
+        f'attachment; filename="business-dashboard-{today}.csv"')
     return response
 
 
@@ -6506,7 +6638,13 @@ def request_create(request, request_id=None):
                     ],
                 ])
                 if action == 'submit':
-                    submit_request(workflow_request, request.user)
+                    # R17-P1-06：并发/双击提交时 build_daily_code 的
+                    # select_for_update 会撞 SQLite 写锁，直接 500
+                    # 「database is locked」。这里与审批/执行路径保持一致，
+                    # 用 retry_database_operation 包一层短路重试。
+                    retry_database_operation(
+                        lambda: submit_request(workflow_request, request.user)
+                    )
             if action == 'save_draft':
                 if offline_sync:
                     return JsonResponse({'ok': True, 'message': '申请草稿已保存。', 'request_id': str(workflow_request.id)})

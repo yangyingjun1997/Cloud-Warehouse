@@ -89,9 +89,22 @@ def offline_operation_list(request):
         action = request.POST.get('action', '')
         try:
             if action == 'apply':
-                operation = apply_offline_operation(operation, request.user)
+                # R17-P1-06：离线复核同样会分配出入库单号（build_daily_code），
+                # 并发场景下需与审批/执行路径一致地包一层写锁重试。
+                operation = retry_database_operation(
+                    lambda: apply_offline_operation(operation, request.user)
+                )
                 if operation.status == OfflineOperation.Status.APPLIED:
-                    messages.success(request, f'离线记录已执行，生成出入库单 {operation.resulting_request.inventory_no}。')
+                    # R17-P2-17：apply_offline_operation 内部在事务里改了
+                    # resulting_request.inventory_no，但调用方手里的实例是旧的，
+                    # 首次执行会显示「出入库单 None」。这里刷新关联对象。
+                    _resulting = operation.resulting_request
+                    if _resulting is not None:
+                        _resulting.refresh_from_db(fields=['inventory_no'])
+                    messages.success(
+                        request,
+                        f'离线记录已执行，生成出入库单 '
+                        f'{_resulting.inventory_no if _resulting else "（生成中）"}。')
                 else:
                     messages.error(request, f'库存状态发生冲突：{operation.error_message}')
             elif action == 'reject':

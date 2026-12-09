@@ -13,7 +13,11 @@ import sys
 from datetime import datetime
 
 BACKEND = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'backend')
-SRC = os.path.join(BACKEND, 'db.sqlite3')
+# R17-P2-19：数据库已迁移到 runtime-data/。
+# 优先新路径，找不到再回退旧的 backend/db.sqlite3（兼容旧布局）。
+_RUNTIME_SRC = os.path.join(os.path.dirname(BACKEND), 'runtime-data', 'db.sqlite3')
+_LEGACY_SRC = os.path.join(BACKEND, 'db.sqlite3')
+SRC = _RUNTIME_SRC if os.path.exists(_RUNTIME_SRC) else _LEGACY_SRC
 BACKUP_DIR = os.path.join(BACKEND, 'backups', 'local')
 
 

@@ -83,7 +83,8 @@
   <article class="biz-card is-money">
     <p class="biz-label">库存资产价值</p>
     <p class="biz-value money">¥{{ stock_value|floatformat:0 }}<small></small></p>
-    <p class="biz-note">在库资产采购金额合计</p>
+    <p class="biz-note">在库资产采购金额合计
+      {% if in_stock_count %}<br><span class="biz-coverage">（有采购价的 {{ in_stock_valued_count }} / {{ in_stock_count }} 件）</span>{% endif %}</p>
   </article>
 
   <article class="biz-card is-money">
@@ -102,7 +103,8 @@
   <article class="biz-card is-money">
     <p class="biz-label">资产总价值</p>
     <p class="biz-value money">¥{{ total_value|floatformat:0 }}</p>
-    <p class="biz-note">全部资产采购金额合计</p>
+    <p class="biz-note">全部资产采购金额合计
+      {% if asset_total_count %}<br><span class="biz-coverage">（有采购价的 {{ asset_valued_count }} / {{ asset_total_count }} 件）</span>{% endif %}</p>
   </article>
 </section>
 

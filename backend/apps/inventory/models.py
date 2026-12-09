@@ -909,6 +909,20 @@ class AssetLifecycleEvent(ImmutableAuditMixin, UUIDModel, TimeStampedModel):
         SCRAP_REQUEST = 'scrap_request', '报废申请'
         NOTE = 'note', '其他记录'
         CORRECTION = 'correction', '台账校正'
+        # R17-P1-02：补齐出入库业务动作。
+        # 此前 borrow/return/issue/scrap/damage/transfer 六类动作
+        # 完全不产生生命周期事件，资产履历里看不到「什么时候借出/归还」。
+        BORROW = 'borrow', '借出'
+        RETURN = 'return', '归还'
+        ISSUE = 'issue', '领用'
+        SCRAP = 'scrap', '报废'
+        DAMAGE = 'damage', '报损'
+        TRANSFER = 'transfer', '调拨'
+        PURCHASE_IN = 'purchase_in', '采购入库'
+        LOST = 'lost', '丢失'
+        # 历史数据里出现过没有 choices 约束的 'created'，
+        # 补进枚举让存量数据在页面上能正确显示中文（R17-P1-13）。
+        CREATED = 'created', '建档'
 
     asset = models.ForeignKey(Asset, on_delete=models.PROTECT, related_name='lifecycle_events')
     event_type = models.CharField(max_length=24, choices=EventType.choices)

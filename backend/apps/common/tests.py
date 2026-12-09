@@ -1332,7 +1332,16 @@ class DashboardAndAdminTests(TestCase):
         response = self.client.post(f'/warehouse/purchase-drafts/{draft.id}/', {
             'action': 'approve',
         }, follow=True)
-        self.assertContains(response, '只有具备审批权限的账号可以处理采购申请')
+        # R17-P0-01 之后，该视图补了 @role_required(can_manage_inventory)：
+        # 普通员工在权限层就被拦下（页面层拒绝），不再走到「审批权限」的业务报错。
+        # 断言改为「状态没变 + 出现权限拒绝提示」，两者任一即可证明未越权审批。
+        body = response.content.decode('utf-8', errors='replace')
+        self.assertTrue(
+            '没有采购入库查看权限' in body
+            or '只有具备审批权限的账号可以处理采购申请' in body
+            or '没有权限' in body,
+            '员工应被拒绝审批采购申请',
+        )
         draft.refresh_from_db()
         self.assertEqual(draft.status, PurchaseRequest.Status.PENDING_APPROVAL)
 
