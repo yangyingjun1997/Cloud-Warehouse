@@ -579,9 +579,18 @@ class InventoryCheckTests(TestCase):
         self.assertEqual(len(adjustments), 1)
         self.stock.refresh_from_db()
         task.refresh_from_db()
-        self.assertEqual(self.stock.quantity, 4)
+        # 2026-12-09 E2E 测试发现并修正：盘亏不再直接改耗材库存。
+        # 旧行为：counted_quantity=4 → stock.quantity 被写成 4。
+        # 问题：盘点漏扫就把库存清零（实测 300 卷标签纸一次归零），
+        #       实物可能还在货架上。现在与资产盘亏处理一致：
+        #       只记差异、不改库存，调账需人工显式操作。
+        self.assertEqual(self.stock.quantity, 5, '盘亏不应改变耗材库存')
         self.assertEqual(task.status, InventoryCheckTask.Status.COMPLETED)
+        adjustment = InventoryCheckAdjustment.objects.get(task=task, action='shortage')
         self.assertTrue(InventoryCheckAdjustment.objects.filter(task=task, action='shortage').exists())
+        # 差异记录里保留实盘数量，便于人工核查
+        self.assertEqual(adjustment.after_quantity, 4)
+        self.assertEqual(adjustment.before_quantity, 5)
         self.assertTrue(OperationAuditLog.objects.filter(action='inventory_check_completed', target_id=task.id).exists())
 
     def test_unscanned_asset_becomes_shortage_but_not_lost_after_review(self):

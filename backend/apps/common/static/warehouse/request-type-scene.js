@@ -47,29 +47,33 @@
       }
 
       /**
-       * 点「更多」时进入「选子项」模式：清空所有已选高亮。
+       * 点「更多」时：展开子面板，并让「更多」自身成为唯一高亮。
        *
-       * 2026-12-09 用户实测反馈：
-       *   先点「借出」再点「更多」，两个卡片都会亮 —— 歧义。
-       * 原因：点「更多」只切换面板显示，没有调用 paint()，
-       *       旧的 is-active 残留在「借出」上。
+       * 2026-12-09 用户要求（第二次修订）：
+       *   不要花里胡哨，四个卡片的行为必须一致 ——
+       *   谁被点，谁亮，其他全灭。
        *
-       * 处理：把 select 置空 + 清掉所有高亮 + 「当前选择」显示未选择，
-       *       让用户明确「现在请从下面选一个具体处置」。
-       *       注意：不隐藏面板，也不改 request_type 的最终值 ——
-       *       用户点具体子项时会通过 choose() 正常赋值。
+       * 之前两个 bug：
+       *   1. 点「更多」只切面板显示，没有把「更多」本身设为 is-active，
+       *      旧的「借用」高亮还留着 → 两个同时亮。
+       *   2. CSS 里给 [aria-expanded="true"] 加过边框/背景，
+       *      aria-expanded 展开后恒为 true → 「更多」永久亮无法熄灭。
+       *      （CSS 已回退）
+       *
+       * 现在：paint('__more__') 让「更多」拿到 is-active，
+       *       其他三张卡片因为 type !== '__more__' 自动熄灭。
        */
-      function enterMoreMode() {
+      function paintMoreActive() {
         scenes.forEach((btn) => {
-          if (btn.dataset.type === '__more__') return;
-          btn.classList.remove('is-active');
-          btn.setAttribute('aria-pressed', 'false');
+          const active = btn.dataset.type === '__more__';
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
         subs.forEach((btn) => {
           btn.classList.remove('is-active');
           btn.setAttribute('aria-pressed', 'false');
         });
-        if (current) current.textContent = '未选择（请从下方选择处置方式）';
+        if (current) current.textContent = '请从下方选择处置方式';
       }
 
       function choose(value) {
@@ -87,8 +91,10 @@
             const willExpand = subPanel.hidden;
             subPanel.hidden = !willExpand;
             btn.setAttribute('aria-expanded', String(willExpand));
-            // 展开时进入选子项模式，避免与其他已选类型同时高亮
-            if (willExpand) enterMoreMode();
+            if (willExpand) {
+              // 展开：只点亮「更多」，其他三张卡片熄灭
+              paintMoreActive();
+            }
             return;
           }
           choose(type);

@@ -1356,3 +1356,29 @@
     white-space: normal;
   }
 }
+
+/* ══ 可点击的状态标签（2026-12-09）════════════════════════════════════
+   需求：我的借用表格里「快捷归还」用文字链接不显眼，和单号混在一起。
+        用户要求做成和「延期」列的状态标签一样的外观，但可点击。
+   实现：复用 .tag 的尺寸与配色，补 hover / focus 反馈，
+        并保证点击热区 >=24px（可访问性）。
+   ═══════════════════════════════════════════════════════════════════ */
+.tag.tag-action {
+  cursor: pointer;
+  text-decoration: none;
+  border: 1px solid transparent;
+  min-height: 24px;
+  transition: background-color 140ms ease, border-color 140ms ease,
+              transform 120ms ease;
+}
+.tag.tag-action:hover {
+  border-color: currentColor;
+  transform: translateY(-1px);
+}
+.tag.tag-action:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 1px;
+}
+.tag.tag-action:active {
+  transform: translateY(0);
+}

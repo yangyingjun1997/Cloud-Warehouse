@@ -84,8 +84,11 @@
               {% else %}—{% endif %}
             </td>
             <td class="cell-action">
-              {# 2026-12-09 恢复：行内快捷归还（带物品 ID 预填，跳过筛选扫码） #}
-              <a class="text-action" href="{{ row.quick_return_url }}">快捷归还</a>
+              {% comment %}
+                2026-12-09：快捷归还改成标签样式，与「延期」列的状态标签一致，
+                让按钮和普通文字（单号）有明确的视觉区分。
+              {% endcomment %}
+              <a class="tag success tag-action" href="{{ row.quick_return_url }}">快捷归还</a>
               {% if row.request_no %}
               <a class="text-action" href="{{ row.detail_url }}">{{ row.request_no }}</a>
               {% endif %}

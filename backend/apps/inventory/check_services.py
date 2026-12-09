@@ -457,9 +457,11 @@ def preview_check_review(task) -> dict:
         'surplus': counts[_Line.Result.SURPLUS],
         'location_mismatch': counts[_Line.Result.LOCATION_MISMATCH],
         'will_adjust': sum(counts.values()),
-        # 盘亏不再自动置丢失，明确提示用户后续需人工处理
-        'note': '盘亏仅记录为「账实不符」，不会自动把资产标为「已丢失」；'
-                '如需认定丢失，请在资产台账中单独操作。',
+        # 2026-12-09：资产和耗材的盘亏都不再自动改数据，
+        # 提示文案要把两件事都说清楚，避免用户以为「复核完就等于调完账」。
+        'note': '盘亏仅记录为「账实不符」，不会改动资产状态和耗材库存；'
+                '如需认定丢失或调账，请在资产台账 / 库存管理中单独操作。'
+                '盘盈会按实盘数量入账。',
     }
 
 
@@ -596,10 +598,33 @@ def _adjust_asset(line, actor, action, review_note):
 def _adjust_stock(line, actor, action, review_note):
     stock_item = StockItem.objects.select_for_update().get(pk=line.stock_item_id)
     before_quantity, before_warehouse, before_location = stock_item.quantity, stock_item.warehouse, stock_item.location
-    stock_item.quantity = line.counted_quantity or 0
-    if action == InventoryCheckAdjustment.Action.LOCATION:
+    # 2026-12-09 E2E 测试发现：盘亏会把耗材库存直接清零。
+    #
+    # 旧逻辑：stock_item.quantity = line.counted_quantity or 0
+    #   盘点时没扫到的行，counted_quantity 被 submit_check_task 记成 0，
+    #   复核时这里直接把库存写成 0。
+    #   实测：只扫了 3 件就提交，其余 8 项（含 300 卷标签纸、494 包螺丝）
+    #   库存全部归零 —— 实物可能还在货架上，只是没扫。
+    #
+    # 与资产的处理保持一致（资产盘亏已不再自动置 lost）：
+    #   盘亏只记录差异，不改库存；真要调账由管理员在库存管理里显式操作，
+    #   那样才有独立的审计与责任人。
+    #
+    # 盘盈仍然直接写入（多出来的实物是确定的，且不会造成数据丢失）：
+    #   盘点扫到 12 个，账面 10 个 → 账实不符，按实际数量入账是合理的。
+    if action == InventoryCheckAdjustment.Action.SHORTAGE:
+        # 盘亏：库存不变，仅记录差异
+        pass
+    elif action == InventoryCheckAdjustment.Action.SURPLUS:
+        # 盘盈：按实盘数量调增（不会覆盖掉更多库存）
+        if line.counted_quantity is not None:
+            stock_item.quantity = line.counted_quantity
+    elif action == InventoryCheckAdjustment.Action.LOCATION:
         stock_item.warehouse = line.observed_warehouse or stock_item.warehouse
         stock_item.location = line.observed_location
+    elif action == InventoryCheckAdjustment.Action.STATUS:
+        # 状态类调整对耗材无意义（耗材没有状态机），只记录
+        pass
     stock_item.save(update_fields=['quantity', 'warehouse', 'location', 'updated_at'])
     adjustment = InventoryCheckAdjustment.objects.create(
         task=line.task,
@@ -607,7 +632,13 @@ def _adjust_stock(line, actor, action, review_note):
         action=action,
         stock_item=stock_item,
         before_quantity=before_quantity,
-        after_quantity=stock_item.quantity,
+        # 盘亏时 after_quantity 记「实盘数量」，便于后续人工核查，
+        # 但库存本身没变 —— 用 review_note 说明清楚
+        after_quantity=(
+            line.counted_quantity
+            if action == InventoryCheckAdjustment.Action.SHORTAGE
+            else stock_item.quantity
+        ),
         before_warehouse=before_warehouse,
         after_warehouse=stock_item.warehouse,
         before_location=before_location,

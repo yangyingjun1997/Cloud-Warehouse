@@ -555,22 +555,12 @@
     border-color: var(--teal); background: var(--teal-soft);
     box-shadow: 0 0 0 3px rgba(24, 115, 110, .10);
   }
-  /* 2026-12-09：「更多」是展开把手，不是选项本身 —— 它用 aria-expanded
-     表达展开状态，不参与「选中」高亮（选中在它的子项上）。
-     但此前展开时按钮视觉毫无变化，用户点完以为没生效。
-     这里给展开态一个明确但弱于 is-active 的反馈。 */
-  .type-scene[data-type="__more__"][aria-expanded="true"] {
-    border-color: var(--teal) !important;
-    background: #f2f9f8 !important;
-  }
-  .type-scene[data-type="__more__"] .ts-icon {
-    display: inline-block;
-    transition: transform 160ms ease;
-  }
-  .type-scene[data-type="__more__"][aria-expanded="true"] .ts-icon {
-    transform: rotate(90deg);
-    color: var(--teal);
-  }
+  /* 2026-12-09（用户要求回退）：
+     曾给「更多」加过 [aria-expanded="true"] 的边框/背景高亮，
+     但 aria-expanded 只表示「面板是否展开」，面板展开后一直为 true，
+     导致「更多」永久高亮无法熄灭（用户实测反馈）。
+     现已全部移除 —— 「更多」的选中态与其他卡片完全一致：
+     只有 is-active 才亮，由 JS 的 paint() 统一控制。 */
   .ts-icon { font-size: 15px; line-height: 1; color: var(--teal); }
   .ts-title { font-size: 13px; font-weight: 600; }
   .ts-desc { font-size: 11px; color: var(--muted); }

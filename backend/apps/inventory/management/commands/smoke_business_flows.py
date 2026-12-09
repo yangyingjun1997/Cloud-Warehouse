@@ -193,6 +193,12 @@ class Command(BaseCommand):
         )
 
     def _inventory_check_adjustment(self, stock, actor):
+        # 2026-12-09 E2E 测试修正：盘亏不再直接改耗材库存。
+        #
+        # 旧断言：盘点报 4（账面 5）→ 复核后库存变 4。
+        # 新行为：只记差异、不改库存，调账需人工显式操作
+        #   （与资产盘亏处理一致，避免漏扫把库存清零）。
+        before_quantity = stock.quantity
         expected_quantity = stock.quantity - 1
         task = create_check_task(
             actor=actor,
@@ -206,11 +212,16 @@ class Command(BaseCommand):
         task, adjustments = review_check_task(task, actor, '服务器冒烟确认盘点差异')
         stock.refresh_from_db()
         self._assert(task.status == InventoryCheckTask.Status.COMPLETED, '盘点任务未完成。')
-        self._assert(stock.quantity == expected_quantity, '盘点差异未正确修正耗材数量。')
-        self._assert(len(adjustments) == 1, '盘点修正数量不正确。')
         self._assert(
-            InventoryCheckAdjustment.objects.filter(task=task, stock_item=stock).exists(),
-            '盘点修正未生成差异记录。',
+            stock.quantity == before_quantity,
+            '盘亏不应改变耗材库存（应仅记录差异，调账需人工操作）。',
+        )
+        self._assert(len(adjustments) == 1, '盘点修正数量不正确。')
+        adj = InventoryCheckAdjustment.objects.filter(task=task, stock_item=stock).first()
+        self._assert(adj is not None, '盘点修正未生成差异记录。')
+        self._assert(
+            adj.after_quantity == expected_quantity,
+            '差异记录应保留实盘数量以便人工核查。',
         )
 
     def _import_and_rollback(self, *, actor, warehouse, location, item_type, suffix):
