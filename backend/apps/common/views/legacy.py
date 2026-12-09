@@ -85,7 +85,7 @@ from decimal import Decimal
 from urllib.parse import quote, urlencode
 
 import qrcode
-from django.db import DatabaseError, IntegrityError, connection, transaction
+from django.db import DatabaseError, IntegrityError, OperationalError, connection, transaction
 from django.db.models import Case, Count, F, IntegerField, Max, Q, Sum, Value, When
 from django.db.models.deletion import ProtectedError
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
@@ -5061,12 +5061,54 @@ def warehouse_qr_labels(request):
     # 勾选「发送到贴纸打印机」时直接建作业，由打印电脑上的客户端取走；
     # 否则退回浏览器打印预览页（兼容没有客户端的场景）。
     if request.POST.get('send_to_printer'):
+        from datetime import timedelta
+
         from apps.inventory.label_services import build_asset_labels, labels_to_print_payload
         from apps.inventory.models import AssetLabelPrintJob
         from apps.common.audit import record_operation
 
         printable = [label['asset'] for label in labels]
         built = build_asset_labels(printable)
+
+        # 2026-12-09 R18-P1-01 验收要求：重复点击不得创建重复作业。
+        #
+        # 场景：用户在打印页连续点两次「发送到贴纸打印机」，
+        # 或提交后刷新导致 POST 重放。
+        # 直接 create 会产生 2 个作业，打印机把同一批标签打两遍。
+        #
+        # 幂等策略：同一用户 + 同一批资产 + 30 秒内，
+        # 如果已有 pending 状态的作业，直接复用并提示，不再新建。
+        # 30 秒窗口足够覆盖「手抖双击」和「刷新重放」，
+        # 又不会阻止用户过一会儿想再打一遍（补打场景）。
+        _idempotency_key = '|'.join(sorted(str(a.id) for a in printable))
+        _recent = (
+            AssetLabelPrintJob.objects
+            .filter(
+                requested_by=request.user,
+                status=AssetLabelPrintJob.Status.PENDING,
+                asset_count=len(built),
+                created_at__gte=timezone.now() - timedelta(seconds=30),
+            )
+            .order_by('-created_at')
+        )
+        job = None
+        for candidate in _recent:
+            _payload = candidate.payload or {}
+            _labels = _payload.get('labels') or []
+            _candidate_key = '|'.join(sorted(
+                str(item.get('asset_id', '')) for item in _labels
+            ))
+            if _candidate_key == _idempotency_key:
+                job = candidate
+                break
+
+        if job is not None:
+            messages.info(
+                request,
+                f'该批次标签刚刚已提交过（{job.asset_count} 张），未重复创建打印作业。',
+            )
+            return redirect(f"{reverse('warehouse_qr_labels')}?{urlencode({'asset_ids': asset_ids}, doseq=True)}")
+
         job = AssetLabelPrintJob.objects.create(
             payload=labels_to_print_payload(built),
             asset_count=len(built),
@@ -7145,19 +7187,60 @@ def quick_purchase_receive_view(request):
             if not location:
                 raise WorkflowError('请选择目标库位。')
 
-            purchase_request, order, receipt = quick_purchase_receive(
-                actor=request.user,
-                stock_item=stock_item,
-                quantity=request.POST.get('quantity'),
-                unit_cost=request.POST.get('unit_cost'),
-                supplier_name=request.POST.get('supplier_name', ''),
-                warehouse=warehouse,
-                location=location,
-                received_date=request.POST.get('received_date') or None,
-                note=request.POST.get('note', ''),
+            # 2026-12-09 R19-P1-01：并发提交会撞 SQLite 写锁。
+            #
+            # 实测 8 个并发提交：只有 1 次成功，7 次抛
+            # OperationalError: database is locked。
+            # 数据本身没有重复入账（事务回滚生效），但用户提交会丢失。
+            #
+            # 两道防线：
+            #   1. sqlite_write_lock —— 应用层文件锁串行化，
+            #      让并发写排队而不是直接失败（SQLite 写锁是库级的，
+            #      busy_timeout 对长事务排队无效）。
+            #   2. retry_database_operation —— 兜底重试，
+            #      处理极短窗口的锁竞争。
+            from apps.common.database import retry_database_operation
+            from apps.common.sqlite_write_lock import (
+                SqliteWriteLockTimeout,
+                sqlite_write_lock,
+            )
+
+            def _do_quick_purchase():
+                return quick_purchase_receive(
+                    actor=request.user,
+                    stock_item=stock_item,
+                    quantity=request.POST.get('quantity'),
+                    unit_cost=request.POST.get('unit_cost'),
+                    supplier_name=request.POST.get('supplier_name', ''),
+                    warehouse=warehouse,
+                    location=location,
+                    received_date=request.POST.get('received_date') or None,
+                    note=request.POST.get('note', ''),
+                )
+
+            with sqlite_write_lock():
+                purchase_request, order, receipt = retry_database_operation(
+                    _do_quick_purchase, attempts=3,
+                )
+        except SqliteWriteLockTimeout:
+            messages.error(
+                request,
+                '当前同时提交的入库请求较多，系统繁忙，请稍后重试。'
+                '（本次未产生任何入库记录）',
             )
         except WorkflowError as exc:
             messages.error(request, str(exc))
+        except OperationalError as exc:
+            # 重试耗尽后仍锁冲突：给明确中文提示，而不是 500。
+            message = str(exc).lower()
+            if 'locked' in message or 'busy' in message:
+                messages.error(
+                    request,
+                    '当前同时提交的入库请求较多，系统繁忙，请稍后重试。'
+                    '（本次未产生任何入库记录）',
+                )
+            else:
+                messages.error(request, f'快捷入库失败：{exc}')
         except Exception as exc:  # noqa: BLE001 - 兜底，避免 500
             messages.error(request, f'快捷入库失败：{exc}')
         else:

@@ -71,6 +71,24 @@
 
 ## 二、按轮次归档的问题清单
 
+### 2026-12-09 第十九轮（本地稳定性、写并发与恢复复测）
+
+评测方式：隔离 SQLite、同一 Django 进程 10 轮只读稳定性、真实 HTTP 快捷采购并发、SQLite 备份恢复副本。未连接 NUC，未修改业务代码。
+
+| 编号 | 含义 | 定义出处 | 状态 |
+|---|---|---|---|
+| R19-P1-01 | 快捷采购 HTTP 入口 8 并发提交中 7 次返回 `database is locked` 业务失败，只有 1 次成功，视图没有使用 `retry_database_operation` | `docs/R19-本地稳定性并发与恢复复测报告-20261209.md` §写操作并发 | 已复现 |
+
+### 2026-12-09 第十八轮（真实测试资产与耗材流转 + 浏览器与容量复核）
+
+评测方式：本地隔离 SQLite、真实 Chromium 1248、真实测试资产与耗材对象、Django 全量回归和只读容量采样。NUC 未复核，未修改业务代码。
+
+| 编号 | 含义 | 定义出处 | 状态 |
+|---|---|---|---|
+| R18-P1-01 | `backend/apps/common/static/warehouse/print-qr-labels.js` 外层 IIFE 未闭合，Node 语法检查返回 `Unexpected end of input`，标签页发送到贴纸打印机脚本无法解析 | `docs/R18-研发级质量复盘报告-20261209.md` §缺陷详情 | 已复现 |
+| R18-P1-02 | 390px 移动视口访问 `/transactions/` 时 `.transaction-table` 将文档宽度撑到 584px，真实 Chromium 和 `tools/e2e_smoke.js` 均可复现 | `docs/R18-研发级质量复盘报告-20261209.md` §缺陷详情 | 已复现 |
+| R18-P2-01 | 测试开始时 `PROJECT_STATUS.md` 顶部 `git_base: 0afec59` 与实际 `git rev-parse HEAD` 的 `b34e2e3` 不一致，且本轮 NUC release 未复核 | `docs/R18-研发级质量复盘报告-20261209.md` §缺陷详情 | 已修 |
+
 ### 2026-12-08 第十七轮（8 角色 × 全功能 × 全链路 + UX/UI + 甲方验收审查）
 
 评测方式：本地 SQLite 副本（16 个隔离库）+ 真实 Chromium 1248 + Django 全量测试 + 只读探测。
