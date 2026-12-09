@@ -4,6 +4,83 @@
 
 ## Unreleased
 
+### 2026-12-09（第二批）：R17 技术债修复（P3-11/12/13/01/04/05）
+
+提交 `0afec59`，部署 `20261209_130949-0afec59`（迁移 `common.0017`）。
+
+**P3-11 审计补 IP / User-Agent 快照**
+
+- `OperationAuditLog` 新增 `ip_address`（优先 X-Forwarded-For）、
+  `user_agent`（截断 255）两字段。
+- 新增 `apps/common/audit_context.py`：thread-local 存当前请求，
+  `AuditContextMiddleware` 在请求进入/退出时设置/清理。
+- `record_operation` 自动从 thread-local 读 IP/UA，**无需改 100+ 个调用点**。
+- 为什么用 thread-local：调用点散落服务层，逐个加 `request` 参数侵入太大、易漏；
+  本项目未用 async view，中间件方案安全。
+
+**P3-12 权限拒绝写安全审计**
+
+- 新增 `record_permission_denied()`：写 `SecurityAuditEvent`
+  （`event_type='permission_denied'`），metadata 存 `{path, reason}`，
+  IP 与主体走已有哈希（与登录审计口径一致，不存明文）。
+- `role_required` 两类拒绝都留痕：
+  `not_authenticated`（未登录访问，可能是扫描器）、
+  `insufficient_role`（已登录越权尝试）。
+- **去噪**：同一主体 + 同一 IP + 同一路径，1 小时内只记一次。
+  本地实测：同路径连访 3 次记录数不变；换路径或换 IP 各 +1。
+- 为什么写 `SecurityAuditEvent` 而非 `OperationAuditLog`：
+  后者是业务变更审计，权限拒绝不是业务变更，混入会污染业务审计。
+
+**P3-13 PostgreSQL 触发器复核（现场完成）**
+
+- 复核结果：**5 张审计表全部有 `warehouse_immutable_audit` 触发器（enabled）**：
+  `common_operationauditlog`、`common_securityauditevent`、
+  `inventory_assetlifecycleevent`、`inventory_assetdomainchange`、
+  `inventory_assetstatecorrection`。
+- 实测 UPDATE 被数据库直接拒绝：
+  `ERROR: audit records are append-only: public.common_securityauditevent`。
+- 结论：生产 PostgreSQL 下审计「只增不改」有数据库层保护，
+  即使 raw SQL 也无法篡改；SQLite 开发环境仅应用层保护。
+
+**P3-01 title 与 h1 文案一致**
+
+7 个模板的浏览器标签页标题统一为页面 h1 文案（保留系统名后缀）：
+`asset_lookup`（资产检索→综合检索）、`controlled_asset_delete`、
+`inventory_import`、`low_stock_alerts`、`purchase_draft_form`、
+`supplier_reconciliation`、`warehouse_qr_labels`。
+
+**P3-04 日期展示格式统一**
+
+- `Y-m-d H:i:s`（3 处）→ `Y-m-d H:i`，后台展示不需要秒级精度。
+- **保留 `date:'c'`（2 处）不改**：这两处是 hidden input 的「乐观锁」版本比对值
+  （`holder-expected_asset_updated_at`），必须保留 ISO 8601 完整精度，
+  改成展示格式会让并发更新检测失效。这是有意的例外。
+- 日期格式收敛为三种：`Y-m-d`（详情/导出 51 处）、
+  `Y-m-d H:i`（列表 28 处）、`m-d H:i`（紧凑表格 5 处）。
+
+**P3-05 角色标签按实际角色显示**
+
+`_user_role_label` 此前只判断 `is_operator`，导致只读/报表/审批三类角色
+都显示「仓库人员」，与「只读访客」定位不符。现按角色组给出准确标签：
+`warehouse_role_viewer`→只读访客、`warehouse_role_editor`→录入人员、
+`warehouse_role_operator`→执行人员、`warehouse_role_approver`→审批人员。
+
+**测试与验证**
+
+- Django 全量 1024 通过 / 22 跳过；`manage.py check` 无问题；
+  模板编译/结构/注释 各 70/70；`makemigrations --check` No changes detected。
+- 功能验证 16/16：IP/UA 写入、权限拒绝记录与去噪 3/3、
+  title 一致 7/7、日期格式收敛、角色标签 4 种齐备。
+- 部署验证：迁移 `common.0017` 已应用、审计表新字段存在、
+  5 表触发器齐全、服务健康、无错误日志。
+
+**副作用说明**
+
+测试 `permission_denied` 审计时在本地库写入 3 条记录。
+审计表 append-only（`ImmutableAuditMixin` + PG 触发器），这 3 条无法删除——
+设计如此，不影响业务数据，仅在本地开发库。
+
+
 ### 2026-12-09：R17 全角色评测缺陷修复（功能 21 条 + UX 12 条）
 
 来源：`docs/R17-全角色全功能测试记录-20261208.md`（本轮全角色评测登记 52 条缺陷）。

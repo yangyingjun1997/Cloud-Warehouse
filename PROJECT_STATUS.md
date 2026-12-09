@@ -2,21 +2,50 @@
 # 机器可读状态块（2026-11-23 加入）
 # 目的：接手者 3 秒内知道「当前停在哪」，不必读完正文。
 # 更新规则：每次部署或状态变更后同步此块；正文可以落后，此块不能落后。
-git_base: 3949960
+git_base: 0afec59
 working_tree: clean（仅 MaterialIMS exe 与 release-manifest.json 两个既有未跟踪文件；R17 功能+UX 修复已全部提交并部署）
-release_deployed: 20261209_123236-20261209-123227-3949960（192.168.23.41，2026-12-09T12:32:50，working_tree_dirty=false）
+release_deployed: 20261209_131003-20261209-130949-0afec59（192.168.23.41，2026-12-09T13:10:08，working_tree_dirty=false）
 release_working_tree_dirty: false
-tests: 1024 passed / 22 skipped（本地 SQLite）；本地 Chromium 四角色 36/36；PostgreSQL 并发专项 8/8（2026-12-08）
-migrations_applied: [inventory.0034_alter_assetlifecycleevent_event_type（2026-12-09 已应用）]
+tests: 1024 passed / 22 skipped（本地 SQLite）；本地 Chromium 四角色 36/36；技术债功能验证 16/16；PG 审计触发器复核 5/5；PostgreSQL 并发专项 8/8（2026-12-08）
+migrations_applied: [inventory.0034_alter_assetlifecycleevent_event_type, common.0017_operationauditlog_ip_address_and_more（均 2026-12-09 已应用）]
 blocking: []
-open_issues: [R17-P2-10 HID扫码待真机, R17-P2-20 移动端搜索待方案, R17-P3 剩余 9 条, R16/R15 待现场验收, 数据治理-待母版重导]
+open_issues: [R17-P2-10 HID扫码待真机, R17-P2-20 移动端搜索待方案, R17-P2-21/22 数据治理待母版重导, R17-P3-08/09/10 待业务确认, R16/R15 待现场验收]
 issue_index: ISSUES.md
-updated: 2026-12-09T12:50+08:00
+updated: 2026-12-09T13:20+08:00
 ---
 
 # Project Status
 
 更新时间：2026-12-08
+
+### 2026-12-09 第十七轮修复（第二批）：R17 技术债（已部署）
+
+- **三态基线**：
+  - Git 已提交基线 `0afec59`
+  - 本地工作区 clean
+  - 服务器 release `20261209_131003-20261209-130949-0afec59`
+    （2026-12-09T13:10:08，`working_tree_dirty=false`，迁移 `common.0017` 已应用）
+
+- **修复范围（6 项）**：
+  - `P3-11` 审计补 IP/UA：`OperationAuditLog` 新增两字段 +
+    thread-local 中间件，`record_operation` 自动附带，无需改 100+ 调用点
+  - `P3-12` 权限拒绝写审计：`SecurityAuditEvent(permission_denied)`，
+    区分未登录/越权两类，1 小时同主体+IP+路径去噪
+  - `P3-13` **PostgreSQL 触发器复核（现场完成）**：
+    5 张审计表全部有 `warehouse_immutable_audit` 触发器，
+    实测 UPDATE 被拒 `audit records are append-only`
+  - `P3-01` 7 个模板 title 统一为 h1 文案
+  - `P3-04` `Y-m-d H:i:s` → `Y-m-d H:i`（3 处）；
+    **保留 `date:'c'`（2 处乐观锁，有意例外）**
+  - `P3-05` 角色标签按角色组区分（只读访客/录入/执行/审批）
+
+- **验证**：
+  - Django 全量 1024 通过 / 22 跳过；模板 70/70；无迁移遗漏
+  - 功能验证 16/16（IP/UA 写入、权限拒绝与去噪 3/3、title 7/7、日期收敛、角色标签）
+  - 部署验证：迁移已应用、审计表字段存在、5 表触发器齐全、服务健康、无错误日志
+
+- **副作用**：本地测试写入 3 条 `permission_denied` 审计记录。
+  审计表 append-only，无法删除——设计如此。
 
 ### 2026-12-09 第十七轮修复：R17 缺陷修复（功能 21 条 + UX 12 条，已部署）
 
