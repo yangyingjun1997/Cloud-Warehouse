@@ -821,6 +821,16 @@ def workflow_detail(request, request_id):
             WorkflowRequest.Status.CLOSED,
         }
     )
+    # M20 红冲（2026-12-14）：仅管理员，且只对已执行的借用/领用单开放。
+    can_reverse = bool(
+        is_system_administrator(request.user)
+        and workflow_request.status == WorkflowRequest.Status.DONE
+        and workflow_request.request_type in {
+            WorkflowRequest.RequestType.BORROW,
+            WorkflowRequest.RequestType.ISSUE,
+        }
+        and workflow_request.reversed_at is None
+    )
     if request.method == 'POST':
         action = request.POST.get('action')
         comment = request.POST.get('comment', '').strip()
@@ -855,6 +865,20 @@ def workflow_detail(request, request_id):
                 retry_database_operation(lambda: hide_request_for_applicant(workflow_request, request.user))
                 messages.success(request, '申请已从“我的申请”中删除，审计记录仍由管理员保留。')
                 return redirect('request_list')
+            elif action == 'reverse' and can_reverse:
+                # M20：红冲已执行的借用/领用单，生成红字归还单。
+                from apps.workflow.reversal_services import ReversalError, reverse_workflow_request
+
+                try:
+                    red = reverse_workflow_request(workflow_request, request.user, comment)
+                    messages.success(
+                        request,
+                        f'已红冲单据 {workflow_request.request_no}，'
+                        f'生成红字单 {red.request_no}，资产已回库。',
+                    )
+                except ReversalError as exc:
+                    messages.error(request, str(exc))
+                return redirect('workflow_detail', request_id=workflow_request.id)
             else:
                 raise WorkflowError('当前状态不允许执行该操作。')
         except WorkflowError as exc:
@@ -870,4 +894,5 @@ def workflow_detail(request, request_id):
         'can_process': can_process,
         'can_withdraw': can_withdraw,
         'can_hide': can_hide,
+        'can_reverse': can_reverse,
     })

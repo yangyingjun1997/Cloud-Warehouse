@@ -39,6 +39,7 @@ class WorkflowRequest(UUIDModel, TimeStampedModel):
         DONE = 'done', '已完成'
         CANCELED = 'canceled', '已取消'
         CLOSED = 'closed', '异常关闭'
+        REVERSED = 'reversed', '已红冲'
 
     request_no = models.CharField(max_length=80, unique=True, default='')
     inventory_no = models.CharField(max_length=80, unique=True, null=True, blank=True)
@@ -121,6 +122,20 @@ class WorkflowRequest(UUIDModel, TimeStampedModel):
     is_quick_process = models.BooleanField(default=False)
     contact_source = models.CharField(max_length=32, blank=True, default='')
     is_hidden_by_applicant = models.BooleanField(default=False)
+
+    # ── 红冲字段（2026-12-14 M20）─────────────────────────────
+    reversed_at = models.DateTimeField('红冲时间', null=True, blank=True)
+    reversed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name='红冲操作人',
+        on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='reversed_workflow_requests',
+    )
+    reverse_reason = models.TextField('红冲原因', blank=True, default='')
+    reverse_request = models.OneToOneField(
+        'self', verbose_name='红字单',
+        on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='reversed_from',
+    )
 
     class Meta:
         ordering = ['-created_at']
@@ -383,6 +398,20 @@ class PurchaseReceipt(UUIDModel, TimeStampedModel):
     # 为空表示历史数据（迁移前的到货登记），不参与去重。
     client_operation_id = models.UUIDField(
         '客户端操作编号', null=True, blank=True, editable=False, db_index=True,
+    )
+
+    # ── 红冲字段（2026-12-14 M20）─────────────────────────────
+    reversed_at = models.DateTimeField('红冲时间', null=True, blank=True)
+    reversed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name='红冲操作人',
+        on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='reversed_purchase_receipts',
+    )
+    reverse_reason = models.TextField('红冲原因', blank=True, default='')
+    reverse_request = models.ForeignKey(
+        'WorkflowRequest', verbose_name='红字出库单',
+        on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='reversed_purchase_receipts',
     )
 
     class Meta:

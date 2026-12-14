@@ -410,6 +410,65 @@ Status: planned only; not implemented. Blocked on prerequisites below.
 8. NUC PostgreSQL 冒烟和健康检查
 9. 更新 PROJECT_STATUS 与 CHANGELOG
 
+## M20 单据红冲机制（2026-12-14 起）
+
+Status: planned. 借鉴 GreaterWMS 的 reverse/revert 设计，补齐已执行单据的纠错能力。
+
+### 背景
+
+当前系统已有「取消/撤回」能力，但只对**未执行**的单据生效：
+
+| 单据 | 当前能力 |
+|---|---|
+| 申请单 `WorkflowRequest` | 可撤回（`canceled`），但仅限未执行 |
+| 采购订单 `PurchaseOrder` | 可取消 |
+| 盘点任务 / 维修 / 交接 / 标签作业 | 可取消 |
+
+**缺口**：已执行（`done`）的单据一旦出错，只能新开一张反向单人工抵消，
+没有原子性保证、没有双向关联、审计链断裂。
+
+代码里已有提示（`state_services.py`）：
+> 资产已处于最终状态，必须通过冲销或反向业务单据处理。
+
+但「冲销」功能未实现。
+
+### 范围（P1 两类）
+
+| 单据 | 红冲后效果 |
+|---|---|
+| **借用 / 领用单**（已执行） | 生成红字归还单，资产回库；原单标 `reversed` |
+| **采购入库单**（已执行） | 生成红字出库单，库存扣减；原单标 `reversed` |
+
+P2/P3（归还单、盘点调整）本期不做。
+
+### 设计约束
+
+1. **原单不可修改业务数据**，只追加红冲状态：
+   `reversed_at`、`reversed_by`、`reverse_reason`、`reversed_by_request`（红字单外键）
+2. **生成红字单**与原子单双向关联，红字单本身不能再红冲
+3. **权限**：仅系统管理员可红冲（`is_system_administrator`）
+4. **必须填原因**（最少 5 字符）
+5. **审计**：写 `OperationAuditLog`，action = `workflow_reversed` / `purchase_receipt_reversed`
+6. **资产履历**：红冲生成的生命周期事件标注「红冲」
+7. **幂等**：已红冲的单再次提交返回明确错误，不重复生成红字单
+8. **事务**：整个红冲在一个 `transaction.atomic()` 内
+
+### 验收
+
+- 借出单红冲后：资产回到 `in_stock`、`current_holder` 清空、Holding/Loan 对应回收
+- 采购入库单红冲后：`StockItem.quantity` 回到入库前的值
+- 原单 `status` 变为 `reversed`，页面上有明确标识
+- 红字单与原单互相可跳转
+- 重复红冲被拒绝
+- 非管理员红冲被拒绝
+- 全量测试通过，新增回归测试覆盖上述场景
+
+### 不做
+
+- 归还单红冲（P2）
+- 盘点调整红冲（P3）
+- 已红冲单据的「取消红冲」（不支持二次反转，需新开正向单）
+
 ## Rollback
 
 - 代码：使用部署脚本生成的部署前代码快照。
