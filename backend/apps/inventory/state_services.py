@@ -19,7 +19,7 @@ RETURNABLE_ASSET_STATUSES = frozenset({
     Asset.Status.BORROWED,
     Asset.Status.ISSUED,
     Asset.Status.SHIPPED_OUT,
-    # 迁移期兼容旧台账；完成 11.2 数据核对后可删除。
+    # 迁移期兼容旧台账；完成历史数据核对后可删除。
     Asset.Status.INTERNAL_BORROW,
     Asset.Status.PENDING_RETURN,
 })

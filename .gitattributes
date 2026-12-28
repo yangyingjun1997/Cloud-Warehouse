@@ -1,0 +1,16 @@
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.exe binary
+*.zip binary
+*.xlsx binary
+*.sqlite3 binary
+
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.sh text eol=lf

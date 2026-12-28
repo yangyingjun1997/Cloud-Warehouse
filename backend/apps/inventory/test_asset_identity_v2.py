@@ -43,7 +43,7 @@ class AssetIdentityV2Test(TestCase):
         self.rnd_location = Location.objects.create(warehouse=self.rnd_warehouse, name='R01', code='R01')
         self.market_domain = InventoryDomain.objects.get(code='MARKET')
         self.rnd_domain = InventoryDomain.objects.get(code='RND')
-        # 0024 迁移已从真实台账预置基础资料，这里复用而不是重复创建。
+        # 0024 迁移已预置通用示例基础资料，这里复用而不是重复创建。
         self.manufacturer, _ = Manufacturer.objects.get_or_create(
             code='HIK', defaults={'name': '海康威视'},
         )
