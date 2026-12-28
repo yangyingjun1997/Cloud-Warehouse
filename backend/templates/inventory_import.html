@@ -1,0 +1,353 @@
+{% extends "web_base.html" %}
+{% load person %}
+{% block title %}Excel 导入 / 导出 - 资产仓库管理系统{% endblock %}
+{% block crumb %}仓库管理 / Excel 导入{% endblock %}
+{% block content %}
+{% comment %}
+Excel 导入页（2026-12-04 第 5 批重排）
+
+用户要求：
+  「一大堆没用的数据。整体结构改成左右分布，只留两个容器，
+    左边上传容器占约 1/4，右边最近导入记录约占 3/4，
+    删除或者将两种模式区别文字缩小放到顶部或者底部一栏提示即可」
+
+改动：
+  1. 左右两栏布局：左 1fr（上传） / 右 3fr（最近导入）
+  2. 删除「两种模式的区别」独立 panel，压缩成顶部一行提示
+  3. 预检结果保留，展开在上传容器下方（同一列）
+  4. 修正标题重复（原为「Excel Excel 导入/导出」）
+{% endcomment %}
+<div class="page-list import-page">
+
+  <style nonce="{{ csp_nonce }}">
+    /* 影响预估面板 */
+    .impact-panel { margin: 10px 0 0; padding: 10px 12px; background: #f3f9f8; border: 1px solid #c5ded9; border-radius: 7px; }
+    .impact-panel h3 { margin: 0 0 8px; font-size: 12px; }
+    .impact-panel ul { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; }
+    .impact-panel li { color: var(--muted); font-size: 11px; }
+    .impact-panel li strong { color: var(--ink); font-size: 13px; }
+    .impact-panel li.impact-warn { color: #a34e42; }
+    .impact-panel li.impact-warn strong { color: #a34e42; }
+    .impact-panel .impact-note { margin: 8px 0 0; color: var(--muted); font-size: 10.5px; line-height: 1.55; }
+    .impact-panel.impact-danger { background: #fff8f6; border-color: #efc2ba; }
+    .impact-panel.impact-danger h3 { color: #873b32; }
+
+    /* 左右两栏：左上传 1/4，右记录 3/4 */
+    .import-workspace {
+      display: grid;
+      grid-template-columns: minmax(260px, 1fr) minmax(0, 3fr);
+      gap: 14px;
+      align-items: stretch;
+      margin-top: 12px;
+      flex: 1 1 auto;
+    }
+    .import-left { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .import-right { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    /* 模式说明压成一行 */
+    .import-mode-hint {
+      margin: 0 0 2px;
+      padding: 6px 10px;
+      font-size: 11px;
+      line-height: 1.5;
+      color: var(--muted);
+      background: #f6f9f9;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+    }
+    .import-mode-hint b { color: var(--ink); font-weight: 600; }
+    /* 窗口较窄时退回单栏 */
+    @media (max-width: 1100px) {
+      .import-workspace { grid-template-columns: 1fr; }
+    }
+    @media (min-width: 761px) {
+      .import-page > .import-workspace { flex: 1 1 auto; min-height: 0; }
+      .import-right > .table-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+      .import-right > .table-panel > .table-scroll { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
+    }
+  </style>
+
+  <div class="page-heading">
+    <div>
+      <h1>Excel 导入 / 导出</h1>
+      <p class="page-copy">V3 工作簿分表管理单件资产与耗材配件；每行须明确新增或更新，系统不猜测。V3 支持完整撤销，V2 遗留模板可上传但不支持撤销。</p>
+    </div>
+    <div class="page-actions">
+      <a class="button button-primary" href="?download=template">下载 V3 填写模板</a>
+      <a class="button button-secondary" href="{% url 'inventory_v3_export' %}">导出当前库存</a>
+      <a class="button button-secondary" href="{% url 'warehouse_management' %}">返回库存中心</a>
+    </div>
+  </div>
+
+  <div class="import-workspace">
+
+    {# ── 左栏：上传（约 1/4）── #}
+    <div class="import-left">
+      <form method="post" enctype="multipart/form-data" class="panel">
+        {% csrf_token %}
+        <div class="panel-head"><h2>上传工作簿</h2><span>.xlsx · ≤10MB</span></div>
+
+        <p class="import-mode-hint">
+          <b>增量</b>：只按行内「新增/更新」执行，未出现的记录不变。
+          <b>全量基准</b>：Excel 中缺失的资产会<b>停用</b>、耗材库存<b>归零</b>（可写审计）。
+        </p>
+
+        <div class="form-grid">
+          <div class="form-field full">
+            <label>Excel 文件 <span class="required">*</span></label>
+            <input type="file" name="workbook" accept=".xlsx" required>
+          </div>
+          <div class="form-field full">
+            <label>导入模式 <span class="required">*</span></label>
+            <select name="mode" id="import-mode">
+              {% for value,label in mode_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="form-field full">
+            <label>警告确认原因
+            <input name="warning_confirmation" placeholder="有重复 SN 等警告时必填"></label>
+            <span class="field-help">没有警告可留空。</span>
+          </div>
+          <div class="form-field full">
+            <label class="checkbox-label"><input id="import-apply" type="checkbox" name="apply" value="1"> 预检通过后立即写入正式库存</label>
+          </div>
+          <div class="form-field full baseline-confirmation" hidden>
+            <label>全量确认文字 <span class="required">*</span></label>
+            <input name="baseline_confirmation" placeholder="请输入：确认全量基准导入">
+            <span class="field-help">仅影响文件中出现的仓库。</span>
+          </div>
+          <div class="form-field full" id="impact-confirm-field" hidden>
+            <label class="checkbox-label"><input id="impact-confirm" type="checkbox" name="impact_confirmation" value="1"> 我已确认上述影响</label>
+            <span class="field-help">先「开始预检」查看影响，确认后勾选再提交才会写入。</span>
+          </div>
+          <div class="form-field full baseline-confirmation" hidden>
+            <label class="checkbox-label"><input id="baseline-double" type="checkbox" name="baseline_double_confirm" value="1"> 我确认：缺失记录将<strong>停用/归零</strong>并写入审计</label>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="button button-primary" type="submit">开始预检</button>
+        </div>
+      </form>
+
+      {% if basedata_preview and basedata_preview.has_missing %}
+      {% comment %}
+        基础资料缺失提示（2026-12-08，A+C 方案）
+
+        背景：V3 模板里带基础资料 sheet（物品分类/类型/仓库库位/客户/供应商/
+             厂家/设备类型/产品型号/维修服务商/项目工单），但导入时只读
+             资产和耗材两张表。结果是仓管填了类型清单也没用，导入仍报
+             「物品类型不存在」，必须先手工建几十个类型。
+
+        现在：预检时解析这些 sheet，算出缺失，这里显示清单 + 一键创建。
+      {% endcomment %}
+      <section class="panel basedata-missing-panel mt-14">
+        <div class="panel-head">
+          <h2>基础资料缺失</h2>
+          <span>共 {{ basedata_preview.total_missing }} 项待创建</span>
+        </div>
+
+        <div class="notice warning mb-14">
+          <strong>这些资料在系统里还不存在，导入会失败。</strong>
+          勾选要创建的类别，系统会按依赖顺序建（分类→类型、仓库→库位、
+          客户→项目→工单），已存在的按代码自动跳过。
+        </div>
+
+        <form method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="create_basedata">
+
+          <div class="basedata-groups">
+            {% for item in basedata_preview.items %}
+              {% if item.missing %}
+              <div class="basedata-group">
+                <div class="basedata-group-head">
+                  <label class="checkbox-inline">
+                    <input type="checkbox" name="basedata_keys" value="{{ item.key }}" checked
+                           data-no-row-nav>
+                    <strong>{{ item.label }}</strong>
+                  </label>
+                  <span class="text-muted text-12">
+                    缺 {{ item.missing }} / 共 {{ item.total }} 项{% if item.existing %}（已有 {{ item.existing }}）{% endif %}
+                  </span>
+                </div>
+                <ul class="basedata-list">
+                  {% for row in item.missing_rows %}
+                  <li>
+                    <span class="code">{{ row.display }}</span>
+                    <small class="text-muted">（Excel 第 {{ row.excel_row }} 行）</small>
+                  </li>
+                  {% endfor %}
+                  {% if item.missing > 200 %}
+                  <li class="text-muted">… 还有 {{ item.missing|add:"-200" }} 项未显示</li>
+                  {% endif %}
+                </ul>
+              </div>
+              {% endif %}
+            {% endfor %}
+          </div>
+
+          <div class="form-actions basedata-actions">
+            <input type="file" name="workbook" accept=".xlsx" required
+                   aria-label="重新选择母版文件">
+            <button class="button button-primary" type="submit"
+                    data-confirm="将按勾选创建基础资料，确认继续？">
+              创建缺失资料
+            </button>
+          </div>
+          <p class="field-help">需要重新选择同一个母版文件（系统不保存临时上传）。</p>
+        </form>
+      </section>
+      {% endif %}
+
+      {# 预检结果放在左栏下方，跟随上传操作 #}
+      {% if selected_batch %}
+      <section class="panel">
+        <div class="panel-head">
+          <h2>预检结果</h2>
+          <span>{{ selected_batch.get_mode_display }} · {{ selected_batch.get_status_display }}</span>
+        </div>
+        <p class="field-help" style="margin:0 0 8px">
+          {{ selected_batch.source_filename }} ·
+          有效行 {{ selected_batch.summary.valid_row_count|default:0 }}
+        </p>
+        <div class="import-summary">
+          <span>资产 {{ selected_batch.summary.asset_count|default:0 }}</span>
+          <span>耗材 {{ selected_batch.summary.stock_item_count|default:0 }}</span>
+          <span>阻断 {{ selected_batch.summary.error_count|default:0 }}</span>
+          <span>警告 {{ selected_batch.summary.warning_count|default:0 }}</span>
+        </div>
+        {% with impact=selected_batch.summary.impact %}
+        {% if impact %}
+        <div class="impact-panel {% if impact.has_destructive %}impact-danger{% endif %}">
+          <h3>执行后的影响预估</h3>
+          <ul>
+            <li>新增资产 <strong>{{ impact.asset_create }}</strong></li>
+            <li>更新资产 <strong>{{ impact.asset_update }}</strong></li>
+            {% if impact.stock_create %}<li>新增耗材 <strong>{{ impact.stock_create }}</strong></li>{% endif %}
+            {% if impact.stock_update %}<li>更新耗材 <strong>{{ impact.stock_update }}</strong></li>{% endif %}
+            {% if impact.has_destructive %}
+            <li class="impact-warn">停用资产 <strong>{{ impact.asset_disable }}</strong></li>
+            <li class="impact-warn">耗材归零 <strong>{{ impact.stock_zero }}</strong></li>
+            {% endif %}
+            {% if impact.asset_update_missing %}<li class="impact-warn">标记更新但库中不存在 <strong>{{ impact.asset_update_missing }}</strong></li>{% endif %}
+          </ul>
+          {% if impact.has_destructive %}
+          <p class="impact-note">⚠ 本次有停用/归零动作。仍有业务关系（借用中、维修中、已预占）的记录会被系统自动阻断整批写入。</p>
+          {% else %}
+          <p class="impact-note">本次没有停用或归零动作，只有新增与更新。</p>
+          {% endif %}
+        </div>
+        {% endif %}
+        {% endwith %}
+        {% if selected_batch.status == 'imported' and selected_batch.summary.reversible == False %}
+        <div class="notice warning my-10">该批次使用 V2 模板导入，未记录可逆变更账本，<strong>不支持自动撤销</strong>。如需回退请从数据库备份恢复；后续导入请使用页面顶部提供的 V3 模板。</div>
+        {% endif %}
+
+        {% comment %}
+          撤销入口（2026-12-04 补回）
+          重写页面时曾漏掉，导致 test_rollback_block_still_requires_mutations 失败。
+          条件：系统管理员 + 批次已导入 + 有 mutations 账本。
+        {% endcomment %}
+        {% if user_is_system_admin and selected_batch.status == 'imported' and selected_batch.mutations.exists %}
+        <details class="danger-zone mt-10">
+          <summary>撤销本批导入</summary>
+          <form method="post" action="{% url 'inventory_import_rollback' selected_batch.id %}" class="form-grid">
+            {% csrf_token %}
+            <div class="form-field full">
+              <label>确认批次 ID <span class="required">*</span></label>
+              <input name="confirmation" required placeholder="{{ selected_batch.id }}">
+              <small class="field-help">存在后续业务记录或导入后被修改时，系统会阻止整批撤销。</small>
+            </div>
+            <div class="form-field full">
+              <label>撤销原因 <span class="required">*</span></label>
+              <input name="reason" required maxlength="255">
+            </div>
+            <div class="form-actions">
+              <button class="button button-danger" type="submit">检查并完整撤销</button>
+            </div>
+          </form>
+        </details>
+        {% endif %}
+      </section>
+      {% endif %}
+    </div>
+
+    {# ── 右栏：最近导入（约 3/4）── #}
+    <div class="import-right">
+      {% if selected_issues %}
+      <section class="panel table-panel mt-10">
+        <div class="panel-head"><h2>问题明细</h2><span>{{ selected_issues|length }} 条</span></div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th>工作表</th><th>行号</th><th>级别</th><th>说明</th><th>处理状态</th></tr></thead>
+            <tbody>
+              {% for issue in selected_issues %}
+              <tr>
+                <td>{{ issue.sheet_name }}</td>
+                <td>{{ issue.row_number|default:'-' }}</td>
+                <td>{{ issue.get_severity_display }}</td>
+                <td>{{ issue.message }}</td>
+                <td>{% if issue.resolved %}已处理{% else %}待处理{% endif %}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="5"><div class="empty-state">预检未发现问题</div></td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      {% endif %}
+
+      <section class="panel table-panel">
+        <div class="panel-head"><h2>最近导入</h2><span>最近 12 次</span></div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>文件</th><th>模式</th><th>状态</th><th>处理数量</th>
+                <th>问题</th><th>执行人</th><th>时间</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for batch in recent_batches %}
+              <tr>
+                <td><a class="table-action" href="?batch={{ batch.id }}">{{ batch.source_filename }}</a></td>
+                <td>{{ batch.get_mode_display }}</td>
+                <td>{{ batch.get_status_display }}</td>
+                <td>{{ batch.imported_asset_count|add:batch.imported_stock_item_count }}</td>
+                <td>{{ batch.issue_count }}</td>
+                <td>{{ batch.created_by|person_label|default:'系统' }}</td>
+                <td>{{ batch.created_at|date:'Y-m-d H:i' }}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="7"><div class="empty-state">暂无导入记录</div></td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+  </div>
+
+  <script nonce="{{ csp_nonce }}">
+    const mode = document.getElementById('import-mode');
+    const apply = document.getElementById('import-apply');
+    const impactField = document.getElementById('impact-confirm-field');
+
+    function syncMode() {
+      const isBaseline = mode.value === 'baseline';
+      const willApply = apply.checked;
+      document.querySelectorAll('.baseline-confirmation').forEach((el) => {
+        el.hidden = !isBaseline || !willApply;
+      });
+      if (impactField) impactField.hidden = !willApply;
+    }
+
+    mode.addEventListener('change', syncMode);
+    apply.addEventListener('change', syncMode);
+    syncMode();
+  </script>
+
+</div>{# /.page-list #}
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends "web_base.html" %}
+{% load person %}
+{% block title %}审计日志 - 资产仓库管理系统{% endblock %}
+{% block crumb %}系统设置 / 审计日志{% endblock %}
+{% block content %}
+<div class="page-list">
+
+<div class="page-heading">
+  <div><h1>审计日志</h1><p class="page-copy">查看账号、单据和库存操作的留痕。</p></div>
+  <span class="tag neutral">当前筛选 {{ audit_logs.paginator.count }} 条</span>
+</div>
+
+<form method="get" class="filter-unified mt-14">
+  <input class="filter-unified-search" name="q" value="{{ query }}"
+         placeholder="摘要、动作、对象或操作人" aria-label="关键词">
+  <button class="button button-primary" type="submit">搜索</button>
+  <a class="button filter-clear" href="?" title="清空筛选">清空</a>
+  <details class="filter-advanced">
+    <summary>高级筛选{% if selected_actor or selected_action or selected_target_model or target_id or start_date or end_date %}<span class="filter-badge">1</span>{% endif %}</summary>
+    <div class="filter-unified-body">
+      <div class="filter-field">
+        <label for="f-actor">操作人</label>
+        <select id="f-actor" name="actor">
+          <option value="">全部操作人</option>
+          {% for actor in actors %}<option value="{{ actor.username }}" {% if selected_actor == actor.username %}selected{% endif %}>{{ actor.username }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="f-action">操作动作</label>
+        <select id="f-action" name="action">
+          <option value="">全部动作</option>
+          {% for value in actions %}<option value="{{ value }}" {% if selected_action == value %}selected{% endif %}>{{ value }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="f-model">业务对象</label>
+        <select id="f-model" name="target_model">
+          <option value="">全部对象</option>
+          {% for value in target_models %}<option value="{{ value }}" {% if selected_target_model == value %}selected{% endif %}>{{ value }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="f-targetid">对象编号</label>
+        <input id="f-targetid" name="target_id" value="{{ target_id }}" placeholder="UUID">
+      </div>
+      <div class="filter-field">
+        <label for="f-start">开始日期</label>
+        <input id="f-start" type="date" name="start_date" value="{{ start_date }}">
+      </div>
+      <div class="filter-field">
+        <label for="f-end">结束日期</label>
+        <input id="f-end" type="date" name="end_date" value="{{ end_date }}">
+      </div>
+      <div class="filter-unified-actions">
+        <button class="button button-primary" type="submit">应用筛选</button>
+      </div>
+    </div>
+  </details>
+</form>
+
+<section class="panel mt-14 table-panel">
+  <div class="panel-head"><h2>操作记录</h2><span>第 {{ audit_logs.number }} / {{ audit_logs.paginator.num_pages }} 页</span></div>
+  <div class="table-scroll"><table class="data-table"><thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>业务对象</th><th>对象编号</th><th>摘要</th><th>详情</th></tr></thead><tbody>
+    {% for log in audit_logs %}
+      <tr>
+        <td>{{ log.created_at|date:'Y-m-d H:i' }}</td><td>{{ log.actor|person_label|default:'系统' }}</td><td><span class="tag neutral">{{ log.action }}</span></td><td>{{ log.target_model }}</td><td class="code">{{ log.target_id|default:'-' }}</td><td>{{ log.summary|default:'-' }}</td>
+        <td><details><summary>查看变更</summary><div class="audit-detail"><strong>变更前</strong><pre>{{ log.before_json }}</pre><strong>变更后</strong><pre>{{ log.after_json }}</pre></div></details></td>
+      </tr>
+    {% empty %}<tr><td colspan="7"><div class="empty-state">
+          <p>没有匹配的审计记录。</p>
+          <p class="text-muted text-12">所有业务动作都会记录在这里。如果刚操作过却看不到，试着清空筛选条件。</p>
+        </div></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if audit_logs.paginator.num_pages > 1 %}
+    <div class="form-actions"><a class="button button-secondary" {% if audit_logs.has_previous %}href="?q={{ query|urlencode }}&actor={{ selected_actor|urlencode }}&action={{ selected_action|urlencode }}&target_model={{ selected_target_model|urlencode }}&target_id={{ target_id|urlencode }}&start_date={{ start_date }}&end_date={{ end_date }}&page={{ audit_logs.previous_page_number }}"{% else %}aria-disabled="true"{% endif %}>上一页</a><span>第 {{ audit_logs.number }} / {{ audit_logs.paginator.num_pages }} 页</span><a class="button button-secondary" {% if audit_logs.has_next %}href="?q={{ query|urlencode }}&actor={{ selected_actor|urlencode }}&action={{ selected_action|urlencode }}&target_model={{ selected_target_model|urlencode }}&target_id={{ target_id|urlencode }}&start_date={{ start_date }}&end_date={{ end_date }}&page={{ audit_logs.next_page_number }}"{% else %}aria-disabled="true"{% endif %}>下一页</a></div>
+  {% endif %}
+</section>
+
+  {% include "includes/pagination.html" %}
+
+</div>{# /.page-list #}
+{% endblock %}

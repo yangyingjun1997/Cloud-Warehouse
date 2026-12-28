@@ -1,0 +1,13 @@
+[Unit]
+Description=Periodic Cloudflare Tunnel health self-heal for 资产仓库
+Documentation=https://developers.cloudflare.com/cloudflare-one/connections/connect-apps
+
+[Timer]
+# 每 10 分钟检查一次。判断依据是 metrics 里的实时连接数，
+# 不是日志事件，因此不会被时间窗口影响。
+OnBootSec=5min
+OnUnitActiveSec=10min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

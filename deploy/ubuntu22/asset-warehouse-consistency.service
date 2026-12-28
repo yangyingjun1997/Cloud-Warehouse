@@ -1,0 +1,14 @@
+[Unit]
+Description=After-sales Warehouse data consistency check
+After=network-online.target postgresql.service asset-warehouse.service asset-warehouse-backup.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=warehouse
+Group=warehouse
+WorkingDirectory=/opt/asset-warehouse/current/backend
+EnvironmentFile=/srv/asset-warehouse/app.env
+ExecStart=/opt/asset-warehouse/current/venv/bin/python manage.py check_data_consistency --notify
+NoNewPrivileges=true
+PrivateTmp=true

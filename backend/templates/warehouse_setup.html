@@ -1,0 +1,46 @@
+{% extends "web_base.html" %}
+
+{% block title %}{{ section_title }} - 仓库管理{% endblock %}
+{% block crumb %}仓库管理 / {{ section_title }}{% endblock %}
+
+{% block content %}
+<div class="page-list">
+
+  <div class="page-heading"><div><h1>{{ section_title }}</h1><p class="page-copy">基础资料由仓库管理员维护。</p></div>
+    <div class="page-actions">
+  {% comment %}
+    基础资料页操作区（2026-12-03 精简）
+    用户要求：删掉「全部配置」和「Django 维护后台」按钮。
+    理由：中间全览页多余；admin 只在个人中心放一个入口即可。
+  {% endcomment %}
+  <a class="button button-primary" href="{% url 'warehouse_setup_create' section %}">新建{{ section_title }}</a>
+</div>
+  </div>
+  <nav class="management-tabs" aria-label="基础资料分类">{% for key, title in setup_sections %}<a class="management-tab {% if section == key %}active{% endif %}" href="{% url 'warehouse_setup' key %}">{{ title }}</a>{% endfor %}</nav>
+  <section class="panel mt-14"><div class="table-scroll"><table class="data-table">
+    <thead>
+      {% if section == 'warehouses' %}<tr><th>仓库名称</th><th>仓库编码</th><th>位置说明</th><th>状态</th><th></th></tr>
+      {% elif section == 'locations' %}<tr><th>所属仓库</th><th>库位名称</th><th>库位编码</th><th>库位说明</th><th>状态</th><th></th></tr>
+      {% elif section == 'categories' %}<tr><th>分类名称</th><th>分类编码</th><th></th></tr>
+      {% elif section == 'item-types' %}<tr><th>物品类型</th><th>类型编码</th><th>管理方式</th><th>单位</th><th>安全库存</th><th></th></tr>
+      {% elif section == 'projects' %}<tr><th>项目名称</th><th>项目编号</th><th>客户</th><th>状态</th><th></th></tr>
+      {% elif section == 'work-orders' %}<tr><th>工单名称</th><th>工单编号</th><th>项目</th><th>客户</th><th>状态</th><th></th></tr>
+      {% elif section == 'asset-type-codes' %}<tr><th>设备类型名称</th><th>类型代码</th><th>说明</th><th>状态</th><th></th></tr>
+      {% elif section == 'product-model-codes' %}<tr><th>型号名称</th><th>型号代码</th><th>SC 编码前缀</th><th>设备类型</th><th>生产厂家</th><th>状态</th><th></th></tr>
+      {% else %}<tr><th>名称</th><th>编码</th><th>联系人</th><th>联系电话</th><th>状态</th><th></th></tr>{% endif %}
+    </thead>
+    <tbody>{% for entry in entries %}
+      {% if section == 'warehouses' %}<tr><td><strong>{{ entry.name }}</strong></td><td class="code">{{ entry.code }}</td><td>{{ entry.location_desc|default:'-' }}</td><td>{% if entry.is_active %}<span class="tag is-active">启用</span>{% else %}<span class="tag is-inactive">停用</span>{% endif %}</td><td><a class="table-action" href="{% url 'warehouse_setup_edit' section entry.id %}">编辑</a></td></tr>
+      {% elif section == 'locations' %}<tr><td>{{ entry.warehouse.name }}</td><td><strong>{{ entry.name }}</strong></td><td class="code">{{ entry.code }}</td><td>{{ entry.description|default:'-' }}</td><td>{% if entry.is_active %}<span class="tag is-active">启用</span>{% else %}<span class="tag is-inactive">停用</span>{% endif %}</td><td><a class="table-action" href="{% url 'warehouse_setup_edit' section entry.id %}">编辑</a></td></tr>
+      {% elif section == 'categories' %}<tr><td><strong>{{ entry.name }}</strong></td><td class="code">{{ entry.code }}</td><td><a class="table-action" href="{% url 'warehouse_setup_edit' section entry.id %}">编辑</a></td></tr>
+      {% elif section == 'item-types' %}<tr><td><strong>{{ entry.name }}</strong></td><td class="code">{{ entry.code }}</td><td>{% if entry.is_serialized %}单件资产{% else %}耗材配件{% endif %}</td><td>{{ entry.unit }}</td><td>{{ entry.safety_stock }}</td><td><a class="table-action" href="{% url 'warehouse_setup_edit' section entry.id %}">编辑</a></td></tr>
+      {% elif section == 'projects' %}<tr><td><strong>{{ entry.name }}</strong></td><td class="code">{{ entry.code }}</td><td>{{ entry.customer.name|default:'-' }}</td><td>{% if entry.is_active %}<span class="tag is-active">启用</span>{% else %}<span class="tag is-inactive">停用</span>{% endif %}</td><td><a class="table-action" href="{% url 'warehouse_setup_edit' section entry.id %}">编辑</a></td></tr>
+      {% elif section == 'work-orders' %}<tr><td><strong>{{ entry.name }}</strong></td><td class="code">{{ entry.code }}</td><td>{{ entry.project.name|default:'-' }}</td><td>{{ entry.customer.name|default:'-' }}</td><td>{% if entry.is_active %}<span class="tag is-active">启用</span>{% else %}<span class="tag is-inactive">停用</span>{% endif %}</td><td><a class="table-action" href="{% url 'warehouse_setup_edit' section entry.id %}">编辑</a></td></tr>
+      {% elif section == 'asset-type-codes' %}<tr><td><strong>{{ entry.name }}</strong></td><td class="code">{{ entry.code }}</td><td>{{ entry.description|default:'-' }}</td><td>{% if entry.is_active %}<span class="tag is-active">启用</span>{% else %}<span class="tag is-inactive">停用</span>{% endif %}</td><td><a class="table-action" href="{% url 'warehouse_setup_edit' section entry.id %}">编辑</a></td></tr>
+      {% elif section == 'product-model-codes' %}<tr><td><strong>{{ entry.name }}</strong></td><td class="code">{{ entry.code }}</td><td class="code">{{ entry.sc_prefix|default:'未维护' }}</td><td>{{ entry.asset_type_code }}</td><td>{{ entry.manufacturer|default:'-' }}</td><td>{% if entry.is_active %}<span class="tag is-active">启用</span>{% else %}<span class="tag is-inactive">停用</span>{% endif %}</td><td><a class="table-action" href="{% url 'warehouse_setup_edit' section entry.id %}">编辑</a></td></tr>
+      {% else %}<tr><td><strong>{{ entry.name }}</strong></td><td class="code">{{ entry.code }}</td><td>{{ entry.contact_name|default:'-' }}</td><td>{{ entry.phone|default:'-' }}</td><td>{% if entry.is_active %}<span class="tag is-active">启用</span>{% else %}<span class="tag is-inactive">停用</span>{% endif %}</td><td><a class="table-action" href="{% url 'warehouse_setup_edit' section entry.id %}">编辑</a></td></tr>{% endif %}
+    {% empty %}<tr><td colspan="8"><div class="empty-state">暂无{{ section_title }}，请先新建。</div></td></tr>{% endfor %}</tbody>
+  </table></div></section>
+
+</div>{# /.page-list #}
+{% endblock %}

@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, postgres]
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_DB: asset_warehouse
+          POSTGRES_USER: asset_warehouse
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U asset_warehouse"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PYTHONUTF8: "1"
+      TESTING: "1"
+      DEBUG: "1"
+      SECRET_KEY: "ci-only-secret-key-not-for-production"
+      ALLOWED_HOSTS: "127.0.0.1,localhost,testserver"
+      DB_CONN_MAX_AGE: "0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+
+      - name: Configure test database
+        run: |
+          if [ "${{ matrix.database }}" = "postgres" ]; then
+            echo "DB_ENGINE=django.db.backends.postgresql" >> "$GITHUB_ENV"
+            echo "DB_NAME=asset_warehouse" >> "$GITHUB_ENV"
+            echo "DB_USER=asset_warehouse" >> "$GITHUB_ENV"
+            echo "DB_PASSWORD=ci-only-password" >> "$GITHUB_ENV"
+            echo "DB_HOST=127.0.0.1" >> "$GITHUB_ENV"
+            echo "DB_PORT=5432" >> "$GITHUB_ENV"
+            echo "DB_SSLMODE=disable" >> "$GITHUB_ENV"
+          else
+            echo "DB_ENGINE=django.db.backends.sqlite3" >> "$GITHUB_ENV"
+          fi
+
+      - name: Django checks
+        working-directory: backend
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+
+      - name: Run tests
+        working-directory: backend
+        run: python manage.py test --noinput -v 1

@@ -1,0 +1,250 @@
+{% extends "web_base.html" %}
+{% load static person %}
+
+{% block title %}{% if draft %}编辑申请草稿{% else %}新建申请{% endif %} - 资产仓库管理系统{% endblock %}
+{% block crumb %}我的申请 / {% if draft %}编辑草稿{% else %}新建申请{% endif %}{% endblock %}
+
+{% block content %}
+  <style nonce="{{ csp_nonce }}">
+    /* 用途开关：两个大按钮式单选，比普通 radio 更易点按（库管常用触屏） */
+    .usage-scope-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .usage-scope-option { display: inline-flex; align-items: center; gap: 7px; padding: 9px 13px;
+      color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 6px;
+      font-size: 12px; font-weight: 500; cursor: pointer; }
+    .usage-scope-option:has(input:checked) { color: var(--teal); background: var(--teal-soft); border-color: var(--teal); font-weight: 650; }
+    .usage-scope-option input { width: auto; margin: 0; }
+    /* 归还日期快捷按钮 */
+    .date-quick-picks { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+    .date-quick { padding: 3px 8px; color: var(--teal); background: var(--teal-soft); border: 1px solid transparent;
+      border-radius: 4px; font-size: 10px; cursor: pointer; }
+    .date-quick:hover { border-color: var(--teal); }
+    /* 申请原因快捷选项 */
+    .reason-quick-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 7px; }
+    .reason-quick { padding: 4px 10px; color: #40585d; background: #f2f5f5; border: 1px solid var(--line);
+      border-radius: 12px; font-size: 11px; cursor: pointer; }
+    .reason-quick:hover, .reason-quick.is-picked { color: var(--teal); background: var(--teal-soft); border-color: var(--teal); }
+  </style>
+  <div class="page-heading request-create-head">
+    <div><h1>{% if draft %}编辑申请草稿{% else %}新建出入库申请{% endif %}</h1><p class="page-copy">可多选物品，提交即预占库存。</p></div>
+  </div>
+  <div class="request-workspace">
+    <section class="panel request-candidates">
+      <div class="panel-head"><h2>选择物品</h2><span>{% if prefill_loans %}以下是你当前借用中、尚未归还的物品，点击选择要归还的项{% else %}每类最多显示 24 条匹配结果{% endif %}</span></div>
+      <form id="candidate-search-form" class="request-search unified-item-search" method="get" role="search" data-scan-url="{% url 'request_candidate_scan' %}">
+        <input id="item-query" name="q" value="{{ query }}" autocomplete="off" placeholder="输入名称、编码、SN，或使用扫码枪" aria-label="搜索或扫描物品">
+        <select name="availability" aria-label="库存状态"><option value="">全部状态</option><option value="available" {% if availability == 'available' %}selected{% endif %}>仅显示可办理</option></select>
+        <input id="search-request-type" type="hidden" name="request_type" value="{{ selected_request_type }}">
+        <button id="item-search" class="button button-secondary" type="submit">搜索</button>
+        <button id="scan-start" class="button button-secondary" type="button">扫码</button>
+        <span id="scan-message" role="status"></span>
+      </form>
+      <div class="candidate-list">
+        {% comment %}
+          2026-12-09：prefill_loans 模式（从「我的借用」发起归还）时，
+          即使没有搜索关键词也要渲染候选列表 —— 列出我名下未归还的物品，
+          用户自己挑选要还哪件。
+        {% endcomment %}
+        {% if query or prefill_loans %}
+          {% for asset in assets %}
+            <button class="candidate-row candidate-add" type="button" data-kind="asset" data-id="{{ asset.id }}" data-name="{{ asset.name }}" data-code="{{ asset.asset_code|default:'待赋码' }}" data-meta="{{ asset.item_type.name }}{% if asset.manufacturer or asset.model %} · {{ asset.manufacturer }} {{ asset.model }}{% endif %}{% if asset.serial_number %} · SN {{ asset.serial_number }}{% endif %}" data-status-label="{{ asset.request_status_label }}" data-allowed-types="{{ asset.allowed_request_types }}">
+              <span class="candidate-main"><strong>{{ asset.name }}</strong><small>{{ asset.item_type.name }}{% if asset.manufacturer or asset.model %} · {{ asset.manufacturer }} {{ asset.model }}{% endif %}</small><small class="candidate-identifiers">{% if asset.asset_code %}资产编码 {{ asset.asset_code }}{% else %}暂未赋码{% endif %}{% if asset.serial_number %} · 生产厂家 SN {{ asset.serial_number }}{% endif %}</small>{% if user_is_operator %}<small class="candidate-location">{{ asset.warehouse.name|default:'未分配仓库' }} / {{ asset.location.code|default:'未分配库位' }} · {{ asset.get_status_display }}{% if asset.current_holder %} · 持有人 {{ asset.current_holder|person_label }}{% elif asset.external_holder_name %} · 持有人 {{ asset.external_holder_name }}{% endif %}</small>{% endif %}</span>
+              <span class="availability {% if not asset.allowed_request_types %}unavailable{% endif %}">{% if asset.is_reserved %}已预约{% elif asset.status == 'in_stock' %}可申请{% elif asset.current_holder_id == request.user.id %}可归还{% else %}当前不可办理{% endif %}</span>
+            </button>
+          {% endfor %}
+          {% for stock_item in stock_items %}
+            <button class="candidate-row candidate-add" type="button" data-kind="stock" data-id="{{ stock_item.id }}" data-name="{{ stock_item.name }}" data-code="{{ stock_item.code }}" data-unit="{{ stock_item.unit }}" data-meta="{{ stock_item.item_type.name|default:'未分类' }} · {{ stock_item.unit }}" data-status-label="{{ stock_item.request_status_label }}" data-allowed-types="{{ stock_item.allowed_request_types }}">
+              <span class="candidate-main"><strong>{{ stock_item.name }}</strong><small>{{ stock_item.item_type.name|default:'未分类' }} · 单位 {{ stock_item.unit }}</small><small class="candidate-identifiers">物料编码 {{ stock_item.code }}{% if stock_item.supplier %} · 供应商 {{ stock_item.supplier }}{% endif %}</small>{% if user_is_operator %}<small>{{ stock_item.warehouse.name|default:'未分配仓库' }} / {{ stock_item.location.code|default:'未分配库位' }} · 实存 {{ stock_item.quantity }} · 已预约 {{ stock_item.reserved_quantity }} · 可申请 {{ stock_item.available_quantity }} {{ stock_item.unit }}</small>{% endif %}{% if stock_item.held_quantity %}<small>本人尚未归还 {{ stock_item.held_quantity }} {{ stock_item.unit }}</small>{% endif %}</span>
+              <span class="availability {% if not stock_item.allowed_request_types %}unavailable{% endif %}">{% if stock_item.available_quantity %}可申请{% elif stock_item.held_quantity %}可归还{% else %}已约完/缺货{% endif %}</span>
+            </button>
+          {% endfor %}
+          {% for unit in units %}
+            <button class="candidate-row candidate-add" type="button" data-kind="unit" data-id="{{ unit.id }}" data-name="{{ unit.name }}" data-code="{{ unit.unit_code|default:'未赋码' }}" data-meta="成品设备 · {{ unit.component_links.all|length }} 件组件" data-status-label="{{ unit.request_status_label }}" data-allowed-types="{{ unit.allowed_request_types }}">
+              <span class="candidate-main"><strong>{{ unit.name }}</strong><small>成品设备 · {{ unit.model|default:'—' }}</small><small class="candidate-identifiers">成品编码 {{ unit.unit_code|default:'未赋码' }}</small><small>{{ unit.component_links.all|length }} 件组件 · {{ unit.request_status_label }}</small></span>
+              <span class="availability {% if not unit.allowed_request_types %}unavailable{% endif %}">{% if unit.status == 'assembled' %}可出库{% elif unit.status == 'borrowed' and unit.allowed_request_types %}可归还{% else %}当前不可办理{% endif %}</span>
+            </button>
+          {% empty %}
+            {% if not assets and not stock_items %}
+              <div class="empty-state">{% if prefill_loans %}你当前没有借用中的物品{% else %}未找到匹配物品{% endif %}</div>
+            {% endif %}
+          {% endfor %}
+        {% else %}<div class="empty-state">输入编码、中文名或序列号后显示选择物品</div>{% endif %}
+      </div>
+    </section>
+
+    <form id="request-form" class="panel request-form" method="post" data-offline-mode="draft" data-offline-actions="save_draft" data-offline-title="申请草稿" data-offline-auto-sync="true">
+      {% csrf_token %}
+      <input type="hidden" name="item_query" value="{{ query }}"><input type="hidden" name="availability" value="{{ availability }}">
+      <div class="panel-head"><h2>申请信息</h2><span>带 * 为必填</span></div>
+      <div class="form-grid request-form-grid request-type-row">
+        <div class="form-field full type-scene-field">
+          <label for="request_type">业务类型 <span class="required">*</span></label>
+          {% comment %}
+  场景按钮（2026-12-01）：与「快速出入库」同一套交互。
+  下拉改为 4 个主场景 + 二级处置，减少选择成本。
+  原生 select 视觉隐藏但仍是真实提交载体，后端零改动。
+{% endcomment %}
+          <div class="type-scene-grid" role="group" aria-label="业务类型">
+            <button type="button" class="type-scene" data-type="borrow" aria-pressed="false">
+              <span class="ts-icon" aria-hidden="true">↗</span>
+              <span class="ts-title">借用</span>
+              <span class="ts-desc">需要归还</span>
+            </button>
+            <button type="button" class="type-scene" data-type="return" aria-pressed="false">
+              <span class="ts-icon" aria-hidden="true">↙</span>
+              <span class="ts-title">归还</span>
+              <span class="ts-desc">收回入库</span>
+            </button>
+            <button type="button" class="type-scene" data-type="issue" aria-pressed="false">
+              <span class="ts-icon" aria-hidden="true">→</span>
+              <span class="ts-title">领用</span>
+              <span class="ts-desc">长期使用</span>
+            </button>
+            <button type="button" class="type-scene" data-type="__more__" aria-pressed="false">
+              <span class="ts-icon" aria-hidden="true">⋯</span>
+              <span class="ts-title">更多</span>
+              <span class="ts-desc">维修 / 报损等</span>
+            </button>
+          </div>
+          <div class="type-scene-sub" data-sub-for="__more__" hidden>
+            <span class="ts-sub-label">处置</span>
+            <button type="button" class="type-sub" data-type="repair" aria-pressed="false">维修</button>
+            <button type="button" class="type-sub" data-type="damage" aria-pressed="false">报损</button>
+            {% if can_use_disposal_types %}
+            <span class="ts-sub-sep" aria-hidden="true"></span>
+            <span class="ts-sub-label">管理</span>
+            <button type="button" class="type-sub" data-type="transfer" aria-pressed="false">调拨</button>
+            <button type="button" class="type-sub" data-type="sale" aria-pressed="false">出售</button>
+            <button type="button" class="type-sub" data-type="return_to_vendor" aria-pressed="false">退供应商</button>
+            <button type="button" class="type-sub" data-type="scrap" aria-pressed="false">报废</button>
+            {% endif %}
+          </div>
+          <select id="request_type" name="request_type" required class="type-scene-native">
+            {% for value, label in request_types %}<option value="{{ value }}" {% if selected_request_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <p class="type-scene-current">当前选择：<strong data-type-current>{% for value, label in request_types %}{% if selected_request_type == value %}{{ label }}{% endif %}{% endfor %}</strong></p>
+        </div>
+      </div>
+
+      <div class="selected-list-head"><strong>已选物品</strong><span id="selected-count">0 项</span></div>
+      <div id="selected-items" class="selected-items">
+        {% for asset in selected_assets %}
+          <div class="selected-line" data-kind="asset" data-id="{{ asset.id }}" data-status-label="{{ asset.request_status_label }}" data-allowed-types="{{ asset.allowed_request_types }}"><input type="hidden" name="asset_ids" value="{{ asset.id }}"><span><strong>{{ asset.name }}</strong><small>{{ asset.asset_code }} · {{ asset.item_type.name }} · 单件资产固定 1 件</small><small class="selected-eligibility"></small></span><span class="selected-line-side"><span class="tag neutral">1 件</span><button type="button" class="remove-selected" aria-label="移除 {{ asset.name }}">×</button></span></div>
+        {% endfor %}
+        {% for stock_item in selected_stock_items %}
+          <div class="selected-line" data-kind="stock" data-id="{{ stock_item.id }}" data-status-label="{{ stock_item.request_status_label }}" data-allowed-types="{{ stock_item.allowed_request_types }}"><input type="hidden" name="stock_item_ids" value="{{ stock_item.id }}"><span><strong>{{ stock_item.name }}</strong><small>{{ stock_item.code }} · {{ stock_item.item_type.name|default:'未分类' }}</small><small class="selected-eligibility"></small></span><span class="selected-line-side"><label>数量 <input class="selected-quantity" name="stock_quantity_{{ stock_item.id }}" type="number" min="1" value="{{ stock_item.selected_quantity }}" required> {{ stock_item.unit }}</label><button type="button" class="remove-selected" aria-label="移除 {{ stock_item.name }}">×</button></span></div>
+        {% endfor %}
+        {% for unit in selected_units %}
+          <div class="selected-line" data-kind="unit" data-id="{{ unit.id }}" data-status-label="{{ unit.request_status_label }}" data-allowed-types="{{ unit.allowed_request_types }}"><input type="hidden" name="unit_ids" value="{{ unit.id }}"><span><strong>{{ unit.name }}</strong><small>{{ unit.unit_code|default:'未赋码' }} · 成品设备 · {{ unit.component_links.all|length }} 件组件</small><small class="selected-eligibility"></small></span><span class="selected-line-side"><span class="tag neutral">整台</span><button type="button" class="remove-selected" aria-label="移除 {{ unit.name }}">×</button></span></div>
+        {% endfor %}
+        <div id="selection-empty" class="selection-empty">请从左侧加入至少一项物品。</div>
+      </div>
+      <div id="selection-warning" class="selection-warning" hidden>红色物品可以保存草稿，但提交前必须移除，或切换为可办理的申请类型。</div>
+
+      <div class="form-grid request-form-grid">
+        {% comment %}用途开关：日常借用只需 7 个字段，项目/客户才展开客户、项目、工单信息。避免普通测试借用被一堆项目字段淹没。{% endcomment %}
+        {% comment %}用途开关只在「借用/领用」显示——这两类才真正需要选「日常」还是「挂项目客户」。
+           归还、报修不涉及项目，强行让用户二选一是多余负担，故隐藏并自动按「日常」提交。
+           出售必然挂客户，用途固定为「项目/客户」，也不显示选择。{% endcomment %}
+        <div class="form-field full" data-types="borrow,issue">
+          <label>用途 <span class="required">*</span></label>
+          <div class="usage-scope-row">
+            <label class="usage-scope-option"><input type="radio" name="usage_scope" value="daily" {% if form_values.usage_scope != 'project' %}checked{% endif %}> 日常使用（测试、内部借用等）</label>
+            <label class="usage-scope-option"><input type="radio" name="usage_scope" value="project" {% if form_values.usage_scope == 'project' %}checked{% endif %}> 项目 / 客户（需要挂项目、工单、客户）</label>
+          </div>
+        </div>
+        {% comment %}接收人简化为「申请人本人」：员工自助申请只给自己提。需要指定他人或外部客户时走「快速出入库」（库管权限）。转手场景改为先归还再借出，不再需要代申请。{% endcomment %}
+        <div class="form-field" data-types="borrow,issue"><label>实际使用人/接收人<input class="is-readonly" value="{{ request.user|person_label }}" readonly></label><small class="field-help">自助申请固定为本人。需要替他人或客户办理，请使用快速出入库。</small></div>
+        <div class="form-field" data-types="borrow,issue"><label>联系电话<input class="is-readonly" value="{{ request.user.profile.phone|default:'当前账号未登记手机号，请先在账号资料补充' }}" readonly></label><small class="field-help">取自账号资料，修改请到「账号资料」。</small></div>
+        <div class="form-field" data-types="borrow,issue" data-required-types="borrow,issue"><label for="usage_location">使用地点 <span class="required">*</span></label><input id="usage_location" name="usage_location" list="usage-location-options" value="{{ form_values.usage_location }}" maxlength="160" placeholder="如：资产仓库、客户现场"><datalist id="usage-location-options"><option value="资产仓库"><option value="客户现场"><option value="办公室"><option value="实验室"></datalist></div>
+        <div class="form-field usage-project-field" data-scope="project" hidden><label for="customer_ref">客户资料</label><select id="customer_ref" name="customer_ref"><option value="">未选择客户资料</option>{% for customer in customers %}<option value="{{ customer.id }}" data-name="{{ customer.name }}" {% if form_values.customer_ref == customer.id|stringformat:'s' %}selected{% endif %}>{{ customer.name }}（{{ customer.code }}）</option>{% endfor %}</select></div>
+        <div class="form-field usage-project-field" data-scope="project" hidden><label for="recipient_company">接收人单位</label><input id="recipient_company" name="recipient_company" value="{{ form_values.recipient_company }}" maxlength="120" placeholder="选择客户资料后自动带出，或填未建档单位"></div>
+        <div class="form-field usage-project-field" data-scope="project" hidden><label for="project_ref">项目资料</label><select id="project_ref" name="project_ref"><option value="">未选择项目资料</option>{% for project in projects %}<option value="{{ project.id }}" data-code="{{ project.code }}" data-customer="{{ project.customer_id|default:'' }}" {% if form_values.project_ref == project.id|stringformat:'s' %}selected{% endif %}>{{ project.name }}（{{ project.code }}）</option>{% endfor %}</select></div>
+        <div class="form-field usage-project-field" data-scope="project" hidden><label for="project_code">项目编号</label><input id="project_code" name="project_code" value="{{ form_values.project_code }}" maxlength="80" placeholder="未建档时可手工填写"></div>
+        <div class="form-field usage-project-field" data-scope="project" hidden><label for="work_order_ref">工单资料</label><select id="work_order_ref" name="work_order_ref"><option value="">未选择工单资料</option>{% for work_order in work_orders %}<option value="{{ work_order.id }}" data-code="{{ work_order.code }}" data-project="{{ work_order.project_id|default:'' }}" data-customer="{{ work_order.customer_id|default:'' }}" {% if form_values.work_order_ref == work_order.id|stringformat:'s' %}selected{% endif %}>{{ work_order.name }}（{{ work_order.code }}）</option>{% endfor %}</select></div>
+        <div class="form-field usage-project-field" data-scope="project" hidden><label for="work_order_no">工单编号</label><input id="work_order_no" name="work_order_no" value="{{ form_values.work_order_no }}" maxlength="80" placeholder="未建档时可手工填写"></div>
+        <div class="form-field"><label for="application_date">申请日期 <span class="required">*</span></label><input id="application_date" name="application_date" type="date" value="{{ default_application_date }}" required></div>
+        <div class="form-field" data-types="borrow" data-required-types="borrow"><label for="expected_return_date">预计归还日期 <span class="required">*</span></label><input id="expected_return_date" name="expected_return_date" type="date" value="{{ default_expected_return_date }}"><div class="date-quick-picks"><button type="button" class="date-quick" data-days="7">+7 天</button><button type="button" class="date-quick" data-days="15">+15 天</button><button type="button" class="date-quick" data-days="30">+30 天</button></div></div>
+        {% comment %}
+  归还专属字段（2026-12-01）：此前选「归还」没有任何归还相关字段，
+  导致用户不知道要还到哪、物品状态如何。
+{% endcomment %}
+        <div class="form-field" data-types="return">
+          <label for="return-warehouse">归还到仓库</label>
+          <select id="return-warehouse" name="warehouse">
+            <option value="">请选择</option>
+            {% for warehouse in warehouses %}<option value="{{ warehouse.id }}" {% if selected_warehouse == warehouse.id|stringformat:'s' %}selected{% endif %}>{{ warehouse.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="form-field" data-types="return">
+          <label for="return-location">归还到库位</label>
+          <select id="return-location" name="location">
+            <option value="">可留空由仓库安排</option>
+            {% for location in locations %}<option value="{{ location.id }}" {% if selected_location == location.id|stringformat:'s' %}selected{% endif %}>{{ location.warehouse.name }} / {{ location.code }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="form-field" data-types="return" data-required-types="return">
+          <label for="return-condition">物品状态 <span class="required">*</span></label>
+          <select id="return-condition" name="return_condition">
+            <option value="normal" {% if return_condition == 'normal' %}selected{% endif %}>完好</option>
+            <option value="damaged" {% if return_condition == 'damaged' %}selected{% endif %}>有损坏</option>
+          </select>
+        </div>
+
+        {# 报修专属字段（2026-12-01）：此前选「报修」没有故障描述，仓库无法判断送修原因。 #}
+        <div class="form-field form-field-wide" data-types="repair" data-required-types="repair">
+          <label for="fault-description">故障描述 <span class="required">*</span></label>
+          <textarea id="fault-description" name="fault_description" rows="2" placeholder="哪里坏了、什么现象、能否开机">{{ fault_description }}</textarea>
+        </div>
+        <div class="form-field" data-types="repair">
+          <label for="repair-supplier">维修服务商</label>
+          <select id="repair-supplier" name="supplier">
+            <option value="">由仓库安排</option>
+            {% for supplier in suppliers %}<option value="{{ supplier.id }}" {% if selected_supplier == supplier.id|stringformat:'s' %}selected{% endif %}>{{ supplier.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="form-field" data-types="repair">
+          <label for="repair-expected">预计完成日期</label>
+          <input id="repair-expected" name="expected_complete_date" type="date" value="{{ expected_complete_date }}">
+        </div>
+
+        {# 报损专属字段（2026-12-01）：员工申报损坏时要说清原因，便于审批判断责任。 #}
+        <div class="form-field form-field-wide" data-types="damage" data-required-types="damage">
+          <label for="damage-reason">损坏原因 <span class="required">*</span></label>
+          <textarea id="damage-reason" name="damage_reason" rows="2" placeholder="怎么坏的、当时在做什么">{{ damage_reason }}</textarea>
+        </div>
+        <div class="form-field" data-types="damage">
+          <label for="responsible-party">责任方</label>
+          <input id="responsible-party" name="responsible_party" value="{{ responsible_party }}" placeholder="个人 / 客户 / 供应商 / 不明">
+        </div>
+
+        <div class="form-field"><label for="designated_approver">指定审批人</label><select id="designated_approver" name="designated_approver"><option value="">由审批任务池处理（通知所有审批人）</option>{% for approver in approver_choices %}<option value="{{ approver.id }}" {% if form_values.designated_approver == approver.id|stringformat:'s' %}selected{% endif %}>{{ approver|person_label }}</option>{% endfor %}</select>{% if not has_other_approver %}<small class="field-help">当前没有其他具备审批权限的账号，您的申请可能需要由本人审批，并会记录自批痕迹。</small>{% endif %}</div>
+        <div class="form-field full"><label for="reason"><span data-reason-label>申请原因</span> <span class="required">*</span></label><div class="reason-quick-picks">{% for preset in reason_presets %}<button type="button" class="reason-quick" data-reason="{{ preset }}">{{ preset }}</button>{% endfor %}</div><textarea id="reason" name="reason" placeholder="选择上方快捷原因，或直接填写">{{ form_values.reason }}</textarea></div>
+      </div>
+      <div class="form-actions is-sticky-bottom">
+        <a class="button button-secondary" href="{% url 'request_list' %}">取消</a>
+        <button class="button button-secondary" name="action" value="save_draft" type="submit" formnovalidate>保存草稿</button>
+        <button class="button button-primary" name="action" value="submit" type="submit">提交并预占</button>
+      </div>
+
+      {% comment %}
+  模板保存移出主提交区（2026-12-01）。
+  此前次要操作与「保存草稿 / 提交并预占」并排，
+  用户提交时容易误点，而保存模板是低频操作。
+{% endcomment %}
+    </form>
+  </div>
+
+  <div id="continuous-scan-panel" class="continuous-scan-panel" hidden>
+    <video id="scan-video" playsinline muted></video>
+    <div class="scan-panel-actions"><span id="camera-scan-status">摄像头准备中</span><div class="scan-panel-controls"><button id="scan-torch" type="button" hidden>开启手电筒</button><button id="scan-switch" type="button">切换镜头</button><button id="scan-stop" type="button">停止扫码</button></div></div>
+    <div class="scan-session-results"><div class="scan-session-head"><strong>本次扫码结果</strong><span id="scan-result-count">已加入 0 项</span></div><div id="scan-result-list" class="scan-result-list"><div id="scan-result-empty" class="scan-result-empty">识别结果会逐条显示在这里</div></div></div>
+  </div>
+
+  <script src="{% static 'warehouse/vendor/zxing-browser-0.1.5.min.js' %}"></script>
+  <script src="{% static 'warehouse/scanner.js' %}?v={{ js_v_scanner }}"></script>
+  <script src="{% static 'warehouse/request-create.js' %}" defer></script>
+
+    {# 场景按钮与原生 select 同步（2026-12-01）。与快速出入库同一套交互。 #}
+    <script src="{% static 'warehouse/request-type-scene.js' %}" defer></script>
+
+{% endblock %}

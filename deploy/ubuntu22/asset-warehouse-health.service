@@ -1,0 +1,8 @@
+[Unit]
+Description=After-sales Warehouse health monitor
+After=network-online.target postgresql.service nginx.service asset-warehouse.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/sbin/asset-warehouse-health

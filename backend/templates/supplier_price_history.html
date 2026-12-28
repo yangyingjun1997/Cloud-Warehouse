@@ -1,0 +1,108 @@
+﻿{% extends "web_base.html" %}
+{% block title %}供应商价格历史 - 资产仓库管理系统
+
+{% endblock %}
+{% block crumb %}报表 / 供应商价格历史{% endblock %}
+{% block content %}
+<div class="page-list">
+
+<div class="page-heading"><div><h1>供应商价格历史</h1><p class="page-copy">按供应商和物品汇总历次采购单价，辅助议价与采购决策。</p></div>
+    <div class="page-actions"><a class="button button-secondary" href="{% url 'supplier_price_history_export' %}?supplier={{ selected_supplier|urlencode }}&item={{ item_query|urlencode }}&start_date={{ start_date }}&end_date={{ end_date }}">导出 CSV</a>{# 2026-12-02：删除「采购与到货汇总」「返回报表」，tab 栏已有入口。 #}</div>
+  </div>
+{% comment %}
+  筛选栏（2026-12-04 统一结构）
+  搜索框 + 搜索 + 清空 + 高级筛选
+{% endcomment %}
+<form method="get" class="filter-unified mt-14">
+  <input class="filter-unified-search" name="item" value="{{ item_query }}"
+         placeholder="检索物品名称或编码" aria-label="物品关键词">
+  <button class="button button-primary" type="submit">搜索</button>
+  <a class="button filter-clear" href="?" title="清空筛选">清空</a>
+  <details class="filter-advanced">
+    <summary>高级筛选{% if selected_supplier or start_date or end_date %}<span class="filter-badge">1</span>{% endif %}</summary>
+    <div class="filter-unified-body">
+      <div class="filter-field">
+        <label for="filter-supplier">供应商</label>
+        <select id="filter-supplier" name="supplier">
+          <option value="">全部供应商</option>
+          {% for supplier in suppliers %}<option value="{{ supplier }}" {% if supplier == selected_supplier %}selected{% endif %}>{{ supplier }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="filter-start">开始日期</label>
+        <input id="filter-start" type="date" name="start_date" value="{{ start_date }}">
+      </div>
+      <div class="filter-field">
+        <label for="filter-end">结束日期</label>
+        <input id="filter-end" type="date" name="end_date" value="{{ end_date }}">
+      </div>
+      <div class="filter-unified-actions">
+        <button class="button button-primary" type="submit">应用筛选</button>
+      </div>
+    </div>
+  </details>
+</form>
+<section class="panel table-panel mt-14 price-summary-panel">
+  <div class="table-scroll">
+    <table class="data-table price-summary-table">
+      <thead>
+        <tr>
+          <th>物品</th>
+          <th>编码</th>
+          <th>供应商</th>
+          <th class="num">采购次数</th>
+          <th class="num">最新单价</th>
+          <th class="num">最低</th>
+          <th class="num">最高</th>
+          <th class="cell-action">历史</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for group in grouped %}
+        <tr>
+          <td>{{ group.name }}</td>
+          <td class="code">{{ group.code|default:'—' }}</td>
+          <td>{{ group.supplier }}</td>
+          <td class="num">{{ group.count }}</td>
+          <td class="num">{{ group.latest_cost|floatformat:2 }}</td>
+          <td class="num">{{ group.min_cost|floatformat:2 }}</td>
+          <td class="num">{{ group.max_cost|floatformat:2 }}</td>
+          <td class="cell-action">
+            <details class="price-history-details">
+              <summary class="text-action">明细 {{ group.entries_shown|length }}</summary>
+              <div class="price-history-pop">
+                <table class="mini-table">
+                  <thead><tr><th>日期</th><th>订单</th><th>单价</th><th>数量</th></tr></thead>
+                  <tbody>
+                    {% for entry in group.entries_shown %}
+                    <tr>
+                      <td>{{ entry.date|date:'Y-m-d' }}</td>
+                      <td class="code">{{ entry.order_no }}</td>
+                      <td>{{ entry.unit_cost|floatformat:2 }}</td>
+                      <td>{{ entry.quantity }} {{ entry.unit }}</td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+                {% if group.entries_truncated %}
+                <p class="field-help">仅显示最近 20 条，完整历史请导出 CSV。</p>
+                {% endif %}
+              </div>
+            </details>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="8">
+            <div class="empty-state">暂无采购价格记录，采购订单填写单价后这里会自动汇总。</div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+  {% include "includes/pagination.html" %}
+
+</div>{# /.page-list #}
+{% endblock %}

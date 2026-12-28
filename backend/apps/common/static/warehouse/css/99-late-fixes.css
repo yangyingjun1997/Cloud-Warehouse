@@ -1,0 +1,1244 @@
+/* 后期统一补丁：全站表格/筛选/分页统一、最新修复
+ * 拆分自 app.css L5752-L6725（2026-12-07 按顺序切片，保持规则顺序不变）
+ * 本文件由拆分脚本生成，修改请直接改本文件。
+ */
+
+/* ══ 全站表格样式统一（2026-12-04 问题 1）══════════════════════════════
+
+   问题：CSS 中出现 24 种字号，表格规则被覆盖 10+ 次。
+        原因是之前给每个页面单独加 CSS，各自微调表格字号：
+          .alert-grid    11.5px / 表头 10px
+          .loans-grid    11.5px / 表头 10px
+          .price-groups  11.5px / 表头 10px
+          .approval-page 12.5px / 表头 10.5px
+          移动端          12px   / 表头 11.5px
+        导致各页面视觉不一致。
+
+   统一方案：用 CSS 变量定义一套 token，
+            高特异性选择器 + !important 压住所有散落的旧规则。
+            后续新页面只需用 .page-list .data-table，自动继承。
+
+   桌面端：
+     数据      12.5px
+     表头      11px / 700 粗 / 浅底 #eef3f3 / 2px 下边框
+     单元格    8px 10px
+   移动端（<=760px）：
+     数据      12px
+     表头      11.5px
+   ═══════════════════════════════════════════════════════════════════ */
+:root {
+  --table-font-size: 12.5px;
+  --table-header-font-size: 11px;
+  --table-cell-padding: 8px 10px;
+  --table-head-padding: 8px 10px;
+  --table-head-bg: #eef3f3;
+  --table-head-color: #5a6d72;
+  --table-row-border: 1px solid #eef2f2;
+}
+
+/* 表头：统一底色、粗体、小字号 */
+.page-list .data-table thead th,
+.page-list .data-table th {
+  font-size: var(--table-header-font-size) !important;
+  font-weight: 700 !important;
+  color: var(--table-head-color) !important;
+  background: var(--table-head-bg) !important;
+  padding: var(--table-head-padding) !important;
+  border-bottom: 2px solid #d8e3e3 !important;
+  white-space: nowrap;
+}
+
+/* 数据单元格：统一字号、内边距、行分隔 */
+.page-list .data-table tbody td {
+  font-size: var(--table-font-size) !important;
+  padding: var(--table-cell-padding) !important;
+  vertical-align: middle !important;
+  border-bottom: var(--table-row-border) !important;
+}
+
+/* 去掉个别页面自带的表头 sticky 冲突，统一为 sticky */
+@media (min-width: 761px) {
+  .page-list .data-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+}
+
+/* 表格内次级文字保持弱化，但不再各处不同 */
+.page-list .data-table .cell-sub,
+.page-list .data-table .queue-meta {
+  font-size: 11px !important;
+  color: var(--muted) !important;
+  line-height: 1.25 !important;
+}
+
+/* 移动端统一 */
+@media (max-width: 760px) {
+  .page-list .data-table thead th,
+  .page-list .data-table th {
+    font-size: 11.5px !important;
+    padding: 7px 8px !important;
+  }
+  .page-list .data-table tbody td {
+    font-size: 12px !important;
+    padding: 7px 8px !important;
+  }
+  .page-list .data-table .cell-sub,
+  .page-list .data-table .queue-meta {
+    font-size: 11px !important;
+  }
+}
+
+/* ══ 统一筛选栏（2026-12-04 问题 3）════════════════════════════════════
+
+   用户要求：
+     「我认为资产与耗材的筛选栏容器最好！在检索和高级筛选中间加一个
+       清空按钮就更完美了，其他 tab 的筛选能全部采用这个格式吗？
+       你觉得如何，统一样式统一高度大小」
+
+   目标结构：
+     ┌──────────────────────────────────────────────────────┐
+     │ [🔍 检索关键词______] [搜索] [清空] [高级筛选 ▼]      │
+     └──────────────────────────────────────────────────────┘
+     高级筛选展开：下拉条件 + 应用按钮
+
+   统一尺寸：
+     容器高度   50px（已有 --filter-bar 规则）
+     input     34px
+     button    34px
+     下拉       34px
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 统一筛选栏容器 ── */
+.filter-unified {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+/* 主搜索框：吃掉剩余宽度 */
+.filter-unified > .filter-unified-search {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 11px;
+  font-size: 12.5px;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.filter-unified > .filter-unified-search:focus {
+  outline: none;
+  border-color: var(--teal);
+}
+
+/* 按钮统一 34px */
+.filter-unified > .button {
+  flex: 0 0 auto;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  line-height: 32px;
+  white-space: nowrap;
+}
+
+/* 清空按钮：弱化，始终可见 */
+.filter-unified > .filter-clear {
+  color: var(--muted);
+  background: #fff;
+  border: 1px solid var(--line);
+}
+.filter-unified > .filter-clear:hover {
+  color: var(--ink);
+  border-color: #c2ced1;
+  background: #f6f9f9;
+}
+
+/* 高级筛选下拉 */
+.filter-unified > .filter-advanced {
+  position: relative;
+  flex: 0 0 auto;
+}
+.filter-unified > .filter-advanced > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  white-space: nowrap;
+}
+.filter-unified > .filter-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+.filter-unified > .filter-advanced > summary::after {
+  content: "▾";
+  font-size: 11px;
+}
+.filter-unified > .filter-advanced[open] > summary {
+  color: var(--teal);
+  border-color: var(--teal);
+}
+.filter-unified > .filter-advanced[open] > summary::after {
+  content: "▴";
+}
+
+/* 展开面板 */
+.filter-unified-body {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(170px, 1fr));
+  gap: 10px;
+  width: min(560px, calc(100vw - 40px));
+  padding: 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  box-shadow: 0 10px 30px rgba(20, 40, 45, 0.16);
+}
+.filter-unified-body .filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.filter-unified-body .filter-field > label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.filter-unified-body .filter-field > input,
+.filter-unified-body .filter-field > select {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+/* 应用按钮占满整行 */
+.filter-unified-body .filter-unified-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.filter-unified-body .filter-unified-actions .button {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+/* 高级筛选激活数量徽标 */
+.filter-unified > .filter-advanced > summary .filter-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--teal);
+  border-radius: 8px;
+}
+
+/* 窄屏：允许换行 */
+@media (max-width: 900px) {
+  .filter-unified {
+    flex-wrap: wrap;
+  }
+  .filter-unified > .filter-unified-search {
+    flex: 1 1 100%;
+  }
+  .filter-unified-body {
+    grid-template-columns: 1fr;
+    width: calc(100vw - 40px);
+  }
+}
+
+/* 统一筛选栏：占位撑开，把操作按钮推到右侧 */
+.filter-unified > .filter-unified-spacer {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ══ 统一筛选栏高度修复（2026-12-04 问题 3 收尾）══════════════════════
+
+   问题：资产与耗材的 filter-unified 高度只有 35px（应 50px）。
+   根因：旧的 .page-list .management-page > form.management-bar 规则
+        （flex: 0 0 auto; height: auto; padding: 7px 10px）
+        现在也匹配 filter-unified，覆盖了统一规则。
+
+   修复：用 .page-list > .filter-unified 精确指定，并在
+        management-page 内也保持同一高度。
+   ═══════════════════════════════════════════════════════════════════ */
+.page-list > .filter-unified,
+.page-list .management-page > .filter-unified,
+.management-page .filter-unified {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 7px 10px !important;
+  min-height: 50px !important;
+  height: auto !important;
+  flex: 0 0 auto !important;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+/* 子元素统一 34px，不受父级 flex 影响 */
+.management-page .filter-unified > .filter-unified-search,
+.management-page .filter-unified > .button,
+.management-page .filter-unified > .filter-advanced > summary {
+  height: 34px !important;
+  min-height: 34px !important;
+}
+
+/* ══ 统一分页组件（2026-12-04 问题 2）══════════════════════════════════
+
+   用户：
+     「当前大部分 tab 的表格表单，都是容器内无限下翻（例如审批与执行），
+      只有资产与耗材是翻页，你的用意是什么呢？」
+     确认：全部统一为分页，每页默认 50。
+
+   布局：
+     ┌──────────────────────────────────────────────────────────────┐
+     │ [首页][上一页] 第 2/10 页 · 共 500 条 [下一页][末页]  每页 20 50 100 │
+     └──────────────────────────────────────────────────────────────┘
+   ═══════════════════════════════════════════════════════════════════ */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+}
+.pagination-pages {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pagination-info {
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.pagination-info strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+.pagination .button.button-sm {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  line-height: 28px;
+}
+.pagination .button.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.pagination-size {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.pagination-size-link {
+  color: var(--muted);
+  text-decoration: none;
+  padding: 2px 5px;
+  border-radius: 3px;
+}
+.pagination-size-link:hover {
+  color: var(--ink);
+  background: #f0f4f4;
+}
+.pagination-size-link.is-current {
+  color: #fff;
+  background: var(--teal);
+  font-weight: 600;
+}
+.pagination-summary {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+@media (max-width: 760px) {
+  .pagination {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .pagination-pages,
+  .pagination-size {
+    justify-content: center;
+  }
+}
+
+/* ══ 新建申请候选物品容器修复（2026-12-07 问题 7）══════════════════════
+
+   问题：搜索「压测」出来 60 个物品，但候选区只有 140px 高，
+        2 列 × 2 行 = 只显示 4 个，要滚 15 次才能看完。
+
+   根因：多处 max-height 硬限制，且逻辑反了 ——
+        @media (max-height: 800px) { max-height: 140px }
+        屏幕越矮限制越狠，小屏用户更难找。
+
+   而容器本身有 381px 可用空间（498 面板 - 21 标题 - 58 搜索 - 38 padding）。
+
+   修复：
+     1. 删除所有 max-height 限制
+     2. 改为 flex: 1 撑满剩余空间
+     3. 网格从 2 列改 3 列（599px 宽够放）
+     4. min-height 保底 2 行，避免数据少时塌陷
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* 覆盖所有旧 max-height 规则（提高特异性） */
+.request-candidates .candidate-list,
+.request-candidates .compact-choice-list {
+  max-height: none !important;
+  flex: 1 1 auto;
+  min-height: 160px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 桌面端 3 列布局，可见数量翻倍 */
+@media (min-width: 761px) {
+  .request-candidates .candidate-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px;
+  }
+  /* 宽屏（>=1400px）4 列 */
+}
+@media (min-width: 1400px) {
+  .request-candidates .candidate-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
+
+/* 窄屏保持 2 列 / 移动端 1 列 */
+@media (max-width: 760px) {
+  .request-candidates .candidate-list {
+    grid-template-columns: 1fr !important;
+    min-height: 200px;
+  }
+}
+
+/* 确保面板本身是 flex 列布局，让 candidate-list 能 flex 撑满 */
+.request-candidates {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+
+/* ══ 资产与耗材标题恢复（2026-12-07 问题 6a）══════════════════════════
+
+   问题：资产与耗材页面没有标题（Chrome 实测 pageHeading: null）。
+   根因：L605 有一行全局规则 .management-page .page-heading { display: none; }
+        把模板里的标题完全隐藏了。
+
+   用户要求：保留标题+注释（问题 6 已确认）。
+   修复：删除隐藏规则，桌面端正常显示；移动端仍隐藏（节省空间）。
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  .management-page > .page-heading {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 0;
+  }
+  .management-page > .page-heading .page-copy {
+    margin: 2px 0 0;
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  .management-page > .page-heading > div:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .management-page > .page-heading .page-actions {
+    flex: 0 0 auto;
+    margin-top: 0;
+  }
+}
+
+/* 移动端：管理页标题隐藏，把空间留给表格（保持原有行为） */
+@media (max-width: 760px) {
+  .management-page > .page-heading {
+    display: none;
+  }
+}
+
+
+/* ══ 综合检索页撑满（2026-12-07 问题 1）════════════════════════════════
+
+   问题：页面宽 1290px，但搜索结果容器 lookup-card 只有 315px（24%）。
+   根因：
+     1. 页面没有 .page-list 容器，不参与全局 flex 布局
+     2. .lookup-card { max-width: 1240px; margin: 28px auto } 居中限制
+
+   修复：
+     1. 模板包进 .page-list（本批已改）
+     2. CSS 让 lookup-card 撑满可用宽度和高度
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  .page-list.lookup-page {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .page-list.lookup-page > .page-heading {
+    flex: 0 0 auto;
+  }
+  .page-list.lookup-page > .lookup-card {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-width: none;
+    width: 100%;
+    margin: 14px 0 0;
+    overflow-y: auto;
+  }
+  .page-list.lookup-page .lookup-results {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  }
+}
+
+
+/* ══ 筛选栏面板定位兜底 + 指标卡压缩（2026-12-07 第 4 批）══════════════
+
+   问题 5：盘点任务/离线操作把「高级筛选」放在筛选栏最左侧，
+          .filter-unified-body { position: absolute; right: 0 }
+          导致展开面板向左溢出，被左侧导航栏遮挡。
+
+   修复：
+     1. 模板调整顺序（本批已改）——高级筛选移到最右
+     2. CSS 兜底：面板定位改为 left:0 时也不溢出
+     3. 指标卡压缩（问题 3b）：库存占用/成品设备顶部 4 个卡片占空间
+
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 高级筛选面板定位兜底 ── */
+.filter-unified > .filter-advanced {
+  position: relative;
+}
+.filter-unified-body {
+  /* 默认右对齐（details 在右侧时正常） */
+  right: 0;
+  left: auto;
+  /* 防止超出视口左边界 */
+  max-width: calc(100vw - 40px);
+}
+/* 当 details 靠近左边缘时，强制左对齐避免溢出 */
+@media (min-width: 761px) {
+  .filter-unified > .filter-advanced:first-child .filter-unified-body,
+  .filter-unified > .filter-advanced:nth-child(2) .filter-unified-body {
+    left: 0;
+    right: auto;
+  }
+}
+
+/* ── 指标卡压缩（问题 3b）── */
+@media (min-width: 761px) {
+  /* 列表页顶部的指标卡：压缩高度 */
+  .page-list > .metric-grid {
+    flex: 0 0 auto;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .page-list > .metric-grid .metric {
+    padding: 7px 10px;
+    min-height: 0;
+  }
+  .page-list > .metric-grid .metric-label {
+    font-size: 11px;
+    margin: 0;
+    line-height: 1.2;
+  }
+  .page-list > .metric-grid .metric-value {
+    font-size: 17px;
+    line-height: 1.1;
+    margin: 0;
+  }
+  .page-list > .metric-grid .metric-note {
+    display: none;   /* 副说明隐藏，省一行 */
+  }
+
+  /* 库存占用 / 成品设备专项：指标卡更紧凑 */
+  .page-list > .metric-grid.metric-grid-compact {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-height: 52px;
+  }
+  .page-list > .metric-grid.metric-grid-compact .metric {
+    flex: 1 1 0;
+    min-width: 100px;
+    padding: 5px 9px;
+  }
+}
+
+
+/* ══ 页面标题统一（2026-12-07 问题 4）══════════════════════════════════
+
+   问题：审批页 h1 只有 17px、注释被 display:none 隐藏；
+        库存中心 h1 18px。
+        而库存占用/出入库/呆滞库存是 25px + 注释可见。
+   根因：我之前为「小屏优化」加了 4 处覆盖规则：
+        .approval-page > .page-heading h1 { font-size: 17px }
+        .approval-page > .page-heading .page-copy { display: none }
+        .page-list > .page-heading h1 { font-size: 17px }
+        .page-list > .page-heading .page-copy { display: none }
+        这些规则不在 media 内（或 media 失效），误伤了全部桌面端。
+
+   修复：删除上述规则，统一为：
+        h1       25px / 700
+        page-copy 12px / 可见
+   ═══════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  .page-list > .page-heading h1,
+  .page-list > .management-page > .page-heading h1,
+  .management-page > .page-heading h1,
+  .approval-page > .page-heading h1 {
+    font-size: 25px !important;
+    font-weight: 700 !important;
+    line-height: 1.24 !important;
+    margin: 0 !important;
+  }
+  .page-list > .page-heading .page-copy,
+  .page-list > .management-page > .page-heading .page-copy,
+  .management-page > .page-heading .page-copy,
+  .approval-page > .page-heading .page-copy {
+    display: block !important;
+    font-size: 12px !important;
+    line-height: 1.5 !important;
+    margin: 3px 0 0 !important;
+    color: var(--muted) !important;
+  }
+}
+
+/* ── 筛选栏主控件（下拉）统一 34px（问题 5）── */
+.filter-unified > .filter-unified-select {
+  flex: 0 0 auto;
+  height: 34px;
+  min-height: 34px;
+  min-width: 140px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+
+
+/* ══ 库存占用指标一行摘要（2026-12-07 问题 3）══════════════════════════
+
+   用户要求：顶部 4 个大卡片压成一行文字，把空间让给表格。
+   原：4 个 .metric 卡片，每个 92px 高
+   新：一行文字摘要，约 36px
+   ═══════════════════════════════════════════════════════════════════ */
+.metric-line-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  flex: 0 0 auto;
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+}
+.metric-line-summary .summary-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.metric-line-summary .summary-label {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.metric-line-summary .summary-item strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* ══ 移动端底部导航遮挡修复（2026-12-07 冒烟测试发现）══════════════════
+
+   问题：375px 宽度下，表格最后几行被固定在底部的 .mobile-bottom-nav
+        （64px）遮挡，无法点击/阅读。
+
+   实测（库存中心，滚到页底）：
+     bottomNav  top=603  h=64
+     lastRow    bottom=1960
+     lastRowCovered = true
+
+   根因：
+     1. 移动端 .table-scroll 仍是内部滚动容器（overflow-y:auto），
+        表格高度被内容撑开（1878px），页面 scrollY 只有 164，
+        导致表格内部滚动和页面滚动混用
+     2. .content 的 padding-bottom 仅 28px < 底栏 64px
+
+   修复：
+     1. 移动端表格改为整页滚动（overflow: visible）
+     2. 内容区底部留出底栏高度 + 安全区
+   ═══════════════════════════════════════════════════════════════════ */
+@media (max-width: 760px) {
+  /* 表格改为整页滚动，不再内部滚动 */
+  .page-list .table-panel > .table-scroll,
+  .page-list .table-scroll,
+  .table-panel > .table-scroll {
+    overflow-x: auto;
+    overflow-y: visible;
+    max-height: none !important;
+    height: auto !important;
+  }
+
+  /* 内容区底部留出底栏空间（64px 底栏 + 16px 安全区） */
+  .content {
+    padding-bottom: calc(64px + 16px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+
+
+
+/* ══ 移动端点击目标精确修复（2026-12-07，基于严格实测）════════════════
+
+   检测标准：宽和高都 < 36px 才算过小（只判高度会把宽扁按钮误报）。
+   实测 118 处，集中在 4 类：
+
+     1. 表格操作链接 a.text-action / a.table-action   29x32px
+        审批与执行 50 个、采购入库 3 个
+     2. 表格勾选框 input[type=checkbox]               18x18px
+        库存中心 51 个、账权管理 13 个
+     3. select.type-scene-native 1x35px
+        这是被自定义按钮替代的隐藏原生 select，1px 宽是故意设计 → 不修
+
+   修复方式（关键：视觉尺寸不变，只扩大可点热区，避免撑高表格行）：
+     - 用 padding 扩大热区 + 负 margin 抵消视觉位移
+     - 或给父单元格设 min-width/min-height + flex 居中
+
+   仅作用于 <=760px，桌面端零影响。
+   ═══════════════════════════════════════════════════════════════════ */
+@media (max-width: 760px) {
+  /* ── 1. 表格操作链接（审批 / 查看 / 查看明细 等）──
+     现状 29x32：加 padding 到 44x36，用负 margin 避免撑高行 */
+  .data-table .cell-action,
+  .data-table td:last-child {
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+  .data-table a.text-action,
+  .data-table a.table-action,
+  .data-table .cell-action a,
+  .data-table .cell-action button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 36px;
+    padding: 0 8px;
+    margin: -2px 0;          /* 抵消高度增加，不撑高行 */
+    font-size: 12.5px;
+    line-height: 1.2;
+  }
+
+  /* ── 2. 表格勾选框 ──
+     视觉 18px 不变，热区扩到 36x36 */
+  .data-table input[type="checkbox"],
+  .data-table input[type="radio"],
+  .asset-selector,
+  .permission-chip input[type="checkbox"],
+  .plain-checkbox input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin: 9px;             /* 上下左右各 9px = 热区 36x36 */
+    box-sizing: content-box;
+    cursor: pointer;
+  }
+  /* 勾选列单元格：保证不会被压扁，内容居中 */
+  .data-table th.cell-check,
+  .data-table td.cell-check,
+  .data-table td:has(> input[type="checkbox"]),
+  .data-table th:has(> input[type="checkbox"]) {
+    min-width: 44px;
+    width: 44px;
+    padding: 2px 6px;
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  /* ── 3. 分页按钮（上一版已改，这里是精确值兜底）── */
+  .pagination-pages .button-sm,
+  .pagination-pages a.button,
+  .pagination-pages span.button {
+    min-width: 44px;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 10px;
+  }
+  .pagination-size-link {
+    min-width: 44px;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ── 4. 模块 tab（审批与执行/库存占用 等 33px 高）── */
+  .module-tab {
+    min-height: 38px;
+  }
+  .management-tab {
+    min-height: 38px;
+  }
+
+  /* ── 5. 用户菜单项（34px 高）── */
+  .menu-popover a,
+  .menu-popover button {
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+  }
+}
+
+
+/* ══ 表格勾选框可点区域（2026-12-07）══════════════════════════════════
+
+   问题：移动端 checkbox 视觉 18x18，用户必须精确点中小方块才能勾选。
+        父单元格 td.cell-select 是 44x37，但点击空白处无效。
+
+   修复：模板用 <label class="cell-check-hit"> 包裹 checkbox，
+        让整个单元格都可点击（label 天然转发点击到内部 input）。
+
+   作用：全端有效（桌面端也受益），不影响视觉。
+   ═══════════════════════════════════════════════════════════════════ */
+.cell-select {
+  padding: 0 !important;
+  text-align: center;
+  vertical-align: middle;
+}
+.cell-check-hit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 36px;
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+  margin: 0;
+  cursor: pointer;
+}
+.cell-check-hit input[type="checkbox"] {
+  cursor: pointer;
+  margin: 0;
+}
+
+/* 移动端：保证热区足够 */
+@media (max-width: 760px) {
+  .cell-check-hit {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+
+/* ══ 顶部工具栏触摸目标（2026-12-07 补）════════════════════════════════
+
+   冒烟实测：notification-bell 34x34，差 2px 到 36px 标准。
+   同步给设备状态/安装按钮补齐。
+
+   仅移动端。
+   ═══════════════════════════════════════════════════════════════════ */
+@media (max-width: 760px) {
+  .topbar .notification-bell,
+  .topbar #notification-bell,
+  .topbar .network-status,
+  .topbar .scanner-status,
+  .topbar .pwa-install {
+    min-width: 36px;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  /* 用户头像菜单 */
+  .topbar .user-menu > summary {
+    min-height: 36px;
+    min-width: 36px;
+    display: flex;
+    align-items: center;
+  }
+}
+
+
+/* ══ 库存占用红点 + 排序 + 内联筛选标签（2026-12-07）══════════════════
+
+   1. 到期红点：面板标题旁边的小圆点，有快到期项时显示
+      （替代原来占一行的指标摘要）
+   2. 排序链接：表头可点击排序
+   3. 内联筛选标签：采购入库「采购状态」文字直接显示在筛选栏里
+   ═══════════════════════════════════════════════════════════════════ */
+
+
+.text-warn { color: #b45309; font-weight: 600; }
+
+/* ── 2. 表头排序链接 ── */
+.sort-link {
+  color: inherit;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+}
+.sort-link:hover { color: var(--teal); }
+.sort-link.is-active { color: var(--teal); font-weight: 700; }
+
+/* ── 3. 筛选栏内联标签 ── */
+.filter-inline-label {
+  flex: 0 0 auto;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+
+/* ══ 表格单元格「主信息 + 副信息」结构（2026-12-07 R7）════════════════
+
+   问题：模板里 <a>115px</a><small>81px</small> 都是 inline 无间隔，
+        渲染成「REQ-20261203-0000082026-12-03 12:51」粘在一起。
+        实测桌面 1582px 确认（margin-left 全为 0）。
+
+   方案：用 .cell-stack 包裹，flex column 天然分行。
+        所有列表页可复用这个结构。
+   ═══════════════════════════════════════════════════════════════════ */
+
+.cell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cell-stack > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cell-stack .cell-sub,
+.cell-stack > small {
+  display: block;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+  font-weight: 400;
+}
+/* 主信息行内可放多个标签（如状态 + 即将到期） */
+.cell-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+/* 主信息默认字号/字重 */
+.cell-stack > a.code,
+.cell-stack > .code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+
+/* 表头数字列右对齐 */
+.data-table th.num,
+.data-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ══ 到期红点优化（2026-12-07 R7）══════════════════════════════════════
+
+   问题：原 8x8px + margin-left 6px + vertical-align middle，
+        视觉上像标题的附属字符，不像独立状态标记。
+
+   修复：10x10px、margin-left 8px、与文字基线对齐、hover 放大。
+        （同时模板已去掉重复的「N 项即将到期」文字，只留红点 + title 提示）
+   ═══════════════════════════════════════════════════════════════════ */
+.panel-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.expiring-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: 0;
+  border-radius: 50%;
+  background: #e2574c;
+  box-shadow: 0 0 0 2px rgba(226, 87, 76, 0.18);
+  vertical-align: middle;
+  flex: 0 0 auto;
+  cursor: help;
+  animation: expiring-pulse 2s ease-in-out infinite;
+}
+.expiring-dot:hover {
+  transform: scale(1.25);
+  box-shadow: 0 0 0 3px rgba(226, 87, 76, 0.28);
+}
+@keyframes expiring-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .expiring-dot { animation: none; }
+  .expiring-dot:hover { transform: none; }
+}
+
+
+/* ══ 基础资料缺失面板（2026-12-08，A+C 方案）════════════════════════════
+   导入前预检发现基础资料不存在时，显示缺失清单 + 一键创建。
+   ═══════════════════════════════════════════════════════════════════ */
+.basedata-missing-panel .basedata-groups {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0;
+}
+.basedata-group {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px;
+  background: #fff;
+}
+.basedata-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.basedata-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 180px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.basedata-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 2px 0;
+}
+.basedata-list .code {
+  color: var(--ink);
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+.basedata-actions {
+  justify-content: flex-start;
+  gap: 10px;
+}
+@media (max-width: 760px) {
+  .basedata-list { max-height: 150px; }
+  .basedata-group-head { flex-direction: column; align-items: flex-start; }
+}
+
+
+/* ══ 桌面端点击目标 24px（R17-P2-04，2026-12-09）══════════════════════
+
+   背景：报告 P2-04 说「点击目标偏小约 2.3 万处」。
+   实际核查：移动端（<=760px）已在 2026-12-07 修过，
+   严格标准（宽高都 <36px）实测已归零。
+   剩下的主要是桌面端仍沿用旧尺寸（分页 22×19、行内按钮 24×16）。
+
+   标准选择：
+     - 桌面端（鼠标）→ WCAG 2.5.8 AA 要求指针目标 ≥24×24
+     - 移动端（触摸）→ 已是 44×44，保持不动
+
+   原则：只增大可点热区，不改变视觉尺寸与布局密度。
+   ═════════════════════════════════════════════════════════════════ */
+@media (min-width: 761px) {
+  /* 分页按钮：22×19 → 最小 24×24 */
+  .pagination .button,
+  .pagination a.button,
+  .pagination span.button,
+  .pagination-pages .button-sm,
+  .pagination-pages a.button,
+  .pagination-pages span.button {
+    min-width: 24px;
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 7px;
+    box-sizing: border-box;
+  }
+
+  /* 表格行内操作：24×16 → 最小 24×24 */
+  .data-table a.table-action,
+  .data-table a.text-action,
+  .data-table .cell-action a,
+  .data-table .cell-action button,
+  .data-table button.table-action {
+    min-width: 24px;
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 6px;
+    box-sizing: border-box;
+  }
+
+  /* 分页每页条数链接 */
+  .pagination-size-link {
+    min-width: 24px;
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 首页状态行 / 磁贴里的链接：保证至少 24px 高。
+     ⚠️ 2026-12-09 修复回归：此前这里直接写了 .metric-link，
+     而 .metric-link 也用在整个 KPI 大卡片上
+     （<a class="metric metric-link task-metric">）。
+     给整张卡片设 display:inline-flex 会让卡片变成横排，
+     而内部 .metric-value / .metric-note 还带着 margin-top，
+     三段文字被推成阶梯状错位（用户实测反馈）。
+     现在改用 :not(.metric) 排除卡片本体，只作用于卡片内部的链接。 */
+  .metric-link:not(.metric),
+  .status-row a,
+  .biz-card a {
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+
+/* ══ 可关闭提示按钮（R17-P2-06，2026-12-09）════════════════════════════
+   .notice.dismissible 右侧出现关闭按钮，点击后 7 天内不再显示。
+   ═══════════════════════════════════════════════════════════════════ */
+.notice.dismissible {
+  position: relative;
+  padding-right: 40px;
+}
+.notice-close {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: .65;
+}
+.notice-close:hover,
+.notice-close:focus-visible {
+  opacity: 1;
+  background: rgba(0, 0, 0, .06);
+}
+@media (max-width: 760px) {
+  .notice-close { width: 44px; height: 44px; right: 0; }
+}
+
+/* ══ 可点击的状态标签（2026-12-09）════════════════════════════════════
+   需求：我的借用表格里「快捷归还」用文字链接不显眼，和单号混在一起。
+        用户要求做成和「延期」列的状态标签一样的外观，但可点击。
+   实现：复用 .tag 的尺寸与配色，补 hover / focus 反馈，
+        并保证点击热区 >=24px（可访问性）。
+   ═══════════════════════════════════════════════════════════════════ */
+.tag.tag-action {
+  cursor: pointer;
+  text-decoration: none;
+  border: 1px solid transparent;
+  min-height: 24px;
+  transition: background-color 140ms ease, border-color 140ms ease,
+              transform 120ms ease;
+}
+.tag.tag-action:hover {
+  border-color: currentColor;
+  transform: translateY(-1px);
+}
+.tag.tag-action:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 1px;
+}
+.tag.tag-action:active {
+  transform: translateY(0);
+}

@@ -1,0 +1,118 @@
+{% extends "web_base.html" %}
+
+{% block title %}我的借用 - 资产仓库管理系统{% endblock %}
+{% block crumb %}我的借用{% endblock %}
+
+{% block content %}
+<div class="page-list">
+
+{% comment %}
+我的借用（2026-12-03 改表格，2026-12-09 恢复丢失功能）
+
+用户反馈（2026-12-09）：
+  1. 表格里的物品无法点进资产/耗材详情
+  2. 「发起归还」跳到新建申请后没有带入当前借用物品
+  3. 行内应有单独的快捷归还按钮（带物品预填）
+
+根因：提交 4b5a839「我的借用合并」把资产表与耗材表合成一张时，
+      把旧版每行的「快捷归还」按鈕（带 asset_ids 参数）弄丢了，
+      但本段注释一直保留着「快捷归还（带资产/耗材预填）」。
+
+现在恢复：
+  - 物品列：资产可点进履历页（只读，员工可见）
+  - 操作列：「快捷归还」带 asset_ids / stock_item_ids，跳过筛选扫码
+  - 顶栏「发起归还」：把本页全部未归还物品 ID 一次带入
+{% endcomment %}
+
+<div class="page-heading">
+  <div>
+    <h1>我的借用</h1>
+    <p class="page-copy">查看本人已经领走且尚未归还的单件资产和耗材配件。</p>
+  </div>
+  <div class="page-actions">
+    {# 2026-12-09：带上本页全部未归还物品 ID，进新建申请页直接进待选区 #}
+    <a class="button button-primary" href="{{ return_all_url }}">发起归还</a>
+  </div>
+</div>
+
+{# ── 单件资产 ── #}
+<section class="panel table-panel mt-14">
+    <div class="panel-head">
+      <h2>我的借用</h2>
+      <span>共 {{ page_obj.paginator.count }} 项 · 按应还日期排序</span>
+    </div>
+    <div class="table-scroll">
+      <table class="data-table my-loans-table">
+        <thead>
+          <tr>
+            <th>类型</th>
+            <th>物品</th>
+            <th>编码</th>
+            <th>物品类型</th>
+            <th>借出日期</th>
+            <th>应还日期</th>
+            <th>延期</th>
+            <th class="cell-action">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in merged_rows %}
+          <tr>
+            <td>
+              <span class="tag {% if row.kind == 'asset' %}neutral{% else %}waiting{% endif %}">{{ row.kind_label }}</span>
+            </td>
+            <td>
+              {# 2026-12-09 恢复：物品名可点进资产履历 #}
+              {% if row.item_url %}<a class="text-action" href="{{ row.item_url }}">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}
+            </td>
+            <td class="code">{{ row.code|default:'—' }}</td>
+            <td>{{ row.item_type|default:'—' }}</td>
+            <td>{{ row.borrowed_at|date:'Y-m-d'|default:'—' }}</td>
+            <td>
+              {% if row.due_date %}
+                {{ row.due_date|date:'Y-m-d' }}
+                {% if row.due_date < today %}
+                <span class="tag danger">已逾期</span>
+                {% endif %}
+              {% else %}—{% endif %}
+            </td>
+            <td>
+              {% if row.extension %}
+                <span class="tag {% if row.extension.status == 'pending' %}pending{% elif row.extension.status == 'approved' %}success{% else %}neutral{% endif %}">
+                  {{ row.extension.get_status_display }}
+                </span>
+              {% else %}—{% endif %}
+            </td>
+            <td class="cell-action">
+              {% comment %}
+                2026-12-09：快捷归还改成标签样式，与「延期」列的状态标签一致，
+                让按钮和普通文字（单号）有明确的视觉区分。
+              {% endcomment %}
+              <a class="tag success tag-action" href="{{ row.quick_return_url }}">快捷归还</a>
+              {% if row.request_no %}
+              <a class="text-action" href="{{ row.detail_url }}">{{ row.request_no }}</a>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="8">
+              <div class="empty-state">
+                <p>当前没有借用中的物品。</p>
+                <p class="text-muted text-12">借用的资产和耗材配件会显示在这里，按应还日期排序。</p>
+                <div class="form-actions justify-center">
+                  <a class="button button-primary" href="{% url 'request_create' %}">新建申请</a>
+                </div>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% include "includes/pagination.html" %}
+
+</div>{# /.page-list #}
+{% endblock %}

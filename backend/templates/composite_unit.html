@@ -1,0 +1,138 @@
+{% extends "web_base.html" %}
+{% load static %}
+{% block title %}成品设备 - 资产仓库管理系统{% endblock %}
+{% block crumb %}仓库管理 / 成品设备{% endblock %}
+
+{% block content %}
+<div class="page-list">
+
+{% comment %}
+成品设备列表页（2026-12-03 拆分）
+
+改动：去掉弹窗方案，改为独立详情页。
+  点行 → 跳转 /warehouse/composite-units/<id>/
+
+为什么放弃弹窗（用户反馈）：
+  1. 弹窗内表单提交会整页跳转，弹窗消失（"闪退"）
+  2. 输入框回车触发提交，同样跳出
+  3. 点筛选按钮也强制退出
+  弹窗方案与服务端表单提交天然冲突。
+{% endcomment %}
+
+<div class="page-heading">
+  <div>
+    <h1>成品设备</h1>
+    <p class="page-copy">共 {{ units|length }} 台 · 多个资产组装成整机，拆散后组件回到在库。</p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="button button-primary" data-collapse-toggle
+            aria-expanded="false" aria-controls="unit-create-body">+ 新建成品</button>
+  </div>
+</div>
+
+{# ── 新建区（可折叠）── #}
+<div id="unit-create-body" data-collapse-body hidden class="panel mt-14 unit-create-panel">
+  <div class="unit-create-tabs" role="tablist">
+    <button type="button" class="unit-create-tab is-active" role="tab"
+            aria-selected="true" data-create-tab="single">手工创建</button>
+    <button type="button" class="unit-create-tab" role="tab"
+            aria-selected="false" data-create-tab="bom">BOM 批量导入</button>
+  </div>
+
+  <div data-create-panel="single">
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create_unit">
+      <div class="form-grid">
+        <div class="form-field full"><label>成品名称 <span class="required">*</span></label><input name="name" required maxlength="120" placeholder="例如：G1 巡检整机"></div>
+        <div class="form-field full"><label>成品编码<input name="unit_code" maxlength="80" placeholder="行政赋码后填写，可留空"></label></div>
+        <div class="form-field full"><label>型号<input name="model" maxlength="120"></label></div>
+        <div class="form-field full"><label>备注<input name="remarks" maxlength="255"></label></div>
+      </div>
+      <div class="form-actions">
+        <button class="button button-secondary" type="button" data-collapse-close>取消</button>
+        <button class="button button-primary" type="submit">创建</button>
+      </div>
+    </form>
+  </div>
+
+  <div data-create-panel="bom" hidden>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="import_bom">
+      <div class="form-field"><label>Excel 文件（.xlsx，≤10MB）<input type="file" name="workbook" accept=".xlsx" required></label></div>
+      <p class="field-help my-8">同一成品名称的连续多行视为同一台设备的多个组件；组件资产编码须已在库。导入整体成功或整体回滚。<a href="?download=bom_template">下载模板</a></p>
+      <div class="form-actions">
+        <button class="button button-secondary" type="button" data-collapse-close>取消</button>
+        <button class="button button-secondary" type="submit">导入 BOM</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{# ── 筛选栏 ── #}
+<form method="get" class="filter-unified mt-14">
+    <input class="filter-unified-search" name="q" value="{{ query }}"
+           placeholder="搜索成品名称、编码或型号" aria-label="搜索成品设备">
+    <label class="filter-inline-label" for="f-unit-status">状态</label>
+    <select id="f-unit-status" name="status" class="filter-unified-select" aria-label="状态">
+      <option value="">进行中（隐藏已拆散）</option>
+      {% for value, label in status_choices %}
+      <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button class="button button-primary" type="submit">搜索</button>
+    <a class="button filter-clear" href="?" title="清空筛选">清空</a>
+  </form>
+
+{# ── 成品列表 ── #}
+<section class="panel table-panel unit-table-panel mt-14">
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>成品编码</th>
+          <th>名称</th>
+          <th>型号</th>
+          <th>状态</th>
+          <th>在装组件</th>
+          <th>客户</th>
+          <th>创建时间</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for unit in units %}
+        <tr class="unit-row has-row-arrow cursor-pointer"
+            data-href="{% url 'composite_unit_detail' unit.id %}" tabindex="0">
+          <td class="code">{{ unit.unit_code|default:'未赋码' }}</td>
+          <td>{{ unit.name }}</td>
+          <td>{{ unit.model|default:'—' }}</td>
+          <td><span class="tag {% if unit.status == 'assembled' %}success{% elif unit.status == 'disassembled' %}neutral{% else %}warning{% endif %}">{{ unit.get_status_display }}</span></td>
+          <td>{{ unit.active_component_count }}</td>
+          <td>{{ unit.customer.name|default:'—' }}</td>
+          <td>{{ unit.created_at|date:'Y-m-d H:i' }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="7">
+            <div class="empty-state">
+              <p>还没有成品设备。</p>
+              <p class="text-muted text-12">成品设备由多个在库组件组装而成，先创建空壳再装入组件。</p>
+              <div class="form-actions justify-center">
+                <button type="button" class="button button-primary" data-collapse-open="unit-create-body">+ 新建第一台成品</button>
+              </div>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script src="{% static 'warehouse/composite-unit.js' %}" defer></script>
+
+  {% include "includes/pagination.html" %}
+
+</div>{# /.page-list #}
+{% endblock %}

@@ -1,0 +1,123 @@
+{% extends "web_base.html" %}
+{% load person %}
+{% block title %}采购入库 - 资产仓库管理系统{% endblock %}
+{% block crumb %}仓库管理 / 采购入库{% endblock %}
+{% block content %}
+{% comment %}
+采购入库（2026-12-04 问题 7+8：三 Tab 合并为单一列表）
+
+用户：
+  「采购管理为什么还要采用三个 tab 形式？这三个数据都必须要吗？」
+  「我认为采购订单、价格历史、采购到货三个 tab 功能可以删除，
+   只保留采购入库这个功能即可」
+
+改动：
+  - 删除「采购申请 / 采购订单 / 到货记录」3 个 Tab
+  - 合并为单一「采购入库」列表，每行 = 一次采购的完整记录
+  - 状态由链路自动推导：草稿 → 待审批 → 已通过 → 已下单 → 部分到货 → 已入库
+  - 操作随状态变化
+
+数据模型不变（三层是采购入库的必然链路），只是 UI 简化。
+{% endcomment %}
+<div class="page-list purchase-page">
+
+  <div class="page-heading">
+    <div>
+      <h1>采购入库</h1>
+      <p class="page-copy">从采购申请到入库的完整记录，按状态跟踪。</p>
+    </div>
+    <div class="page-actions">
+      <a class="button button-primary" href="{% url 'replenishment_suggestions' %}">从补货建议新建</a>
+      <a class="button button-secondary" href="{% url 'warehouse_management' %}">返回库存中心</a>
+    </div>
+  </div>
+
+  {# ── 统一筛选栏 ── #}
+  <form method="get" class="filter-unified mt-14">
+    <label class="filter-inline-label" for="f-status">采购状态</label>
+    <select id="f-status" name="status" class="filter-unified-select">
+      <option value="">全部状态</option>
+      {% for value, label in status_choices %}
+      <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <span class="filter-unified-spacer"></span>
+    <button class="button button-primary" type="submit">筛选</button>
+    <a class="button filter-clear" href="?" title="清空筛选">清空</a>
+  </form>
+
+  {# ── 单一采购入库列表 ── #}
+  <section class="panel table-panel mt-14 purchase-table-panel">
+    <div class="table-scroll">
+      <table class="data-table purchase-table">
+        <thead>
+          <tr>
+            <th>采购单号</th>
+            <th>物品</th>
+            <th>供应商</th>
+            <th class="num">金额</th>
+            <th>状态</th>
+            <th>入库时间</th>
+            <th class="cell-action">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td class="code">
+              <a href="{% url 'purchase_draft_detail' row.pr.id %}">{{ row.pr.purchase_no }}</a>
+              {% if row.order %}<small class="cell-sub">{{ row.order.order_no }}</small>{% endif %}
+            </td>
+            <td>{{ row.item_text }}</td>
+            <td>{{ row.supplier }}</td>
+            <td class="num">
+              {% if row.amount %}{{ row.amount|floatformat:2 }}{% else %}—{% endif %}
+            </td>
+            <td>
+              <span class="tag
+                {% if row.status_key == 'draft' %}neutral
+                {% elif row.status_key == 'pending' %}pending
+                {% elif row.status_key == 'approved' %}success
+                {% elif row.status_key == 'rejected' %}danger
+                {% elif row.status_key == 'ordered' %}waiting
+                {% elif row.status_key == 'partial' %}waiting
+                {% elif row.status_key == 'received' %}success
+                {% else %}neutral{% endif %}">{{ row.status_label }}</span>
+            </td>
+            <td>{{ row.received_at|date:'Y-m-d'|default:'—' }}</td>
+            <td class="cell-action">
+              {% if row.status_key == 'draft' %}
+                <a class="table-action" href="{% url 'purchase_draft_edit' row.pr.id %}">编辑</a>
+                <form method="post" action="{% url 'purchase_draft_list' %}" class="inline-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="submit_purchase">
+                  <input type="hidden" name="purchase_id" value="{{ row.pr.id }}">
+                  <button class="table-action" type="submit"
+                          data-confirm="提交后将进入采购审批，不能直接修改明细。确认提交吗？">提交审批</button>
+                </form>
+              {% elif row.status_key == 'ordered' or row.status_key == 'partial' %}
+                <a class="table-action" href="{% url 'purchase_order_detail' row.order.id %}">登记入库</a>
+              {% else %}
+                <a class="table-action" href="{% url 'purchase_draft_detail' row.pr.id %}">查看</a>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7">
+              <div class="empty-state">
+                <p>当前没有采购记录。</p>
+                <p class="text-muted text-12">可以从「补货建议」创建采购申请，或直接登记采购入库。</p>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% include "includes/pagination.html" %}
+
+</div>{# /.page-list #}
+{% endblock %}

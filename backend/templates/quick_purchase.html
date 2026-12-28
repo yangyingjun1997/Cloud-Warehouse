@@ -1,0 +1,170 @@
+{% extends "web_base.html" %}
+{% block title %}快捷采购入库 - 资产仓库管理系统{% endblock %}
+{% block crumb %}仓库管理 / 快捷采购入库{% endblock %}
+{% block content %}
+{% comment %}
+快捷采购入库（2026-12-04 问题 6）
+
+用户痛点：
+  正规采购流程 6 步（补货建议→采购申请→提交→审批→下单→登记到货），
+  临时买点小东西也要走 6 步，太重。
+
+本页一步完成：填物品/数量/单价/供应商/仓库/库位，提交即入库。
+后台自动串联完整链路（申请→订单→到货），保证审计与成本可追溯。
+{% endcomment %}
+<div class="page-list quick-purchase-page">
+
+  <div class="page-heading">
+    <div>
+      <h1>快捷采购入库</h1>
+      <p class="page-copy">临时采购一步入库：填写物品、数量、单价，系统自动生成采购申请、订单和到货记录。</p>
+    </div>
+    <div class="page-actions">
+      <a class="button button-secondary" href="{% url 'purchase_draft_list' %}">采购入库列表</a>
+      <a class="button button-secondary" href="{% url 'warehouse_management' %}">返回库存中心</a>
+    </div>
+  </div>
+
+  <div class="quick-purchase-layout">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>采购入库</h2>
+        <span>一步完成</span>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="client_operation_id" value="{{ client_operation_id }}">
+        <div class="form-grid">
+          <div class="form-field full">
+            <label for="qp-item">耗材配件 <span class="required">*</span></label>
+            <select id="qp-item" name="stock_item" required>
+              <option value="">请选择要入库的耗材配件</option>
+              {% for item in stock_items %}
+              <option value="{{ item.id }}"
+                      data-code="{{ item.code }}"
+                      data-unit="{{ item.unit }}"
+                      data-qty="{{ item.quantity }}"
+                      data-warehouse="{{ item.warehouse.name|default:'' }}"
+                      data-location="{{ item.location.code|default:'' }}">
+                {% if item.name %}{{ item.name }}{% else %}{{ item.code }}{% endif %}（{{ item.code }}）· 当前 {{ item.quantity }} {{ item.unit }}
+              </option>
+              {% endfor %}
+            </select>
+            <span class="field-help" id="qp-item-help">选择后显示当前库存</span>
+          </div>
+
+          <div class="form-field">
+            <label for="qp-quantity">入库数量 <span class="required">*</span></label>
+            <input id="qp-quantity" type="number" name="quantity" min="1" value="1" required>
+          </div>
+
+          <div class="form-field">
+            <label for="qp-unit-cost">单价（元）</label>
+            <input id="qp-unit-cost" type="number" name="unit_cost" min="0" step="0.01" value="0">
+            <span class="field-help">填 0 表示暂不记成本</span>
+          </div>
+
+          <div class="form-field">
+            <label for="qp-supplier">供应商</label>
+            <input id="qp-supplier" name="supplier_name" placeholder="供应商名称，可留空">
+          </div>
+
+          <div class="form-field">
+            <label for="qp-date">到货日期</label>
+            <input id="qp-date" type="date" name="received_date" value="{{ today|date:'Y-m-d' }}">
+          </div>
+
+          <div class="form-field">
+            <label for="qp-warehouse">目标仓库 <span class="required">*</span></label>
+            <select id="qp-warehouse" name="warehouse" required>
+              <option value="">请选择仓库</option>
+              {% for wh in warehouses %}
+              <option value="{{ wh.id }}">{{ wh.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="qp-location">目标库位 <span class="required">*</span></label>
+            <select id="qp-location" name="location" required>
+              <option value="">请先选择仓库</option>
+              {% for loc in locations %}
+              <option value="{{ loc.id }}" data-warehouse="{{ loc.warehouse_id }}">
+                {{ loc.warehouse.name }} / {{ loc.code }}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-field full">
+            <label for="qp-note">备注</label>
+            <input id="qp-note" name="note" placeholder="用途说明，如「XX 项目临时采购」">
+          </div>
+        </div>
+
+        <div class="notice info mt-10">
+          <strong>系统会自动创建：</strong>
+          采购申请（已批准）→ 采购订单（已下达）→ 到货记录 → 入库流水。
+          这样成本、供应商、入库时间都能追溯，但不需要走 6 步人工审批。
+        </div>
+
+        <div class="form-actions">
+          <button class="button button-primary" type="submit" data-confirm="确认入库？将立即增加库存。">
+            确认入库
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <aside class="panel">
+      <div class="panel-head"><h2>最近快捷入库</h2></div>
+      <p class="field-help">
+        最近 10 条快捷入库记录可在此查看。
+        完整记录见
+        <a class="text-action" href="{% url 'purchase_draft_list' %}">采购入库列表</a>。
+      </p>
+    </aside>
+  </div>
+
+</div>{# /.page-list #}
+
+<script nonce="{{ csp_nonce }}">
+  // 库位按仓库过滤
+  (() => {
+    const wh = document.getElementById('qp-warehouse');
+    const loc = document.getElementById('qp-location');
+    const item = document.getElementById('qp-item');
+    const help = document.getElementById('qp-item-help');
+
+    const filterLocations = () => {
+      const v = wh.value;
+      Array.from(loc.options).forEach((opt, idx) => {
+        if (idx === 0) return;
+        const match = !v || opt.dataset.warehouse === v;
+        opt.hidden = !match;
+        opt.disabled = !match;
+      });
+      const first = Array.from(loc.options).find((o, i) => i > 0 && !o.hidden);
+      if (first) loc.value = first.value;
+    };
+
+    const showItemInfo = () => {
+      const opt = item.selectedOptions[0];
+      if (!opt || !opt.value) {
+        help.textContent = '选择后显示当前库存';
+        return;
+      }
+      const qty = opt.dataset.qty;
+      const unit = opt.dataset.unit;
+      const wh2 = opt.dataset.warehouse;
+      const loc2 = opt.dataset.location;
+      help.textContent = `当前库存 ${qty} ${unit}${wh2 ? ' · 存放于 ' + wh2 + ' / ' + (loc2 || '未分配库位') : ''}`;
+    };
+
+    wh.addEventListener('change', filterLocations);
+    item.addEventListener('change', showItemInfo);
+    filterLocations();
+    showItemInfo();
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,160 @@
+{% extends "web_base.html" %}
+
+{% load static %}
+{% block title %}离线操作 - 资产仓库管理系统{% endblock %}
+{% block crumb %}出入库 / 离线操作{% endblock %}
+
+{% block content %}
+<div class="page-list">
+
+{% comment %}
+离线操作（2026-12-03 改表格）
+
+改前：compact-record-row 卡片，每行 5 行元信息，行高随内容变化
+改后：标准表格，固定行高，与全站一致
+
+注意：本机待同步记录（local-offline-list）由 JS 动态渲染，
+     保持原有卡片结构不动，避免破坏 JS 逻辑。
+     只把「服务器复核队列」改成表格。
+{% endcomment %}
+
+<div class="page-heading">
+  <div>
+    <h1>离线操作</h1>
+    <p class="page-copy">本机离线记录联网后先送达这里，经复核才会真正修改库存。</p>
+  </div>
+  <div class="page-actions">
+    <a class="button button-primary" href="{% url 'quick_inventory_process' %}">直接办理出入库</a>
+  </div>
+</div>
+
+{# ── 筛选栏 ── #}
+{% comment %}
+  筛选栏（2026-12-04 统一结构）
+  搜索框 + 搜索 + 清空 + 高级筛选
+{% endcomment %}
+<form method="get" class="filter-unified mt-14">
+  <input class="filter-unified-search" name="q" value="{{ query }}"
+         placeholder="检索：登记账号、出入库单号或冲突原因" aria-label="检索">
+  <button class="button button-primary" type="submit">搜索</button>
+  <a class="button filter-clear" href="?" title="清空筛选">清空</a>
+  <details class="filter-advanced">
+    <summary>高级筛选{% if selected_status %}<span class="filter-badge">1</span>{% endif %}</summary>
+    <div class="filter-unified-body">
+      <div class="filter-field">
+        <label for="filter-status">状态</label>
+        <select id="filter-status" name="status">
+          <option value="">全部状态</option>
+          {% for value, label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-unified-actions">
+        <button class="button button-primary" type="submit">应用筛选</button>
+      </div>
+    </div>
+  </details>
+</form>
+
+{# ── 本机待同步（JS 渲染，保持原结构）── #}
+<section class="panel mt-14 offline-local-panel">
+  <details class="offline-local-details">
+  <summary class="panel-head offline-local-summary">
+    <h2>本机待同步记录</h2>
+    <span id="local-offline-summary">正在读取本机队列</span>
+  </summary>
+  <div id="local-offline-list" class="compact-record-list">
+    <div class="empty-state">正在读取...</div>
+  </div>
+  </details>
+</section>
+
+{# ── 服务器复核队列（表格）── #}
+<section class="panel table-panel mt-14">
+  <div class="panel-head">
+    <h2>服务器复核队列</h2>
+    <span>最多显示最近 200 条</span>
+  </div>
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>类型</th>
+          <th>状态</th>
+          <th>登记人</th>
+          <th>客户端时间</th>
+          <th>接收人 / 项目</th>
+          <th>处理原因</th>
+          <th>物品</th>
+          <th class="cell-action">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for operation in operations %}
+        <tr class="{% if operation.status == 'conflict' %}is-overdue{% endif %}">
+          <td>
+            <strong>{{ operation.request_type_label }}</strong>
+            {% if operation.resulting_request %}
+            <small class="cell-sub">
+              已生成 <a class="text-action" href="{% url 'workflow_detail' operation.resulting_request.id %}">{{ operation.resulting_request.inventory_no }}</a>
+            </small>
+            {% endif %}
+          </td>
+          <td><span class="tag {{ operation.status }}">{{ operation.get_status_display }}</span></td>
+          <td>{{ operation.operator.username }}</td>
+          <td>
+            {{ operation.client_created_at|date:'m-d H:i' }}
+            <small class="cell-sub">接收 {{ operation.received_at|date:'m-d H:i' }}</small>
+          </td>
+          <td>
+            {{ operation.recipient_label|default:'—' }}
+            <small class="cell-sub">
+              {% if operation.project_label %}项目 {{ operation.project_label }}{% endif %}
+              {% if operation.work_order_label %} · 工单 {{ operation.work_order_label }}{% endif %}
+            </small>
+          </td>
+          <td>
+            {{ operation.reason_label|default:'—' }}
+            {% if operation.contact_source_label %}<small class="cell-sub">来源 {{ operation.contact_source_label }}</small>{% endif %}
+            {% if operation.error_message %}<small class="cell-sub text-danger">{{ operation.error_message }}</small>{% endif %}
+          </td>
+          <td>
+            {% for item in operation.item_rows %}
+            <small class="cell-sub">{{ item.name }} · {{ item.quantity }}</small>
+            {% endfor %}
+          </td>
+          <td class="cell-action">
+            {% if operation.status == 'pending' or operation.status == 'conflict' %}
+              <form method="post" class="d-inline" data-confirm="将按服务器当前库存重新校验并执行，确认继续吗？">
+                {% csrf_token %}
+                <input type="hidden" name="operation_id" value="{{ operation.id }}">
+                <button class="text-action" name="action" value="apply" type="submit">复核执行</button>
+              </form>
+              <form method="post" class="d-inline inline-reject-form">
+                {% csrf_token %}
+                <input type="hidden" name="operation_id" value="{{ operation.id }}">
+                <input name="reason" required maxlength="255" placeholder="拒绝原因">
+                <button class="text-action danger" name="action" value="reject" type="submit">拒绝</button>
+              </form>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="8">
+            <div class="empty-state">没有匹配的离线操作</div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+  {% include "includes/pagination.html" %}
+
+<script src="{% static 'warehouse/offline-operations-wf.js' %}" defer></script>
+
+</div>{# /.page-list #}
+{% endblock %}

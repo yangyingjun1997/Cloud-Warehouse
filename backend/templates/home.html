@@ -1,0 +1,130 @@
+{% extends "web_base.html" %}
+
+{% block title %}工作台 - 资产仓库管理系统{% endblock %}
+{% block crumb %}工作台{% endblock %}
+
+{% block content %}
+  <section class="workspace-hero">
+    <div><h1>{% if user_is_operator %}仓库工作台{% else %}我的工作台{% endif %}</h1><p class="page-copy">{% if user_is_operator %}先处理待办，再查看库存和最近资产动作。{% else %}快速查询资产，跟进我的申请和借用。{% endif %}</p></div>
+    <div class="hero-actions">{% if global_can_view_reports %}<a class="button button-secondary" href="{% url 'business_dashboard' %}">经营看板</a>{% endif %}{% if user_is_operator %}<a class="button button-primary" href="{% url 'quick_inventory_process' %}">快速出入库</a>{% else %}<a class="button button-primary" href="{% url 'request_create' %}">新建申请</a>{% endif %}</div>
+  </section>
+  <form class="mobile-search mobile-only" action="{% url 'asset_lookup' %}" method="get" role="search"><input name="q" placeholder="输入资产编码、SN 或名称" aria-label="资产检索"><button type="submit">检索</button></form>
+  <section class="mobile-action-grid" aria-label="常用操作">
+    {% if user_is_operator %}<a class="mobile-action" href="{% url 'quick_inventory_process' %}"><span class="mobile-action-mark">出</span><span><strong>快速出入库</strong><small>现场或电话代办</small></span></a><a class="mobile-action" href="{% url 'approval_queue' %}"><span class="mobile-action-mark">审</span><span><strong>审批与执行</strong><small>处理待办申请</small></span></a><a class="mobile-action" href="{% url 'inventory_check_list' %}"><span class="mobile-action-mark">盘</span><span><strong>盘点任务</strong><small>扫码核对库存</small></span></a><a class="mobile-action" href="{% url 'warehouse_management' %}?tab=assets"><span class="mobile-action-mark">查</span><span><strong>资产台账</strong><small>定位资产与库位</small></span></a>
+    {% else %}<a class="mobile-action" href="{% url 'request_create' %}"><span class="mobile-action-mark">借</span><span><strong>新建申请</strong><small>借用或领用物品</small></span></a><a class="mobile-action" href="{% url 'asset_lookup' %}"><span class="mobile-action-mark">查</span><span><strong>检索资产</strong><small>编码或序列号查询</small></span></a><a class="mobile-action" href="{% url 'request_list' %}"><span class="mobile-action-mark">单</span><span><strong>我的申请</strong><small>查看处理进度</small></span></a><a class="mobile-action" href="{% url 'notification_center' %}"><span class="mobile-action-mark">铃</span><span><strong>通知中心</strong><small>查看流程消息</small></span></a>{% endif %}
+  </section>
+  {% comment %}
+  资产信息完整度指标（2026-12-01）。陈述事实，不做价值判断。
+  口径：资产编码、库位、序列号三项齐全计为完整；缺任一项计为待补全。
+{% endcomment %}
+  {% if user_is_operator and managed_pending %}
+  {% comment %}
+    资产信息完整度（2026-12-07 问题 3 优化）
+    原实现：只要操作员登录就显示，即使 100% 完整也占一块面板。
+    用户反馈：100% 时是纯占位，工作台信息繁杂还要滚动。
+    改为：只在存在待补全资产（managed_pending > 0）时显示。
+  {% endcomment %}
+  <section class="panel managed-panel">
+    <div class="panel-head">
+      <h2>资产信息完整度</h2>
+      <span>{{ managed_count }} / {{ managed_total }} 件</span>
+    </div>
+    <div class="managed-body">
+      <div class="managed-meter">
+        <div class="managed-figure">
+          <strong>{{ managed_rate }}%</strong>
+          <span>{% if managed_pending == 0 %}{{ managed_total }} 件全部完整{% else %}{{ managed_pending }} 件待补全{% endif %}</span>
+        </div>
+        <div class="managed-track" role="img"
+             aria-label="资产信息完整度 {{ managed_rate }}%">
+          <div class="managed-fill{% if managed_rate >= 90 %} is-good{% elif managed_rate >= 60 %} is-fair{% else %} is-poor{% endif %}"
+               data-value="{{ managed_rate }}"></div>
+        </div>
+        <p class="managed-hint">
+          {% if managed_pending == 0 %}
+            编码、库位、序列号三项齐全。
+          {% else %}
+            <a href="{% url 'warehouse_management' %}?missing=1">查看 {{ managed_pending }} 件缺项资产</a>
+          {% endif %}
+        </p>
+      </div>
+      {% if managed_pending_assets %}
+      <ul class="managed-list">
+        {% for asset in managed_pending_assets %}
+        <li>
+          <a href="{% url 'warehouse_asset_edit' asset.id %}">{{ asset.name }}</a>
+          <small>{{ asset.system_asset_no }}{% if not asset.asset_code %} · 缺编码{% endif %}{% if not asset.location_id %} · 缺库位{% endif %}{% if not asset.serial_number %} · 缺序列号{% endif %}</small>
+        </li>
+        {% endfor %}
+        {% if managed_pending > 5 %}
+        <li class="managed-more"><a href="{% url 'warehouse_management' %}?missing=1">其余 {{ managed_pending|add:"-5" }} 件</a></li>
+        {% endif %}
+      </ul>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if user_is_operator %}
+  {% if borrow_orphan_count %}<div class="notice warning mb-14 dismissible" data-dismiss-key="borrow-orphan"><strong>借用台账存在 {{ borrow_orphan_count }} 件盲区资产</strong>：这些资产状态为已借出/已领用，但没有任何持有人信息，因此无法催办与追责。多为导入时只填状态、未填持有人所致。<a class="text-action" href="{% url 'warehouse_management' %}?tab=assets&amp;status=borrowed,issued,internal_borrow">去台账补录持有人</a><button class="notice-close" type="button" data-dismiss aria-label="关闭提示">&times;</button></div>{% endif %}
+    <section class="metric-grid task-summary" aria-label="仓库概览"><a class="metric metric-link task-metric" href="{% url 'approval_queue' %}"><span class="metric-label">待我处理</span><span class="metric-value">{{ pending_request_count }}</span><span class="metric-note">审批任务 · 出入库执行</span></a><a class="metric metric-link task-metric" href="{% url 'low_stock_alerts' %}"><span class="metric-label">库存提醒</span><span class="metric-value">{{ low_stock_count }}</span><span class="metric-note">需要补货的物品</span></a><a class="metric metric-link task-metric" href="{% url 'warranty_alerts' %}"><span class="metric-label">质保待关注</span><span class="metric-value">{{ warranty_expired_count|add:warranty_expiring_count }}</span><span class="metric-note">已过保 {{ warranty_expired_count }} · 即将到期 {{ warranty_expiring_count }}</span></a><a class="metric metric-link task-metric" href="{% url 'warehouse_management' %}?tab=assets&amp;status=in_stock&amp;availability=available"><span class="metric-label">在库可用资产</span><span class="metric-value">{{ in_stock_count }}</span><span class="metric-note">资产总数 {{ asset_count }} 件</span></a><a class="metric metric-link task-metric" href="{% url 'notification_center' %}"><span class="metric-label">未读通知</span><span class="metric-value">{{ unread_notification_count }}</span><span class="metric-note">共 {{ notification_count }} 条通知</span></a><a class="metric metric-link task-metric" href="{% url 'warehouse_management' %}?tab=assets&amp;status=borrowed,issued"><span class="metric-label">借出 / 领用</span><span class="metric-value">{{ borrowed_count }}</span><span class="metric-note">当前不在仓资产</span></a></section>
+    <details class="mobile-collapse"><summary>库存状态与待办</summary><div class="panel-grid"><section class="panel"><div class="panel-head"><h2>库存状态</h2><a href="{% url 'warehouse_management' %}">打开资产台账</a></div>{% for row in status_breakdown %}<a class="status-row" href="{{ row.url }}"><span>{{ row.label }}</span><div class="status-track"><div class="status-fill {{ row.tone }}" data-value="{{ row.percentage }}"></div></div><span class="status-number">{{ row.count }}</span></a>{% empty %}<div class="empty-state">暂无资产状态数据</div>{% endfor %}</section><section class="panel"><div class="panel-head"><h2>待办说明</h2><a href="{% url 'approval_queue' %}">查看全部</a></div>{% if overdue_total %}<div class="task-callout danger-callout"><strong>{{ overdue_total }} 件物品逾期未还</strong><p>资产 {{ overdue_asset_count }} 件 · 耗材 {{ overdue_stock_count }} 项，每日已自动提醒借用人。</p></div>{% endif %}<div class="task-callout"><strong>{{ pending_request_count }} 项申请等待处理</strong><p>审批、出库和归还动作集中在审批与执行页面完成。</p></div><div class="task-callout secondary"><strong>{{ low_stock_count }} 项库存需要关注</strong><p>补货提醒会根据当前可用数量持续更新。</p></div></section></div></details>
+  {% else %}
+  {% if borrow_orphan_count %}<div class="notice warning mb-14 dismissible" data-dismiss-key="borrow-orphan"><strong>借用台账存在 {{ borrow_orphan_count }} 件盲区资产</strong>：这些资产状态为已借出/已领用，但没有任何持有人信息，因此无法催办与追责。多为导入时只填状态、未填持有人所致。<a class="text-action" href="{% url 'warehouse_management' %}?tab=assets&amp;status=borrowed,issued,internal_borrow">去台账补录持有人</a><button class="notice-close" type="button" data-dismiss aria-label="关闭提示">&times;</button></div>{% endif %}
+    <section class="metric-grid task-summary" aria-label="个人概览"><a class="metric metric-link task-metric" href="{% url 'my_loans' %}"><span class="metric-label">待归还资产</span><span class="metric-value">{{ my_asset_count }}</span><span class="metric-note">借用中，需归还</span></a><a class="metric metric-link task-metric" href="{% url 'request_list' %}"><span class="metric-label">待处理申请</span><span class="metric-value">{{ pending_request_count }}</span><span class="metric-note">查看申请进度</span></a><a class="metric metric-link task-metric" href="{% url 'notification_center' %}"><span class="metric-label">未读通知</span><span class="metric-value">{{ unread_notification_count }}</span><span class="metric-note">共 {{ notification_count }} 条通知</span></a></section>
+  {% endif %}
+  <details class="mobile-collapse"><summary>{% if user_is_operator %}最近资产动作与通知{% else %}我在用的资产与通知{% endif %}</summary><div class="panel-grid recent-work-grid"><section class="panel"><div class="panel-head"><h2>{% if user_is_operator %}最近资产动作{% else %}我正在使用的资产{% endif %}</h2>{% if user_is_operator %}<a href="{% url 'warehouse_management' %}">进入仓库管理</a>{% endif %}</div><table class="data-table"><thead><tr><th>资产编码</th><th>名称</th><th>{% if user_is_operator %}仓位{% else %}物品类型{% endif %}</th><th>状态</th></tr></thead><tbody>{% for asset in recent_assets %}<tr><td class="code">{% if asset.asset_code %}{{ asset.asset_code }}{% else %}<span class="tag pending">暂未赋码</span>{% endif %}</td><td>{{ asset.name }}</td><td>{% if user_is_operator %}{{ asset.location.code|default:'未定位' }}{% else %}{{ asset.item_type.name }}{% endif %}</td><td><span class="tag {{ asset.status }}">{{ asset.get_status_display }}</span></td></tr>{% empty %}<tr><td colspan="4"><div class="empty-state">暂无可显示的资产记录</div></td></tr>{% endfor %}</tbody></table></section><section class="panel"><div class="panel-head"><h2>最近通知</h2><a href="{% url 'notification_center' %}">查看全部</a></div>{% for notice in recent_notifications|slice:':4' %}<a class="queue-item" href="{% url 'notification_open' notice.id %}"><div><div class="queue-title">{{ notice.title }}</div><div class="queue-meta">{% if notice.is_read %}已读{% else %}未读{% endif %} · {{ notice.created_at|date:'m-d H:i' }}</div></div><span class="tag {% if notice.is_read %}neutral{% else %}pending{% endif %}">{% if notice.is_read %}已读{% else %}查看{% endif %}</span></a>{% empty %}<div class="empty-state">暂无通知</div>{% endfor %}</section></div></details>
+<script nonce="{{ csp_nonce }}">
+  // 桌面端强制展开 mobile-collapse（2026-12-07 修复）
+  //
+  // 问题：<details class="mobile-collapse"> 在桌面端 open=false 时，
+  //      浏览器原生隐藏所有子元素，CSS 的 display:contents 无法覆盖
+  //      （HTML 规范行为，不是 CSS 能解决的）。
+  //      实测工作台「我在用的资产与通知」内部 panel-grid 高 401px 但完全不可见。
+  //
+  // 修复：桌面端（>=761px）强制 open=true，移动端默认折叠。
+  //      窗口缩放时自动同步。
+  (() => {
+    const MOBILE_COLLAPSE_SYNC = () => {
+      const desktop = window.matchMedia('(min-width: 761px)').matches;
+      document.querySelectorAll('details.mobile-collapse').forEach((d) => {
+        d.open = desktop;
+      });
+    };
+    MOBILE_COLLAPSE_SYNC();
+    let raf = null;
+    window.addEventListener('resize', () => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(MOBILE_COLLAPSE_SYNC);
+    });
+  })();
+
+  /* 可关闭提示（R17-P2-06）：
+     借用台账盲区提示会常驻挤压首屏，用户看过后应能关闭。
+     关闭后 7 天内不再显示（localStorage 记时间戳）。 */
+  (function () {
+    var KEY_PREFIX = 'dismissed-notice-';
+    var TTL = 7 * 24 * 60 * 60 * 1000;
+    document.querySelectorAll('[data-dismiss-key]').forEach(function (notice) {
+      var key = KEY_PREFIX + notice.dataset.dismissKey;
+      try {
+        var ts = localStorage.getItem(key);
+        if (ts && Date.now() - Number(ts) < TTL) {
+          notice.remove();
+          return;
+        }
+      } catch (err) { /* 隐私模式下 localStorage 不可用，忽略 */ }
+    });
+    document.addEventListener('click', function (event) {
+      var btn = event.target.closest('[data-dismiss]');
+      if (!btn) return;
+      var notice = btn.closest('[data-dismiss-key]');
+      if (!notice) return;
+      try {
+        localStorage.setItem(KEY_PREFIX + notice.dataset.dismissKey, String(Date.now()));
+      } catch (err) { /* 忽略 */ }
+      notice.remove();
+    });
+  })();
+</script>
+{% endblock %}

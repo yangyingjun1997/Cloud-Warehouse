@@ -1,0 +1,189 @@
+{% extends "web_base.html" %}
+
+{% block title %}我的申请 - 资产仓库管理系统{% endblock %}
+{% block crumb %}我的申请{% endblock %}
+
+{% block content %}
+<div class="page-list">
+
+{% comment %}
+我的申请（2026-12-03 改表格）
+
+用户反馈：
+  已审批和未审批的容器大小不一致（待审批行多一个撤回按钮，行高差 69%），
+  几百条时看起来乱七八糟。
+
+根因：
+  a) 用 <article> 卡片做行，高度由内容撑开，有无按钮就差一倍
+  b) <form> 嵌在 <a> 里 —— 无效 HTML，浏览器兼容处理导致布局不可预测
+  c) 全站 13 个列表页都用表格，只有这里用卡片
+
+修法：改为标准表格
+  - 固定行高（表格天然对齐）
+  - 操作按钮放独立列（有无按钮不影响行高）
+  - form 在 td 里（合法）
+  - 保留分页、筛选、撤回、隐藏等全部现有功能
+  - 点行进入详情（与资产页一致的交互）
+{% endcomment %}
+
+<div class="page-heading">
+  <div>
+    <h1>{% if show_all_requests %}全部申请{% else %}我的申请{% endif %}</h1>
+    <p class="page-copy">{% if show_all_requests %}以管理员身份查看所有人员的申请记录，可按类型、状态、日期筛选。{% else %}提交申请并跟踪审批与仓库处理进度。{% endif %}</p>
+  </div>
+  <div class="page-actions">
+    {% if can_view_all_requests %}
+      {% if show_all_requests %}
+      <a class="button button-secondary" href="{% url 'request_list' %}">只看我的</a>
+      {% else %}
+      <a class="button button-secondary" href="{% url 'request_list' %}?scope=all">查看全部申请</a>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+{# ── 筛选栏 ── #}
+<form method="get" class="filter-unified mt-14">
+  {% if show_all_requests %}<input type="hidden" name="scope" value="all">{% endif %}
+  <input class="filter-unified-search" name="q" value="{{ query }}"
+         placeholder="单号、物品、项目、工单或使用人" aria-label="关键词">
+  <button class="button button-primary" type="submit">搜索</button>
+  <a class="button filter-clear" href="?{% if show_all_requests %}scope=all{% endif %}" title="清空筛选">清空</a>
+  <details class="filter-advanced">
+    <summary>高级筛选{% if selected_request_type or selected_status or selected_warehouse or application_start or application_end %}<span class="filter-badge">1</span>{% endif %}</summary>
+    <div class="filter-unified-body">
+      <div class="filter-field">
+        <label for="f-type">申请类型</label>
+        <select id="f-type" name="request_type">
+          <option value="">全部类型</option>
+          {% for value,label in request_types %}<option value="{{ value }}" {% if selected_request_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="f-status">申请状态</label>
+        <select id="f-status" name="status">
+          <option value="">全部状态</option>
+          {% for value,label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="f-warehouse">目标仓库</label>
+        <select id="f-warehouse" name="warehouse">
+          <option value="">全部仓库</option>
+          {% for warehouse in warehouses %}<option value="{{ warehouse.id }}" {% if selected_warehouse == warehouse.id|stringformat:'s' %}selected{% endif %}>{{ warehouse.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="f-astart">申请日期起</label>
+        <input id="f-astart" name="application_start" type="date" value="{{ application_start }}">
+      </div>
+      <div class="filter-field">
+        <label for="f-aend">申请日期止</label>
+        <input id="f-aend" name="application_end" type="date" value="{{ application_end }}">
+      </div>
+      <div class="filter-unified-actions">
+        <button class="button button-primary" type="submit">应用筛选</button>
+      </div>
+    </div>
+  </details>
+</form>
+
+{# ── 申请列表（表格）── #}
+<section class="panel table-panel mt-14">
+  <div class="table-scroll">
+    <table class="data-table request-table">
+      <thead>
+        <tr>
+          <th>单号</th>
+          <th>类型</th>
+          <th>物品</th>
+          {% if show_all_requests %}<th>申请人</th>{% endif %}
+          <th>申请日期</th>
+          <th>归还日期</th>
+          <th>状态</th>
+          <th class="cell-action">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for workflow_request in requests %}
+        <tr class="asset-row has-row-arrow"
+            data-href="{% if workflow_request.status == 'draft' %}{% url 'request_edit' workflow_request.id %}{% else %}{% url 'workflow_detail' workflow_request.id %}{% endif %}"
+            tabindex="0">
+          <td class="code">
+            {{ workflow_request.request_no }}
+            {% if workflow_request.inventory_no %}<small class="cell-sub">{{ workflow_request.inventory_no }}</small>{% endif %}
+          </td>
+          <td>{{ workflow_request.get_request_type_display }}</td>
+          <td>
+            {% for line in workflow_request.lines.all %}
+              {% if line.asset %}{{ line.asset.name }}{% else %}{{ line.stock_item.name }} × {{ line.quantity }}{% endif %}
+              {% if forloop.first and not forloop.last %}<small class="cell-sub">等 {{ workflow_request.lines.all|length }} 件</small>{% endif %}
+              {% if not forloop.last %}{% if forloop.first %}{% else %}、{% endif %}{% endif %}
+            {% empty %}
+              <span class="text-muted">尚未选择物品</span>
+            {% endfor %}
+          </td>
+          {% if show_all_requests %}
+          <td>{{ workflow_request.applicant.get_full_name|default:workflow_request.applicant.username }}</td>
+          {% endif %}
+          <td>{{ workflow_request.application_date|date:'Y-m-d' }}</td>
+          <td>{{ workflow_request.expected_return_date|date:'Y-m-d'|default:'—' }}</td>
+          <td>
+            <span class="tag {% if workflow_request.status == 'pending' %}pending{% elif workflow_request.status == 'waiting_warehouse' %}waiting{% elif workflow_request.status == 'done' %}success{% else %}neutral{% endif %}">
+              {{ workflow_request.get_status_display }}
+            </span>
+          </td>
+          <td class="cell-action">
+            {% if workflow_request.status == 'draft' %}
+              <a class="text-action" href="{% url 'request_edit' workflow_request.id %}">继续编辑</a>
+            {% elif workflow_request.status == 'pending' %}
+              <form method="post" action="{% url 'workflow_detail' workflow_request.id %}" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="withdraw">
+                <button class="text-action" type="submit"
+                        data-confirm="确认撤回这条待审批申请吗？预占库存将同时释放。">撤回</button>
+              </form>
+            {% elif workflow_request.status == 'rejected' or workflow_request.status == 'canceled' %}
+              <form method="post" action="{% url 'workflow_detail' workflow_request.id %}" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="hide">
+                <button class="text-action" type="submit"
+                        data-confirm="确认从列表中隐藏这条申请吗？">隐藏</button>
+              </form>
+            {% elif workflow_request.status == 'done' and workflow_request.request_type == 'borrow' %}
+              {% comment %}
+                问题 1（2026-12-04）：我的申请 vs 我的借用
+                  「我的申请」= 流程视角（这条借用单到哪一步了）
+                  「我的借用」= 实物视角（我手上有什么、什么时候该还）
+                两者不算重复，但用户从「我的申请」看到借出完成后，
+                需要有入口去「我的借用」看归还日期 → 加跳转链接。
+              {% endcomment %}
+              <a class="text-action" href="{% url 'my_loans' %}" data-href="">去归还</a>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="{% if show_all_requests %}8{% else %}7{% endif %}">
+            <div class="empty-state">
+              <p>还没有符合条件的申请记录。</p>
+              <p class="text-muted text-12">如果是第一次使用，先新建一个申请；如果筛选了条件，试试清空筛选。</p>
+              <div class="form-actions justify-center">
+                <a class="button button-primary" href="{% url 'request_create' %}">新建第一个申请</a>
+              </div>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{# ── 分页 ── #}
+  {% include "includes/pagination.html" %}
+
+</div>{# /.page-list #}
+{% endblock %}

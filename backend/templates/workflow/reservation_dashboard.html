@@ -1,0 +1,151 @@
+{% extends "web_base.html" %}
+{% block title %}库存占用与借用 - 资产仓库管理系统{% endblock %}
+{% block crumb %}库存占用与借用{% endblock %}
+{% block content %}
+<div class="page-list">
+
+<div class="reservation-page">
+<div class="page-heading"><div><h1>库存占用与借用</h1><p class="page-copy">查看申请占用的库存与借用延期。</p></div></div>
+<form method="get" class="filter-unified mt-14">
+  <input class="filter-unified-search" name="q" value="{{ query }}"
+         placeholder="单号、物品、人员、项目或工单" aria-label="关键词">
+  <button class="button button-primary" type="submit">搜索</button>
+  <a class="button filter-clear" href="?" title="清空筛选">清空</a>
+  <details class="filter-advanced">
+    <summary>高级筛选{% if selected_status or selected_warehouse or application_start or application_end or return_start or return_end %}<span class="filter-badge">1</span>{% endif %}</summary>
+    <div class="filter-unified-body">
+      <div class="filter-field">
+        <label for="f-status">占用阶段</label>
+        <select id="f-status" name="status">
+          <option value="">全部</option>
+          <option value="pending" {% if selected_status == 'pending' %}selected{% endif %}>待审批占用</option>
+          <option value="waiting" {% if selected_status == 'waiting' %}selected{% endif %}>待出库占用</option>
+          <option value="expiring" {% if selected_status == 'expiring' %}selected{% endif %}>24 小时内到期</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="f-warehouse">所在仓库</label>
+        <select id="f-warehouse" name="warehouse">
+          <option value="">全部仓库</option>
+          {% for warehouse in warehouses %}<option value="{{ warehouse.id }}" {% if selected_warehouse == warehouse.id|stringformat:'s' %}selected{% endif %}>{{ warehouse.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="f-astart">申请日期起</label>
+        <input id="f-astart" name="application_start" type="date" value="{{ application_start }}">
+      </div>
+      <div class="filter-field">
+        <label for="f-aend">申请日期止</label>
+        <input id="f-aend" name="application_end" type="date" value="{{ application_end }}">
+      </div>
+      <div class="filter-field">
+        <label for="f-rstart">归还日期起</label>
+        <input id="f-rstart" name="return_start" type="date" value="{{ return_start }}">
+      </div>
+      <div class="filter-field">
+        <label for="f-rend">归还日期止</label>
+        <input id="f-rend" name="return_end" type="date" value="{{ return_end }}">
+      </div>
+      <div class="filter-unified-actions">
+        <button class="button button-primary" type="submit">应用筛选</button>
+      </div>
+    </div>
+  </details>
+</form>
+<section class="panel"><div class="panel-head"><h2>有效库存占用{% if expiring_reservation_count %}<span class="expiring-dot" title="{{ expiring_reservation_count }} 项 24 小时内到期" aria-label="{{ expiring_reservation_count }} 项 24 小时内到期"></span>{% endif %}</h2><span>{{ reservations|length }} 条明细</span></div><div class="table-scroll"><table class="data-table reservation-table">
+      <thead>
+        <tr>
+          <th>申请单</th>
+          <th>物品</th>
+          <th class="num">数量</th>
+          <th>申请人 / 项目</th>
+          <th>仓库 / 库位</th>
+          <th><a class="sort-link{% if sort == 'expires' %} is-active{% endif %}" href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}sort=expires">阶段与有效期{% if sort == 'expires' %} ▾{% endif %}</a></th>
+          {% if can_manage_reservations %}<th class="cell-action">操作</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for reservation in reservations %}
+        <tr>
+          <td>
+            <div class="cell-stack">
+              <a class="code" href="{% url 'workflow_detail' reservation.request_line.request.id %}">{{ reservation.request_line.request.request_no }}</a>
+              <small class="cell-sub">{{ reservation.request_line.request.created_at|date:'Y-m-d H:i' }}</small>
+            </div>
+          </td>
+          <td>
+            <div class="cell-stack">
+              {% if reservation.asset %}
+              <span>{{ reservation.asset.name }}</span>
+              <small class="cell-sub code">{{ reservation.asset.asset_code }}</small>
+              {% else %}
+              <span>{{ reservation.stock_item.name }}</span>
+              <small class="cell-sub code">{{ reservation.stock_item.code }}</small>
+              {% endif %}
+            </div>
+          </td>
+          <td class="num">{{ reservation.quantity }}</td>
+          <td>
+            <div class="cell-stack">
+              <span>{{ reservation.request_line.request.applicant.username }}</span>
+              <small class="cell-sub">{{ reservation.request_line.request.project_code|default:'无项目' }} / {{ reservation.request_line.request.work_order_no|default:'无工单' }}</small>
+            </div>
+          </td>
+          <td>
+            {% if reservation.asset %}
+            <div class="cell-stack">
+              <span>{{ reservation.asset.warehouse.name|default:'未分配' }}</span>
+              <small class="cell-sub">{{ reservation.asset.location.code|default:'未分配' }}</small>
+            </div>
+            {% else %}
+            <div class="cell-stack">
+              <span>{{ reservation.stock_item.warehouse.name|default:'未分配' }}</span>
+              <small class="cell-sub">{{ reservation.stock_item.location.code|default:'未分配' }}</small>
+            </div>
+            {% endif %}
+          </td>
+          <td>
+            <div class="cell-stack">
+              <div class="cell-inline">
+                <span class="tag {% if reservation.expires_at %}waiting{% else %}neutral{% endif %}">{% if reservation.expires_at %}待审批占用{% else %}待出库占用{% endif %}</span>
+                {% if reservation.expires_at and reservation.is_expiring %}
+                <span class="tag danger">即将到期</span>
+                {% endif %}
+              </div>
+              <small class="cell-sub">
+                {% if reservation.expires_at %}
+                  {{ reservation.expires_at|date:'Y-m-d H:i' }}
+                {% else %}
+                  审批已通过，库存保持占用
+                {% endif %}
+              </small>
+            </div>
+          </td>
+          {% if can_manage_reservations %}
+          <td class="cell-action">
+            <details>
+              <summary class="text-action">处理</summary>
+              <form method="post" class="inline-correction-form">
+                {% csrf_token %}
+                <input type="hidden" name="request_id" value="{{ reservation.request_line.request.id }}">
+                <input type="hidden" name="return_query" value="{{ current_query }}">
+                <input name="hours" type="number" min="1" max="720" value="24" aria-label="延长小时">
+                <input name="reason" placeholder="处理原因">
+                <button class="button button-secondary" name="action" value="extend_reservation" type="submit">延长</button>
+                <button class="button button-danger" name="action" value="close_reservation" type="submit" data-require-field="reason" data-require-message="关闭库存占用必须填写原因。" data-confirm="将关闭整张申请并释放全部库存占用，确认继续？">关闭释放</button>
+              </form>
+            </details>
+          </td>
+          {% endif %}
+        </tr>
+        {% empty %}
+        <tr><td colspan="7"><div class="empty-state">没有符合条件的有效库存占用</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div></section>
+</div>
+
+  {% include "includes/pagination.html" %}
+
+</div>{# /.page-list #}
+{% endblock %}

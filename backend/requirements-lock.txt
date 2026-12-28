@@ -1,0 +1,16 @@
+asgiref==3.13.0
+colorama==0.4.6
+Django==5.2.19
+django-cors-headers==4.9.0
+djangorestframework==3.18.3
+et_xmlfile==2.0.0
+openpyxl==3.1.5
+pillow==13.0.0
+psycopg==3.3.8
+psycopg-binary==3.3.8
+pypinyin==0.55.0
+python-dotenv==1.2.4
+qrcode==8.2
+sqlparse==0.6.1
+typing_extensions==4.16.0
+tzdata==2025.3

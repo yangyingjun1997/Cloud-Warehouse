@@ -1,0 +1,21 @@
+{% extends "registration/login_base.html" %}
+{% block title %}登录 - 资产仓库管理系统{% endblock %}
+{% block body %}
+<main>
+  <div class="brand"><span class="mark">仓</span><div><h1>资产仓库管理系统</h1><p>请使用已分配的账号登录</p></div></div>
+  {% if messages %}{% for message in messages %}<div class="notice {{ message.tags }}">{{ message }}</div>{% endfor %}{% endif %}
+  {% if form.errors %}<div class="error">{% for error in form.non_field_errors %}{{ error }}{% endfor %}{% if not form.non_field_errors %}用户名或密码不正确，请重新输入。{% endif %}</div>{% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <label>用户名<input type="text" name="username" autocomplete="username" autofocus required></label>
+    <label>密码<input type="password" name="password" autocomplete="current-password" required></label>
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <button type="submit">登录</button>
+  </form>
+  <div class="login-links">
+    <a href="{% url 'account_request' %}">没有账号？申请开通</a>
+    <span>忘记密码请联系管理员重置</span>
+  </div>
+  <div class="foot">账号由系统管理员核对后开通</div>
+</main>
+{% endblock %}

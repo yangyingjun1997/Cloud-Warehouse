@@ -1,0 +1,501 @@
+{% load static nav %}
+<!DOCTYPE html>
+{% load static %}
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173239">
+  <link rel="manifest" href="{% static 'warehouse/manifest.webmanifest' %}">
+  {% comment %}iOS 特有：Safari 不读 manifest 的 icons，必须显式给 apple-touch-icon；否则「添加到主屏幕」会退化成网页截图，且不是 standalone 独立窗口。{% endcomment %}
+  <link rel="icon" type="image/png" sizes="192x192" href="{% static 'warehouse/icon-192.png' %}">
+  <link rel="shortcut icon" href="/favicon.ico">
+  <meta name="description" content="资产仓库资产与出入库管理系统：资产台账、申请审批、快速出入库、盘点、报表与质保提醒。">
+  <link rel="apple-touch-icon" sizes="180x180" href="{% static 'warehouse/icon-180.png' %}">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="资产仓库">
+  <title>{% block title %}资产仓库管理系统{% endblock %}</title>
+    {% comment %}
+  全站样式改为外部文件，浏览器可缓存（2026-12-01）。
+  原内联 98KB，现已抽到 static/warehouse/app.css。
+  改动 CSS 后请更新下面的 v 版本号。
+{% endcomment %}
+  {% comment %}
+  版本号按文件 mtime 自动生成（2026-12-02）。
+  此前手写固定版本号，改 CSS 后忘记更新，浏览器用缓存的旧文件，
+  导致新增样式（如场景按钮 type-scene）不生效。
+  用 mtime 后每次改 CSS 自动变，不需要人工维护。
+{% endcomment %}
+  {% comment %}
+    CSS 已拆分为 5 个模块（2026-12-07）。
+    必须按此顺序加载，因为 CSS 依赖顺序（同优先级后出现的覆盖前面的）。
+    版本号 app_css_version 覆盖全部模块，任一改动都会变。
+  {% endcomment %}
+  <link rel="stylesheet" href="{% static 'warehouse/css/00-base.css' %}?v={{ app_css_version }}">
+  <link rel="stylesheet" href="{% static 'warehouse/css/10-components.css' %}?v={{ app_css_version }}">
+  <link rel="stylesheet" href="{% static 'warehouse/css/20-pages.css' %}?v={{ app_css_version }}">
+  <link rel="stylesheet" href="{% static 'warehouse/css/30-responsive.css' %}?v={{ app_css_version }}">
+  <link rel="stylesheet" href="{% static 'warehouse/css/99-late-fixes.css' %}?v={{ app_css_version }}">
+
+  <!-- build: 2026-11-05 scanner-status -->
+</head>
+<body data-user-id="{{ request.user.pk }}">
+  {% comment %}
+  一级导航归属（2026-12-01 导航重组）。每个 url_name 只归一个 module：
+  修正 quick_inventory_process 原先属于业务办理、但 URL 在 /warehouse/ 下造成的二义性；
+  新增 module_system，解决质保/审计/一致性/设置/权限/通知/个人/设备 8 个页面不高亮的问题。
+{% endcomment %}
+  {% nav_active 'request_list' 'request_create' 'request_edit' 'request_detail' 'my_loans' as module_business %}
+  {% nav_active 'approval_queue' 'workflow_detail' 'inventory_check_list' 'inventory_check_create' 'inventory_check_detail' 'reservation_dashboard' 'transaction_list' 'offline_operation_list' as module_tasks %}
+  {% nav_active 'warehouse_management' 'warehouse_item_create' 'warehouse_item_edit' 'warehouse_asset_create' 'warehouse_asset_edit' 'warehouse_stock_item_create' 'warehouse_stock_item_edit' 'asset_lifecycle' 'asset_domain_change' 'low_stock_alerts' 'inventory_conversion' 'inventory_import' 'warehouse_qr_labels' 'composite_unit_management' 'quick_inventory_process' 'asset_lookup' as module_inventory %}
+  {% nav_active 'replenishment_suggestions' 'purchase_draft_list' 'purchase_draft_detail' 'purchase_draft_edit' 'purchase_order_list' 'purchase_order_detail' 'report_dashboard' 'stale_inventory_report' 'supplier_price_history' 'supplier_reconciliation' as module_purchase %}
+  {% nav_active 'warranty_alerts' 'audit_log_list' 'consistency_check' 'system_settings' 'permission_management' 'notification_center' 'account_profile' 'account_session_list' 'account_request' as module_system %}
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/">{% if global_site_settings.logo %}<img class="brand-mark" src="{{ global_site_settings.logo.url }}" alt="">{% else %}<span class="brand-mark">仓</span>{% endif %}<span><strong class="brand-name">{{ global_site_settings.site_name|default:'资产仓库' }}</strong><small class="brand-sub">{{ global_site_settings.subtitle|default:'资产与出入库管理' }}</small></span></a>
+      <div class="nav-label">主导航</div>
+      <nav class="nav" aria-label="主导航" data-primary-nav>
+        {% nav_active 'home' as on_home %}<a data-primary-link class="nav-link {% if on_home %}active{% endif %}" href="/">工作台</a>
+        <a data-primary-link class="nav-link {% if module_business %}active{% endif %}" href="{% url 'request_list' %}">业务办理</a>
+        {% if global_user_is_operator %}
+          {% if global_can_approve_workflow or global_can_execute_inventory %}<a data-primary-link class="nav-link {% if module_tasks %}active{% endif %}" href="{% url 'approval_queue' %}">任务中心</a>{% else %}<a data-primary-link class="nav-link {% if module_tasks %}active{% endif %}" href="{% url 'inventory_check_list' %}">任务中心</a>{% endif %}
+          <a data-primary-link class="nav-link {% if module_inventory %}active{% endif %}" href="{% url 'warehouse_management' %}">库存中心</a>
+          {% if global_can_manage_inventory or global_can_execute_inventory or global_can_view_reports %}
+            {% if global_can_manage_inventory %}<a data-primary-link class="nav-link {% if module_purchase %}active{% endif %}" href="{% url 'purchase_order_list' %}">采购与报表</a>{% elif global_can_execute_inventory %}<a data-primary-link class="nav-link {% if module_purchase %}active{% endif %}" href="{% url 'purchase_order_list' %}">采购与报表</a>{% else %}<a data-primary-link class="nav-link {% if module_purchase %}active{% endif %}" href="{% url 'report_dashboard' %}">采购与报表</a>{% endif %}
+          {% endif %}
+          {# 系统入口：此后这些页面没有归属，导航完全不高亮 #}
+          {% if global_user_is_system_admin %}<a data-primary-link class="nav-link {% if module_system %}active{% endif %}" href="{% url 'system_settings' %}">系统</a>{% endif %}
+        {% endif %}
+      </nav>
+      <div class="sidebar-foot"><strong>内网部署</strong>资产动作与审批记录以服务端账本为准。</div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><a class="mobile-brand" href="/">{% if global_site_settings.logo %}<img class="brand-mark" src="{{ global_site_settings.logo.url }}" alt="">{% else %}<span class="brand-mark">仓</span>{% endif %}<strong>{{ global_site_settings.site_name|default:'资产仓库' }}</strong></a><div class="crumb"><strong>资产部门</strong> / {% block crumb %}工作台{% endblock %}</div><form class="quick-search" action="{% url 'asset_lookup' %}" method="get" role="search"><input name="q" placeholder="全局搜索：资产/成品/单号/人员/备注" aria-label="全局搜索"><button type="submit">查询</button></form><button id="scanner-status" class="network-status scanner-status" type="button" aria-label="打开设备与扫码状态" title="打开设备与扫码状态">设备状态</button>{% if global_can_execute_inventory %}<a href="{% url 'offline_operation_list' %}" data-offline-queue-count class="offline-queue-count" hidden>已同步</a>{% else %}<span data-offline-queue-count class="offline-queue-count" hidden>已同步</span>{% endif %}<button id="pwa-install" class="pwa-install" type="button" hidden>安装到手机</button><a id="notification-bell" class="notification-bell {% if global_unread_notification_count %}has-unread{% endif %}" href="{% url 'notification_center' %}" aria-label="通知中心">&#128276;</a><details class="user-menu" data-user-menu><summary><span><strong class="user-name">{{ global_user_display_name }}</strong><small class="user-role">{{ user_role_label }}</small></span><span class="avatar">{{ global_user_avatar }}</span></summary><div class="menu-popover"><a href="{% url 'account_profile' %}">个人资料</a>{% if global_user_is_system_admin %}<a href="{% url 'warehouse_setup' 'warehouses' %}">基础资料</a>{% elif global_can_manage_code_master %}<a href="{% url 'warehouse_setup' 'asset-type-codes' %}">基础资料</a>{% endif %}<a href="{% url 'password_change' %}">修改密码</a><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">退出登录</button></form></div></details></header>
+      {% comment %}
+  二级 tab 按「仓库员的工作环节」分组（2026-12-01 重组）。
+  原先 4 组分类维度混乱：对象、动作、单据、报表混在一起。
+{% endcomment %}
+      {% if module_business %}
+        <nav class="module-tabs" aria-label="业务办理">{% nav_active 'request_list' 'request_edit' 'request_detail' as tab_requests %}<a class="module-tab {% if tab_requests %}active{% endif %}" href="{% url 'request_list' %}">我的申请</a>{% nav_active 'request_create' as tab_new %}<a class="module-tab {% if tab_new %}active{% endif %}" href="{% url 'request_create' %}">新建申请</a>{% nav_active 'my_loans' as tab_loans %}<a class="module-tab {% if tab_loans %}active{% endif %}" href="{% url 'my_loans' %}">我的借用</a></nav>
+      {% elif module_tasks %}
+        <nav class="module-tabs" aria-label="任务中心">{% if global_can_approve_workflow or global_can_execute_inventory %}{% nav_active 'approval_queue' 'workflow_detail' as tab_approval %}<a class="module-tab {% if tab_approval %}active{% endif %}" href="{% url 'approval_queue' %}">审批与执行</a>{% endif %}{% nav_active 'reservation_dashboard' as tab_res %}<a class="module-tab {% if tab_res %}active{% endif %}" href="{% url 'reservation_dashboard' %}">库存占用</a>{% nav_active 'transaction_list' as tab_tx %}<a class="module-tab {% if tab_tx %}active{% endif %}" href="{% url 'transaction_list' %}">出入库记录</a>{% nav_active 'inventory_check_list' 'inventory_check_create' 'inventory_check_detail' as tab_check %}<a class="module-tab {% if tab_check %}active{% endif %}" href="{% url 'inventory_check_list' %}">盘点任务</a>{% nav_active 'offline_operation_list' as tab_offline %}<a class="module-tab {% if tab_offline %}active{% endif %}" href="{% url 'offline_operation_list' %}">离线待复核</a></nav>
+      {% elif module_inventory %}
+        <nav class="module-tabs" aria-label="库存中心">{% nav_active 'quick_inventory_process' as tab_quick %}<a class="module-tab {% if tab_quick %}active{% endif %}" href="{% url 'quick_inventory_process' %}">快速出入库</a>{% nav_active 'warehouse_management' 'warehouse_item_create' 'warehouse_item_edit' 'warehouse_asset_create' 'warehouse_asset_edit' 'warehouse_stock_item_create' 'warehouse_stock_item_edit' 'asset_lifecycle' 'asset_domain_change' 'asset_lookup' as tab_assets %}<a class="module-tab {% if tab_assets %}active{% endif %}" href="{% url 'warehouse_management' %}">资产与耗材</a>{% nav_active 'composite_unit_management' 'inventory_conversion' as tab_compose %}<a class="module-tab {% if tab_compose %}active{% endif %}" href="{% url 'composite_unit_management' %}">整机装配</a>{% nav_active 'inventory_import' 'warehouse_qr_labels' as tab_io %}<a class="module-tab {% if tab_io %}active{% endif %}" href="{% url 'inventory_import' %}">导入与标签</a>{% nav_active 'low_stock_alerts' as tab_low %}<a class="module-tab {% if tab_low %}active{% endif %}" href="{% url 'low_stock_alerts' %}">库存预警</a></nav>
+      {% elif module_purchase %}
+        <nav class="module-tabs" aria-label="采购与报表">{% if global_can_manage_inventory or global_can_execute_inventory %}{% nav_active 'purchase_order_list' 'purchase_order_detail' 'purchase_draft_list' 'purchase_draft_detail' 'purchase_draft_edit' 'replenishment_suggestions' as tab_orders %}<a class="module-tab {% if tab_orders %}active{% endif %}" href="{% url 'purchase_order_list' %}">采购订单</a>{% endif %}{% if global_can_view_reports %}{% nav_active 'report_dashboard' as tab_reports %}<a class="module-tab {% if tab_reports %}active{% endif %}" href="{% url 'report_dashboard' %}">报表中心</a>{% nav_active 'stale_inventory_report' as tab_stale %}<a class="module-tab {% if tab_stale %}active{% endif %}" href="{% url 'stale_inventory_report' %}">呆滞库存</a>{% nav_active 'supplier_price_history' as tab_prices %}{% nav_active 'supplier_reconciliation' as tab_recon %}{% endif %}</nav>
+      {% elif module_system %}
+        <nav class="module-tabs" aria-label="系统">{% nav_active 'system_settings' as tab_settings %}<a class="module-tab {% if tab_settings %}active{% endif %}" href="{% url 'system_settings' %}">系统设置</a>{% nav_active 'permission_management' as tab_perm %}<a class="module-tab {% if tab_perm %}active{% endif %}" href="{% url 'permission_management' %}">账权管理</a>{% nav_active 'warranty_alerts' as tab_warranty %}<a class="module-tab {% if tab_warranty %}active{% endif %}" href="{% url 'warranty_alerts' %}">质保到期</a>{% nav_active 'audit_log_list' as tab_audit %}<a class="module-tab {% if tab_audit %}active{% endif %}" href="{% url 'audit_log_list' %}">审计日志</a>{% nav_active 'consistency_check' as tab_consistency %}<a class="module-tab {% if tab_consistency %}active{% endif %}" href="{% url 'consistency_check' %}">一致性检查</a>{% nav_active 'notification_center' as tab_notify %}<a class="module-tab {% if tab_notify %}active{% endif %}" href="{% url 'notification_center' %}">通知中心</a>{% nav_active 'account_profile' 'account_session_list' as tab_account %}<a class="module-tab {% if tab_account %}active{% endif %}" href="{% url 'account_profile' %}">我的账号</a></nav>
+      {% endif %}
+      <div class="content">{% if messages %}{% for message in messages %}<div class="notice {{ message.tags }}" role="alert" aria-live="polite">{{ message }}</div>{% endfor %}{% endif %}{% if global_domain_alert %}<div class="notice {{ global_domain_alert.level }}" role="status"><strong>域名续费提醒</strong>　{{ global_domain_alert.message }}{% if global_domain_alert.domain_name %}（{{ global_domain_alert.domain_name }}，到期日 {{ global_domain_alert.expiry_date|date:'Y-m-d' }}）{% endif %}{% if global_user_is_system_admin %}　<a href="{% url 'system_settings' %}">去设置到期日</a>{% endif %}</div>{% endif %}{% if global_incomplete_profile_count %}<div class="notice warning" role="status"><strong>账号资料待补全</strong>　有 {{ global_incomplete_profile_count }} 个启用账号缺少中文名，列表里只能显示拼音账号。　<a href="{% url 'permission_management' %}">去补全</a></div>{% endif %}{% block content %}{% endblock %}</div>
+    </main>
+  </div>
+  <nav class="mobile-bottom-nav" aria-label="移动端主导航">
+    {% nav_active 'home' as m_home %}<a class="mobile-nav-link {% if m_home %}active{% endif %}" href="/"><span class="mobile-nav-symbol">⌂</span><span>工作台</span></a>
+    <a class="mobile-nav-link {% if module_business %}active{% endif %}" href="{% url 'request_list' %}"><span class="mobile-nav-symbol">＋</span><span>业务</span></a>
+    {% if global_user_is_operator %}<a class="mobile-nav-link {% if module_tasks %}active{% endif %}" href="{% if global_can_approve_workflow or global_can_execute_inventory %}{% url 'approval_queue' %}{% else %}{% url 'inventory_check_list' %}{% endif %}"><span class="mobile-nav-symbol">✓</span><span>任务</span></a><a class="mobile-nav-link {% if module_inventory %}active{% endif %}" href="{% url 'warehouse_management' %}"><span class="mobile-nav-symbol">▦</span><span>库存</span></a>{% endif %}
+    {% if global_can_manage_inventory or global_can_execute_inventory or global_can_view_reports %}<a class="mobile-nav-link {% if module_purchase %}active{% endif %}" href="{% if global_can_manage_inventory %}{% url 'purchase_order_list' %}{% elif global_can_execute_inventory %}{% url 'purchase_order_list' %}{% else %}{% url 'report_dashboard' %}{% endif %}"><span class="mobile-nav-symbol">表</span><span>采购报表</span></a>{% endif %}
+    {% if global_user_is_system_admin %}<a class="mobile-nav-link {% if module_system %}active{% endif %}" href="{% url 'system_settings' %}"><span class="mobile-nav-symbol">⚙</span><span>系统</span></a>{% endif %}
+  </nav>
+  <script nonce="{{ csp_nonce }}">
+    (() => {
+      const bell = document.getElementById('notification-bell');
+      if (!bell) return;
+      let previous = Number(sessionStorage.getItem('warehouse-unread-count') || '{{ global_unread_notification_count|default:0 }}');
+      const update = async () => {
+        try {
+          const response = await fetch('/api/notifications/notifications/unread-count/', {credentials: 'same-origin'});
+          if (!response.ok) return;
+          const {count} = await response.json();
+          bell.classList.toggle('has-unread', count > 0);
+          if (count > previous && 'AudioContext' in window) {
+            const context = new AudioContext();
+            const oscillator = context.createOscillator();
+            oscillator.frequency.value = 880;
+            oscillator.connect(context.destination);
+            oscillator.start();
+            oscillator.stop(context.currentTime + 0.12);
+          }
+          previous = count;
+          sessionStorage.setItem('warehouse-unread-count', String(count));
+        } catch (_) {}
+      };
+      // 轮询降频：30 秒会对每个打开的标签持续压服务器（日志里 2349 条请求中有 931 条是它）。
+      // 改为 120 秒，且页面在后台时完全跳过，切回前台立即补一次。
+      const POLL_MS = 120000;
+      const tick = () => {
+        if (document.hidden) return;
+        update();
+      };
+      setInterval(tick, POLL_MS);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) update();
+      });
+    })();
+    (() => {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').then(registration => {
+          registration.update().catch(() => {});
+          registration.active?.postMessage({type: 'CLEAR_PAGE_CACHES'});
+        }).catch(() => {});
+      }
+      const installButton = document.getElementById('pwa-install');
+      if (!installButton) return;
+      let deferredPrompt;
+      window.addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault();
+        deferredPrompt = event;
+        installButton.hidden = false;
+      });
+      installButton.addEventListener('click', async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        installButton.hidden = true;
+      });
+      window.addEventListener('appinstalled', () => { installButton.hidden = true; });
+    })();
+    (() => {
+      const customer = document.getElementById('customer_ref');
+      const company = document.getElementById('recipient_company');
+      const project = document.getElementById('project_ref');
+      const projectCode = document.getElementById('project_code');
+      const workOrder = document.getElementById('work_order_ref');
+      const workOrderNo = document.getElementById('work_order_no');
+      customer?.addEventListener('change', () => {
+        if (customer.value && company) company.value = customer.selectedOptions[0].dataset.name || '';
+      });
+      project?.addEventListener('change', () => {
+        const option = project.selectedOptions[0];
+        if (projectCode) projectCode.value = option?.dataset.code || '';
+        if (option?.dataset.customer && customer && !customer.value) {
+          customer.value = option.dataset.customer;
+          customer.dispatchEvent(new Event('change'));
+        }
+      });
+      workOrder?.addEventListener('change', () => {
+        const option = workOrder.selectedOptions[0];
+        if (workOrderNo) workOrderNo.value = option?.dataset.code || '';
+        if (option?.dataset.project && project && !project.value) {
+          project.value = option.dataset.project;
+          project.dispatchEvent(new Event('change'));
+        }
+        if (option?.dataset.customer && customer && !customer.value) {
+          customer.value = option.dataset.customer;
+          customer.dispatchEvent(new Event('change'));
+        }
+      });
+    })();
+  </script>
+  <script src="{% static 'warehouse/filter-bar.js' %}?v={{ js_v_filter_bar }}"></script>
+  <script src="{% static 'warehouse/ui-actions.js' %}?v={{ js_v_ui_actions }}"></script>
+<script src="{% static 'warehouse/offline.js' %}?v={{ js_v_offline }}"></script>
+  {# 全局扫码：页面空闲时捕获扫码枪；业务输入框由各页面自行累加处理 #}
+  <script src="{% static 'warehouse/scanner.js' %}?v={{ js_v_scanner }}"></script>
+  <script nonce="{{ csp_nonce }}">
+    (() => {
+      if (!window.WarehouseScanner?.watchGlobalScan) return;
+
+      // 只在需要识别物品的业务页启用；其它页面不监听按键。
+      const path = window.location.pathname;
+      const scanPages = [
+        /^\/warehouse\/quick-process\//,
+        /^\/inventory-checks\//,
+        /^\/warehouse\/assets\/[^/]+\/lifecycle\//,
+        /^\/warehouse\/$/,
+        /^\/requests\/new\//,
+        /^\/my-loans\//,
+        /^\/approvals\//,
+        /^\/workflow\//,
+      ];
+      const targetInput = document.getElementById('item-query')
+        || document.querySelector('input[name="scanned_value"]')
+        || document.querySelector('input[placeholder*="扫码枪"]');
+      const cameraButton = document.getElementById('scan-start')
+        || Array.from(document.querySelectorAll('button')).find((item) => item.textContent.trim() === '扫码');
+      const supported = scanPages.some((pattern) => pattern.test(path)) && Boolean(targetInput || cameraButton);
+      const STORAGE_KEY = 'warehouse-scan-enabled';
+      let enabled = supported && window.localStorage.getItem(STORAGE_KEY) !== '0';
+
+      const status = document.getElementById('scanner-status');
+      if (!status) return;
+
+      const panel = document.createElement('div');
+      panel.hidden = true;
+      // 2026-12-01：改用 class 而非 Object.assign(style)，
+      // 因为 CSP 的 style-src 不覆盖元素 style 属性，会被浏览器拦掉。
+      panel.className = 'scan-diag-panel';
+      panel.innerHTML = '<strong>设备与扫码状态</strong>'
+        + '<div class="mt-6" id="scan-diag-body"></div>'
+        + '<div class="mt-8 d-flex gap-8">'
+        + '<button class="diag-btn-toggle" id="diag-toggle" type="button">切换监听</button>'
+        + '<button class="diag-btn-close" id="diag-close" type="button">关闭</button>'
+        + '</div>'
+        + '<div class="mt-8 text-muted">扫码一次后，可在这里确认当前页面是否收到扫码数据。</div>';
+      document.body.appendChild(panel);
+
+      let lastGap = 0;
+      let lastScan = null;
+      let lastScanAt = '';
+      const normalize = (value) => (value || '').normalize('NFKC')
+        .replace(/[\u200b\u200c\u200d\ufeff\r\n\t]/g, '').trim();
+
+      function render() {
+        const body = panel.querySelector('#scan-diag-body');
+        if (!body) return;
+        const rows = [
+          '<div>扫码监听：<b>' + (supported ? (enabled ? '开' : '关') : '本页不适用') + '</b></div>',
+          '<div>本会话验证：<b>' + (lastScan ? '已扫码验证' : '未验证') + '</b>' + (lastScanAt ? ' · ' + lastScanAt : '') + '</div>',
+        ];
+        if (lastScan) {
+          const raw = lastScan.replace(/[<>&]/g, '');
+          rows.push('<div>最近扫码原文：<code class="break-all">' + raw + '</code></div>');
+          rows.push('<div>归一化结果：<code class="break-all">' + normalize(lastScan) + '</code></div>');
+          rows.push('<div>最大字符间隔：<b>' + lastGap + ' ms</b></div>');
+        } else {
+          rows.push('<div>最近扫码：尚未捕获</div>');
+        }
+        rows.push('<div class="mt-6 text-muted">扫码枪应插在当前打开仓库页面的电脑上，并配置为 HID 键盘模式、以 Enter 或 Tab 结尾。</div>');
+        body.innerHTML = rows.join('');
+        status.title = '打开设备与扫码状态';
+      }
+
+      status.addEventListener('click', () => {
+        panel.hidden = !panel.hidden;
+        render();
+      });
+      panel.querySelector('#diag-close').addEventListener('click', () => { panel.hidden = true; });
+      panel.querySelector('#diag-toggle').addEventListener('click', () => {
+        if (!supported) return;
+        enabled = !enabled;
+        window.localStorage.setItem(STORAGE_KEY, enabled ? '1' : '0');
+        render();
+      });
+      render();
+      if (!supported) return;
+
+      const toast = document.createElement('div');
+      toast.className = 'scan-toast';
+      toast.hidden = true;
+      document.body.appendChild(toast);
+
+      let hideTimer = null;
+      const flash = (message, isError) => {
+        toast.textContent = message;
+        toast.classList.toggle('is-error', Boolean(isError));
+        toast.hidden = false;
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => { toast.hidden = true; }, 2600);
+      };
+
+      window.WarehouseScanner.watchGlobalScan({
+        shouldCapture: () => enabled,
+        captureEditable: (element) => element?.id === 'item-query',
+        onDetected: (value, detail) => {
+          lastScan = value;
+          lastGap = detail?.maxIntervalMs || 0;
+          lastScanAt = new Date().toLocaleTimeString();
+          if (targetInput && document.activeElement === targetInput) {
+            targetInput.dataset.hidScanAt = String(Date.now());
+          }
+          render();
+        },
+        onScan: async (value) => {
+          const candidateInput = document.getElementById('item-query')
+            || document.querySelector('input[placeholder*="扫码枪"]');
+          if (candidateInput) {
+            if (candidateInput.id === 'item-query') {
+              candidateInput.dispatchEvent(new CustomEvent('warehouse:hid-scan', {
+                bubbles: false,
+                detail: {value},
+              }));
+              flash(`已扫码：${value}，正在加入清单…`, false);
+              return;
+            }
+            candidateInput.value = value;
+            candidateInput.focus();
+            if (candidateInput.id === 'management-query') {
+              // 资产台账：扫码即定位——填入搜索框并提交筛选表单，命中行即高亮呈现。
+              // 合成 keydown 不触发浏览器原生提交，需显式 requestSubmit。
+              flash(`已扫码：${value}，正在台账中定位…`, false);
+              if (candidateInput.form) {
+                candidateInput.form.requestSubmit();
+              }
+              return;
+            }
+            candidateInput.dispatchEvent(new KeyboardEvent('keydown', {
+              key: 'Enter', bubbles: true, cancelable: true,
+            }));
+            flash(`已扫码：${value}，正在加入清单…`, false);
+            return;
+          }
+          flash(`已扫码：${value}，正在查找…`, false);
+          try {
+            // 直接走检索接口，命中唯一记录会 302 到资产详情
+            const url = `/assets/lookup/?q=${encodeURIComponent(value)}`;
+            const response = await fetch(url, {
+              headers: { 'X-Requested-With': 'fetch' },
+              redirect: 'follow',
+              credentials: 'same-origin',
+            });
+            if (response.redirected) {
+              window.location.href = response.url;
+              return;
+            }
+            // 没跳转说明不是唯一命中，把用户带到检索页看结果
+            window.location.href = url;
+          } catch (error) {
+            flash('扫码后查询失败，请手动检索', true);
+          }
+        },
+      });
+    })();
+  </script>
+<script nonce="{{ csp_nonce }}">
+  // 权限胶囊：勾选后立即变色，避免用户看不出当前选中状态。
+  (() => {
+    document.querySelectorAll('.permission-chip input[type="checkbox"]').forEach((box) => {
+      const sync = () => {
+        const chip = box.closest('.permission-chip');
+        if (chip) chip.classList.toggle('is-on', box.checked);
+      };
+      box.addEventListener('change', sync);
+      sync();
+    });
+  })();
+  // 账号编辑弹窗逻辑已移到 permission-dialogs.js（2026-12-02）。
+  // 原因：弹窗改为 <template> + JS 克隆，需要按行数据渲染，
+  // 与全站无关，放到页面级 JS 更合适，也避免全站加载无用代码。
+</script>
+<script nonce="{{ csp_nonce }}">
+  // 提交反馈（2026-11-20）：保存后要整页跳回列表，用户点完看不到任何变化，
+  // 会以为没点上而重复点击。这里在表单提交时把提交按钮改成「保存中…」并禁用，
+  // 给出即时反馈，同时顺便防重复提交。
+  //
+  // 注意：只处理会真实跳转的表单（method=post），并跳过带 target 的（如打印预览）。
+  (() => {
+    document.querySelectorAll('form[method="post"], form[method="POST"]').forEach((form) => {
+      if (form.target && form.target !== '_self') return;
+      // 已标记跳过的不处理（例如某些表单自己管理提交状态）
+      if (form.dataset.skipPendingState !== undefined) return;
+
+      form.addEventListener('submit', (event) => {
+        // 表单校验未通过时浏览器会阻止提交，此时不应改按钮文案
+        if (event.defaultPrevented) return;
+        if (!form.checkValidity()) return;
+
+        const submitter = event.submitter
+          || form.querySelector('button[type="submit"], input[type="submit"]');
+        if (!submitter) return;
+
+        // 关键修复（2026-12-08，R15-P0-01）：
+        // 下面会 submitter.disabled = true。按 HTML 规范，被禁用的提交按钮
+        // 不参与表单数据集构建，按钮自身的 name/value（例如 name="action"
+        // value="save_draft"）会因此不随请求发送，服务端只能走默认分支 ——
+        // 实测「保存草稿」会变成正式提交并预占库存。
+        // 所以在禁用前把提交按钮的 name/value 固化成隐藏字段。
+        // 先清掉上一次提交留下的载体，避免同一页面重复提交时沿用旧按钮的值。
+        form.querySelectorAll('[data-pending-action-carrier]').forEach((el) => el.remove());
+        const alreadyCarried = submitter.name && Array.from(
+          form.querySelectorAll('input[type="hidden"][name="' + submitter.name + '"]'),
+        ).some((el) => el.value === (submitter.value || ''));
+        if (submitter.name && !alreadyCarried) {
+          const carrier = document.createElement('input');
+          carrier.type = 'hidden';
+          carrier.name = submitter.name;
+          carrier.value = submitter.value || '';
+          carrier.dataset.pendingActionCarrier = '1';
+          form.appendChild(carrier);
+        }
+
+        const label = submitter.textContent ? submitter.textContent.trim() : '';
+        // 记住原文案，便于校验失败或页面未跳转时恢复
+        submitter.dataset.originalLabel = label || submitter.value || '';
+        if (submitter.tagName === 'INPUT') {
+          submitter.value = '处理中…';
+        } else {
+          submitter.textContent = '处理中…';
+        }
+        submitter.disabled = true;
+        submitter.classList.add('is-pending');
+
+        // 兜底：若浏览器因故没有跳转（例如文件下载或不支持导航），
+        // 3 秒后恢复，避免按钮永久卡在禁用态
+        window.setTimeout(() => {
+          if (!submitter.isConnected) return;
+          submitter.disabled = false;
+          submitter.classList.remove('is-pending');
+          const original = submitter.dataset.originalLabel || '';
+          if (submitter.tagName === 'INPUT') {
+            submitter.value = original;
+          } else {
+            submitter.textContent = original;
+          }
+        }, 3000);
+      });
+    });
+  })();
+
+  // 移动端表格卡片化：把表头列名同步到每个单元格的 data-label（2026-12-07）
+  //
+  // 为什么用 JS 而不是改模板：
+  //   全站 20+ 个表格模板，逐个加 data-label 容易漏且难维护。
+  //   CSS 的 ::before { content: attr(data-label) } 需要 td 上有 data-label，
+  //   所以用这段 JS 在页面加载后自动从 thead 复制列名。
+  //
+  // 性能：只在 <=760px 执行，且只处理可见表格，一次性遍历。
+  (() => {
+    const syncTableLabels = () => {
+      if (window.innerWidth > 760) return;
+      document.querySelectorAll('table.data-table:not(.mobile-keep-table)').forEach((table) => {
+        const headers = table.querySelectorAll('thead th');
+        if (!headers.length) return;
+        const labels = Array.from(headers).map((th) => th.textContent.trim());
+        table.querySelectorAll('tbody tr').forEach((row) => {
+          // 跳过空状态行（含 colspan 的单元格）
+          if (row.querySelector('td[colspan]')) return;
+          Array.from(row.children).forEach((cell, idx) => {
+            if (cell.tagName !== 'TD') return;
+            if (idx < labels.length && labels[idx]) {
+              cell.setAttribute('data-label', labels[idx]);
+            }
+          });
+        });
+      });
+    };
+    syncTableLabels();
+    // 窗口尺寸变化时重新同步（从桌面拖窄的情况）
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(syncTableLabels, 200);
+    });
+  })();
+
+
+  /* 用户菜单无障碍（R17-P3-02）：
+     原生 <details> 按 Esc 不会关闭，也没同步 aria-expanded。
+     这里补上键盘行为，让读屏和键盘用户能正常收起菜单。 */
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const menu = document.querySelector('details[data-user-menu][open]');
+    if (!menu) return;
+    const summary = menu.querySelector('summary');
+    menu.removeAttribute('open');
+    if (summary) {
+      summary.setAttribute('aria-expanded', 'false');
+      summary.focus();
+    }
+  });
+  document.querySelectorAll('details[data-user-menu]').forEach((menu) => {
+    const summary = menu.querySelector('summary');
+    if (!summary) return;
+    summary.setAttribute('aria-expanded', menu.hasAttribute('open') ? 'true' : 'false');
+    menu.addEventListener('toggle', () => {
+      summary.setAttribute('aria-expanded', menu.hasAttribute('open') ? 'true' : 'false');
+    });
+  });
+</script>
+</body>
+</html>

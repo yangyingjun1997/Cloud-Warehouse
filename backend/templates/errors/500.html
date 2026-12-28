@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>服务器出错了 - 资产仓库管理系统</title>
+  <link rel="icon" href="/static/warehouse/icon-192.png">
+  <style nonce="{{ csp_nonce }}">
+    .err-wrap { display: grid; min-height: 100vh; place-items: center; padding: 24px;
+                background: #eef3f3; color: #1c2d34;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                             "Microsoft YaHei", sans-serif; }
+    .err-card { width: min(100%, 460px); padding: 34px 30px; background: #fff;
+                border: 1px solid #d9e3e4; border-radius: 12px; text-align: center;
+                box-shadow: 0 8px 28px rgba(23, 50, 57, .06); }
+    .err-code { margin: 0 0 6px; font-size: 46px; font-weight: 700; line-height: 1;
+                color: #b3261e; letter-spacing: -.02em; }
+    .err-title { margin: 0 0 10px; font-size: 18px; font-weight: 650; }
+    .err-desc { margin: 0 0 22px; font-size: 13px; line-height: 1.7; color: #6e8086; }
+    .err-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .err-btn { display: inline-block; padding: 9px 18px; border-radius: 7px;
+               font-size: 13px; font-weight: 600; text-decoration: none;
+               border: 1px solid #18736e; color: #18736e; background: #fff; }
+    .err-btn.primary { background: #18736e; color: #fff; }
+    .err-btn:hover { opacity: .88; }
+  </style>
+</head>
+<body>
+  <div class="err-wrap">
+    <div class="err-card">
+      <p class="err-code">500</p>
+      <h1 class="err-title">服务器出错了</h1>
+      <p class="err-desc">
+        系统处理这次请求时遇到了问题，已经记录到服务器日志。<br>
+        你的数据不会因此丢失，请稍后重试。<br>
+        如果反复出现，请联系系统管理员并说明操作时间和步骤。
+      </p>
+      <div class="err-actions">
+        <a class="err-btn primary" href="/">返回工作台</a>
+        <a class="err-btn" href="javascript:location.reload()">重新加载</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

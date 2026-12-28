@@ -1,0 +1,54 @@
+{% extends "web_base.html" %}
+{% block title %}个人资料 - 资产仓库管理系统{% endblock %}
+{% block crumb %}个人资料{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><h1>个人资料</h1><p class="page-copy">维护中文姓名和手机号，方便仓库单据识别操作人、联系借用人。</p></div>
+</div>
+
+<section class="panel max-720 mt-20">
+  <div class="panel-head"><div><h2>账号信息</h2><span>由管理员维护</span></div><span class="avatar">{{ display_name|default:request.user.username|slice:':1' }}</span></div>
+  <dl class="detail-list">
+    <div><dt>登录账号</dt><dd>{{ request.user.username }}</dd></div>
+    <div><dt>员工工号</dt><dd>{{ profile.employee_no|default:'未设置' }}</dd></div>
+    <div><dt>所属部门</dt><dd>{{ profile.department.name|default:'未设置' }}</dd></div>
+    <div><dt>手机号</dt><dd>{% if phone %}{{ phone }}{% else %}<span class="text-muted">未填写（借用时需要）</span>{% endif %}</dd></div>
+    <div><dt>钉钉绑定</dt><dd>{% if dingtalk_bound %}已绑定{% else %}未绑定{% endif %}</dd></div>
+  </dl>
+</section>
+
+<section class="panel max-720 mt-14">
+  <div class="panel-head"><h2>显示姓名</h2></div>
+  <form method="post" class="form-grid">
+    {% csrf_token %}
+    <div class="form-field form-field-wide"><label for="display-name">中文姓名</label><input id="display-name" name="display_name" maxlength="50" value="{{ display_name }}" placeholder="例如：张三"><small class="muted">留空时显示登录账号。</small></div>
+    <div class="form-field form-field-wide"><label for="profile-phone">手机号</label><input id="profile-phone" name="phone" type="tel" maxlength="32" value="{{ phone }}" placeholder="例如：13800138000"><small class="muted">借用、领用时会作为联系人电话，建议填写。</small></div>
+    <div class="form-actions form-field-wide"><button class="button button-primary" type="submit">保存</button><a class="button button-secondary" href="{% url 'password_change' %}">修改密码</a></div>
+  </form>
+</section>
+
+{% if request.user.is_superuser %}
+{% comment %}
+  系统维护入口（2026-12-03）
+
+  用户要求：Django admin 不要放在每个基础资料页，统一收到个人中心。
+  为什么加风险提示：admin 直接改数据库，绕过业务状态机和审计日志，
+  日常业务不该用它。
+{% endcomment %}
+<section class="panel max-720 mt-14">
+  <div class="panel-head">
+    <div>
+      <h2>系统维护</h2>
+      <span>仅超级管理员可见</span>
+    </div>
+  </div>
+  <div class="maintenance-links">
+    <a class="maintenance-link" href="/admin/" target="_blank" rel="noopener">
+      <strong>Django 维护后台</strong>
+      <span>标准后台，用于批量查看和修正数据。绕过业务权限与审计日志，日常不使用。</span>
+    </a>
+
+  </div>
+</section>
+{% endif %}
+{% endblock %}

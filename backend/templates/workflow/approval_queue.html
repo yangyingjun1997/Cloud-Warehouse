@@ -1,0 +1,187 @@
+{% extends "web_base.html" %}
+{% load static %}
+{% block title %}我的审批 - 资产仓库管理系统{% endblock %}
+{% block crumb %}我的审批{% endblock %}
+
+{% block content %}
+{% comment %}
+审批与执行（2026-12-04 按用户要求简化）
+
+用户原话：
+  「我的审批只有一个表格一个tab，页面表格默认筛选所有的审批记录，
+   表格内的待审批、待执行出入库、已办都用不同个状态或者颜色标记即可！
+   表他妈给我整花里胡哨的，然后顶部的筛选栏不变」
+
+结构（就这些，不多加）：
+  顶部筛选栏：搜索 / 类型 / 仓库 / 筛选 / 重置
+  一个表格，默认显示全部记录
+  状态用颜色标签区分：
+    待审批     黄
+    待执行出入库 蓝
+    已通过     绿
+    已驳回     灰
+  操作随状态变化：待审批→审批 / 待执行→执行出入库 / 已办→查看
+
+已删除（用户明确不要）：
+  - 状态筛选按钮组（全部/待审批/待执行/已办）
+{% endcomment %}
+
+<div class="page-list approval-page">
+
+  <div class="page-heading">
+    <div>
+      <h1>审批与执行</h1>
+      <p class="page-copy">全部审批记录，状态用颜色区分。</p>
+    </div>
+  </div>
+
+  {# ── 顶部筛选栏（保持原样）── #}
+  {% comment %}
+  筛选栏（2026-12-04 统一结构）
+  搜索框 + 搜索 + 清空 + 高级筛选（类型/仓库）
+{% endcomment %}
+<form method="get" class="filter-unified mt-14">
+  <input class="filter-unified-search" name="q" value="{{ query }}"
+         placeholder="搜索单号、申请人、物品" aria-label="搜索">
+  <button class="button button-primary" type="submit">搜索</button>
+  <a class="button filter-clear" href="?" title="清空筛选">清空</a>
+  <details class="filter-advanced">
+    <summary>高级筛选{% if selected_request_type or selected_warehouse %}<span class="filter-badge">1</span>{% endif %}</summary>
+    <div class="filter-unified-body">
+      <div class="filter-field">
+        <label for="filter-type">申请类型</label>
+        <select id="filter-type" name="request_type">
+          <option value="">全部类型</option>
+          {% for value, label in request_types %}<option value="{{ value }}" {% if selected_request_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="filter-warehouse">仓库</label>
+        <select id="filter-warehouse" name="warehouse">
+          <option value="">全部仓库</option>
+          {% for wh in warehouses %}<option value="{{ wh.id }}" {% if selected_warehouse == wh.id|stringformat:'s' %}selected{% endif %}>{{ wh.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="filter-unified-actions">
+        <button class="button button-primary" type="submit">应用筛选</button>
+      </div>
+    </div>
+  </details>
+</form>
+
+  {# ── 一个表格，全部记录 ── #}
+  <section class="panel table-panel mt-14 approval-table-panel">
+    <div class="table-scroll">
+      <table class="data-table approval-unified-table">
+        <thead>
+          <tr>
+            <th>单号</th>
+            <th>类型</th>
+            <th>申请人</th>
+            <th>物品</th>
+            <th>申请日期</th>
+            <th>状态</th>
+            <th class="cell-action">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in unified_rows %}
+            {% if row.kind == 'purchase' %}
+            <tr data-href="{% url 'purchase_draft_detail' row.purchase.id %}">
+              <td class="code">{{ row.purchase.purchase_no }}</td>
+              <td><span class="type-tag type-purchase">采购申请</span></td>
+              <td>{{ row.purchase.applicant.username|default:'—' }}</td>
+              <td>
+                {% for line in row.purchase.lines.all|slice:':1' %}{{ line.name_snapshot }} ×{{ line.quantity }}{% empty %}—{% endfor %}
+                {% if row.purchase.lines.all|length > 1 %}<small class="cell-sub">等 {{ row.purchase.lines.all|length }} 项</small>{% endif %}
+              </td>
+              <td>{{ row.purchase.application_date|date:'Y-m-d' }}</td>
+              <td>
+                <span class="tag pending">待审批</span>
+                {% if row.purchase.reason %}<small class="cell-sub">{{ row.purchase.reason|truncatechars:16 }}</small>{% endif %}
+              </td>
+              <td class="cell-action">
+                <a class="text-action" href="{% url 'purchase_draft_detail' row.purchase.id %}">审批</a>
+              </td>
+            </tr>
+            {% else %}
+            <tr data-href="{% url 'workflow_detail' row.request.id %}">
+              <td class="code">{{ row.request.request_no }}</td>
+              <td>
+                {% comment %}
+                  类型用背景色区分（2026-12-04 用户要求）
+                  与资产状态标签同一视觉体系：每种类型一种颜色，
+                  扫一眼就能分辨借用/归还/领用/维修/报损等。
+                {% endcomment %}
+                <span class="type-tag
+                  {% if row.request.request_type == 'borrow' %}type-borrow
+                  {% elif row.request.request_type == 'return' %}type-return
+                  {% elif row.request.request_type == 'issue' %}type-issue
+                  {% elif row.request.request_type == 'transfer' %}type-transfer
+                  {% elif row.request.request_type == 'repair' %}type-repair
+                  {% elif row.request.request_type == 'damage' %}type-damage
+                  {% elif row.request.request_type == 'sale' %}type-sale
+                  {% elif row.request.request_type == 'return_to_vendor' %}type-return-vendor
+                  {% elif row.request.request_type == 'scrap' %}type-scrap
+                  {% elif row.request.request_type == 'purchase_receipt' %}type-purchase-receipt
+                  {% else %}type-other{% endif %}">{{ row.request.get_request_type_display }}</span>
+              </td>
+              <td>{{ row.request.applicant.username|default:'—' }}</td>
+              <td>
+                {% for line in row.request.lines.all|slice:':1' %}
+                  {% if line.asset %}{{ line.asset.name }}{% else %}{{ line.stock_item.name }} ×{{ line.quantity }}{% endif %}
+                {% empty %}
+                  {# 无明细行时回退显示原因，避免裸「—」 #}
+                  {% if row.request.reason %}{{ row.request.reason|truncatechars:20 }}{% else %}—{% endif %}
+                {% endfor %}
+                {% if row.request.lines.all|length > 1 %}<small class="cell-sub">等 {{ row.request.lines.all|length }} 件</small>{% endif %}
+              </td>
+              <td>{{ row.request.application_date|date:'Y-m-d' }}</td>
+              <td>
+                {% comment %}
+                  R17-P2-11：显示单据真实状态，而不是「审批动作的结果」。
+                  旧文案把 done 写成「已通过」，容易误解成「审批通过了」，
+                  实际单据已经执行完毕。这里按单据状态给词，更准确。
+                {% endcomment %}
+                {% if row.status_key == 'pending' %}
+                  <span class="tag pending">待审批</span>
+                {% elif row.status_key == 'waiting_warehouse' %}
+                  <span class="tag waiting">待执行出入库</span>
+                {% elif row.status_key == 'done' %}
+                  <span class="tag success">已完成</span>
+                {% elif row.status_key == 'rejected' %}
+                  <span class="tag neutral">已驳回</span>
+                {% else %}
+                  <span class="tag neutral">{{ row.request.get_status_display }}</span>
+                {% endif %}
+              </td>
+              <td class="cell-action">
+                {% if row.status_key == 'pending' and can_approve %}
+                  <a class="text-action" href="{% url 'workflow_detail' row.request.id %}">审批</a>
+                {% elif row.status_key == 'waiting_warehouse' and can_execute %}
+                  <a class="text-action" href="{% url 'workflow_detail' row.request.id %}">执行出入库</a>
+                {% else %}
+                  <a class="text-action" href="{% url 'workflow_detail' row.request.id %}">查看</a>
+                {% endif %}
+              </td>
+            </tr>
+            {% endif %}
+          {% empty %}
+          <tr>
+            <td colspan="7">
+              <div class="empty-state">
+                <p>当前没有符合条件的审批记录。</p>
+                <p class="text-muted text-12">清空搜索条件或换个类型试试。</p>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% include "includes/pagination.html" %}
+
+</div>{# /.page-list #}
+{% endblock %}
